@@ -16,7 +16,7 @@ source "$here/../Tools/regression/run-all.sh"
 pick_python || exit 2
 status=0
 
-git diff -U0 --no-color --diff-filter=ACMR "$mb" HEAD -- . \
+git diff -U0 --no-color --no-ext-diff --no-textconv --diff-filter=ACMR "$mb" HEAD -- . \
   ':(exclude)*.md' ':(exclude)*.mdx' ':(exclude)*.txt' ':(exclude)*.lock' ':(exclude)*.resolved' \
   ':(exclude)**/check-suppressions.sh' |
 "${py[@]}" "$here/../Tools/hooks/mask_gallery_images.py" |

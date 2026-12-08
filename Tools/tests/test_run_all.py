@@ -171,7 +171,7 @@ class PortableRunnerTest(unittest.TestCase):
                                   ("JOBS=0", "JOBS", "is under its minimum of 1"),
                                   ("KSTYLEUI_SLOTS=-1", "KSTYLEUI_SLOTS", not_a_number),
                                   ("KSTYLEUI_SLOTS = 4", "KSTYLEUI_SLOTS", not_a_number),
-                                  ("JOBS 9", "JOBS", not_a_number), ("export JOBS", "JOBS", not_a_number),
+                                  ("JOBS 9", "JOBS", not_a_number),
                                   ("KSTYLEUI_SLOTS=\"4'", "KSTYLEUI_SLOTS", not_a_number),
                                   ("KSTYLEUI_SLOTS='4", "KSTYLEUI_SLOTS", not_a_number),
                                   ("JOBS=+6", "JOBS", not_a_number), ("JOBS=6#x", "JOBS", not_a_number),
@@ -199,7 +199,8 @@ class PortableRunnerTest(unittest.TestCase):
         # environment set JOBS, though the environment and the last line win. As in a shell, an earlier line is replaced.
         platform = self.runner.runner_platform
         config = self.folder / "gate.env"
-        config.write_text("JOBS=auto\nJOBS=2\nKSTYLEUI_SLOTS=auto\n", encoding="utf-8", newline="\n")
+        # Interrogate on e8a96e8ea: export with no = sets nothing in a shell, so it must not replace JOBS=2 either.
+        config.write_text("JOBS=auto\nJOBS=2\nexport JOBS\nexport\tJOBS # keep\nKSTYLEUI_SLOTS=auto\n", encoding="utf-8", newline="\n")
         with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config), "KSTYLEUI_SLOTS": "5"}, clear=True), \
                 contextlib.redirect_stderr(io.StringIO()) as warnings:
             self.assertEqual(self.counts(platform.GateSettings()), {"KSTYLEUI_SLOTS": 5, "JOBS": 2, "KSTYLEUI_PY_JOBS": None})
@@ -247,6 +248,14 @@ class PortableRunnerTest(unittest.TestCase):
                                                 r"^gate config " + re.escape(str(unreadable)) + r": cannot read it \(.+\)$"):
                         platform.GateSettings().get("JOBS")
             self.assertEqual(warnings.getvalue(), "")
+        # Interrogate on e8a96e8ea: a file where a folder on the default path should be leaves no default file to read.
+        blocked = self.folder / "blocked-home"
+        blocked.mkdir()
+        (blocked / ".config").write_text("not a folder\n", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"HOME": str(blocked), "USERPROFILE": str(blocked)}, clear=True), \
+                contextlib.redirect_stderr(io.StringIO()) as warnings:
+            self.assertEqual(self.counts(platform.GateSettings()), dict.fromkeys(platform.GATE_MINIMUM))
+        self.assertEqual(warnings.getvalue(), "")
         default.unlink()
         default.mkdir()
         with mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}, clear=True):
@@ -312,7 +321,8 @@ class PortableRunnerTest(unittest.TestCase):
         platform = self.runner.runner_platform
         config = self.folder / "gate.env"
         for text, number in ((b"KSTYLEUI_SLOTS=1\rKSTYLEUI_SLOTS=9\n", 1), (b"KSTYLEUI_SLOTS=3\n# note\r\nJOBS=4\n", 2),
-                             (b"KSTYLEUI_SLOTS=3\nJOBS=4\r", 2), (b"KSTYLEUI_SLOTS=3\n# \xff\nJOBS=4\n", 2)):
+                             (b"KSTYLEUI_SLOTS=3\nJOBS=4\r", 2), (b"KSTYLEUI_SLOTS=3\n# \xff\nJOBS=4\n", 2),
+                             (b"\xef\xbb\xbf# note\n# \xff\nKSTYLEUI_SLOTS=3\n", 2)):
             config.write_bytes(text)
             reason = "is not UTF-8 text" if b"\xff" in text else "has a carriage return; save the file with LF line ends"
             with self.subTest(text=text), mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}, clear=True), \

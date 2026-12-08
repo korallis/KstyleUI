@@ -50,9 +50,10 @@ step() {
 	failed+=("$name")
 }
 
+# A Lua startup script in LUA_INIT prints before a Lua tool's banner, so a version is asked without one.
 tool_version() {
 	local found status first
-	found=$("$1" --version 2>&1)
+	found=$(env -u LUA_INIT -u LUA_INIT_5_2 -u LUA_INIT_5_3 -u LUA_INIT_5_4 "$1" --version 2>&1)
 	status=$?
 	first=${found%%$'\n'*}
 	first=${first%$'\r'}
@@ -70,7 +71,7 @@ git_failed() {
 	exit 1
 }
 
-if ! start_commit=$(git rev-parse HEAD) || ! start_status=$(git status --porcelain); then
+if ! start_commit=$(git rev-parse HEAD) || ! start_status=$(git status --porcelain --untracked-files=normal); then
 	git_failed "before any test"
 fi
 
@@ -106,7 +107,7 @@ if [ ${#failed[@]} -gt 0 ]; then
 	echo "gate FAILED: ${failed[*]}" >&2
 	exit 1
 fi
-if ! end_commit=$(git rev-parse HEAD) || ! end_status=$(git status --porcelain); then
+if ! end_commit=$(git rev-parse HEAD) || ! end_status=$(git status --porcelain --untracked-files=normal); then
 	git_failed "after the tests"
 fi
 if [ -n "$start_status" ] || [ -n "$end_status" ]; then

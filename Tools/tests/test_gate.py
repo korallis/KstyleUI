@@ -127,6 +127,21 @@ class SuppressionsTest(GitRepoCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("renamed.lua", result.stdout)
 
+    def test_a_suppression_fails_whatever_diff_tool_the_user_configured(self):
+        # Interrogate on e8a96e8ea: with diff.external or a textconv driver set, git diff printed that tool's output, the
+        # scan saw no added lines, and a new suppression passed.
+        attributes = self.dir / ".git" / "test-attributes"
+        attributes.write_text("*.lua diff=hidden\n", encoding="utf-8")
+        self.check("a.lua", "local a = 1\nlocal unused = 2 -- " + IGNORE + "\n")
+        for settings in ({"diff.external": "true"}, {"core.attributesFile": str(attributes), "diff.hidden.textconv": "true"}):
+            environment = dict(os.environ, GIT_CONFIG_COUNT=str(len(settings)))
+            for index, (key, value) in enumerate(settings.items()):
+                environment.update({"GIT_CONFIG_KEY_{0}".format(index): key, "GIT_CONFIG_VALUE_{0}".format(index): value})
+            with self.subTest(settings=settings):
+                result = subprocess.run(["bash", str(SUPPRESSIONS), "base"], cwd=self.dir, env=environment, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("a.lua:2", result.stdout)
+
     def test_markdown_is_skipped(self):
         self.assertEqual(self.check("notes.md", PROSE).returncode, 0)
 
@@ -215,7 +230,8 @@ class GateTest(unittest.TestCase):
             log = 'echo "$(basename "$0") $*" >> gate.log\n[ "${GATE_FAIL:-}" != "$(basename "$0")" ]\n'
 
             def version(banner, code):
-                return "[ \"$1\" = --version ] && { printf '%s\\n' '" + banner + "'; exit " + str(code) + "; }\n"
+                return ("[ \"$1\" = --version ] && { [ -z \"${LUA_INIT:-}\" ] || echo \"$LUA_INIT\"; printf '%s\\n' '" + banner
+                        + "'; exit " + str(code) + "; }\n")
             suite = 'case "$*" in *run_suite.py*) echo "py-stub $* wording=${PR_TITLE-unset},${PR_BODY-unset},${PR_LABELS-unset}${KSTYLEUI_RELEASE:+ release}" >> gate.log; exit 0 ;; esac\n'
             stubs = {"bin/luacheck": version(versions[0], version_exits[0]), "bin/pre-commit": version(versions[1], version_exits[1]) + log,
                      "bin/py-stub": suite + log,
@@ -274,6 +290,12 @@ class GateTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue(lines[-1].startswith("gate passed (lint) with uncommitted changes"), lines[-1])
         self.assertNotIn("<commit>", lines[-1])
+        # Interrogate on e8a96e8ea: with status.showUntrackedFiles=no, a file the run could read but no commit holds was
+        # hidden, and the pass named the commit.
+        code, lines, _ = self.run_gate("lint", during="touch untracked.py", GIT_CONFIG_COUNT="1",
+                                       GIT_CONFIG_KEY_0="status.showUntrackedFiles", GIT_CONFIG_VALUE_0="no")
+        self.assertEqual(code, 0, lines)
+        self.assertTrue(lines[-1].startswith("gate passed (lint) with uncommitted changes"), lines[-1])
 
     def test_the_default_gate_lints_only_the_changed_files_and_runs_no_tests(self):
         # The captain's ruling: before each push, only the fast checks, with luacheck limited to changed files.
@@ -344,6 +366,9 @@ class GateTest(unittest.TestCase):
                 self.assertEqual(code, 1, lines)
                 self.assertIn("== gate: {0} FAILED".format(failed), lines)
                 self.assertFalse([line for line in lines if line.startswith("gate passed")])
+        # Interrogate on e8a96e8ea: luacheck is a Lua script, so startup code in LUA_INIT printed before its banner.
+        code, lines, _ = self.run_gate("lint", LUA_INIT="example startup")
+        self.assertEqual(code, 0, lines)
 
     def test_the_wording_check_runs_only_when_the_title_is_given(self):
         # The owner's ruling, checks run locally: the gate checks the pull request's wording when PR_TITLE is set.

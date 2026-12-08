@@ -1,6 +1,7 @@
 """OS process accounting, nonblocking worker-slot locks and this machine's gate settings for run_all.py and
 Tools/tests/run_suite.py."""
 
+import codecs
 import ctypes
 import errno
 import os
@@ -12,7 +13,8 @@ WINDOWS = os.name == "nt"
 SLOT_LOCK_BYTES = 1
 GATE_MINIMUM = {"KSTYLEUI_SLOTS": 0, "JOBS": 1, "KSTYLEUI_PY_JOBS": 1}
 GATE_DIGITS = 4
-GATE_KEY = re.compile(r"(?:export[ \t]+)?([^ \t=]*)")
+GATE_KEY = re.compile(r"(export[ \t]+)?([^ \t=]*)")
+NO_ASSIGNMENT = re.compile(r"[ \t]*(?:#.*)?")
 GATE_VALUE = re.compile(r"=([\"']?)([0-9]+)\1(?:[ \t]+#.*)?")
 ASCII_DIGITS = re.compile(r"[0-9]+")
 if WINDOWS:
@@ -127,25 +129,28 @@ def gate_config(path, named):
     are the only blanks, as in a shell, and a leading byte order mark, which some Windows editors write, is skipped. A
     carriage return anywhere, which Windows editors write in every line end, or text that is not UTF-8 raises
     GateConfigError naming its line, since a line split or garbled there could set a count other than the one written. A
-    line names a key when it starts with it, after an optional export, up to a blank or =. A line that is not blank or a
-    comment and names none of the three keys is reported on stderr and ignored. A report names the line by number and
-    reason, never its text, which may hold a value that must not reach a log. A file that cannot be read raises
-    GateConfigError unless it is the default file and nothing, not even a broken link, is there."""
+    line names a key when it starts with it, after an optional export, up to a blank or =. An export line with no = sets
+    nothing, as in a shell. A line that is not blank or a comment and names none of the three keys is reported on stderr
+    and ignored. A report names the line by number and reason, never its text, which may hold a value that must not
+    reach a log. A file that cannot be read raises
+    GateConfigError unless it is the default file and nothing, not even a broken link, is there, including when a folder
+    on its path is a file."""
     try:
         with open(path, "rb") as config:
             data = config.read()
     except OSError as error:
-        if not named and isinstance(error, FileNotFoundError) and not os.path.lexists(path):
+        if not named and isinstance(error, (FileNotFoundError, NotADirectoryError)) and not os.path.lexists(path):
             return {}
         raise GateConfigError("gate config {0}: cannot read it ({1})".format(path, error.strerror or error)) from None
     carriage_return = data.find(b"\r")
     if carriage_return >= 0:
         where = gate_line(path, data.count(b"\n", 0, carriage_return) + 1)
         raise GateConfigError(where + ": has a carriage return; save the file with LF line ends")
+    body = data.removeprefix(codecs.BOM_UTF8)
     try:
-        lines = data.decode("utf-8-sig").split("\n")
+        lines = body.decode("utf-8").split("\n")
     except UnicodeDecodeError as error:
-        where = gate_line(path, data.count(b"\n", 0, error.start) + 1)
+        where = gate_line(path, body.count(b"\n", 0, error.start) + 1)
         raise GateConfigError(where + ": is not UTF-8 text") from None
     named_lines = {}
     for number, line in enumerate(lines, 1):
@@ -153,12 +158,15 @@ def gate_config(path, named):
         if not text or text.startswith("#"):
             continue
         match = GATE_KEY.match(text)
-        key = match.group(1)
+        exported, key = match.groups()
         if key not in GATE_MINIMUM:
             print("{0}: ignored, it sets none of KSTYLEUI_SLOTS, JOBS or KSTYLEUI_PY_JOBS".format(gate_line(path, number)),
                   file=sys.stderr)
             continue
-        named_lines[key] = (gate_line(path, number), text[match.end():])
+        assignment = text[match.end():]
+        if exported and NO_ASSIGNMENT.fullmatch(assignment):
+            continue
+        named_lines[key] = (gate_line(path, number), assignment)
     return named_lines
 
 
