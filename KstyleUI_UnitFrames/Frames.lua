@@ -236,13 +236,36 @@ local function RefreshKind(kind, instant)
 	ns.CastBars.Refresh(kind)
 end
 
+local function BlizzardHintHelpersPresent()
+	return GameTooltip_AddBlankLineToTooltip and GameTooltip_AddBlankLinesToTooltip and GameTooltip_AddInstructionLine
+		and GREEN_FONT_COLOR and GREEN_FONT_COLOR.GetRGB
+end
+
+local function UpdateUnitTooltip(button)
+	GameTooltip_SetDefaultAnchor(GameTooltip, button)
+	if GameTooltip:SetUnit(button.unit, button.hideStatusOnTooltip) then
+		GameTooltip:Show()
+		if BlizzardHintHelpersPresent() then
+			button.UpdateTooltip = UnitFrame_UpdateTooltip and UpdateUnitTooltip or nil
+		end
+	else
+		button.UpdateTooltip = nil
+	end
+end
+
+local function ShowUnitTooltip(button)
+	if UnitFrame_UpdateTooltip then
+		UpdateUnitTooltip(button)
+	end
+end
+
 local hovered
 local function Tooltip(button, combat)
 	local mode = Settings.Module().unitTooltip
 	local show = mode == "always" or mode == "noCombat" and not combat
 	if show ~= button.tip then
 		button.tip = show
-		local fn = show and UnitFrame_OnEnter or UnitFrame_OnLeave
+		local fn = show and UnitFrame_OnEnter and ShowUnitTooltip or UnitFrame_OnLeave
 		if fn then fn(button) end
 	end
 end

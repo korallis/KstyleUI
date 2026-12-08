@@ -313,6 +313,10 @@ local function UpdateTide(on)
 	Feed()
 end
 
+function Glyphs.Tints()
+	return mantle.worn == true and mantle.token ~= nil
+end
+
 function Glyphs.Drives()
 	return tide.shown and tide.kind or nil
 end
@@ -340,7 +344,9 @@ local function Wear(hub, form, token)
 	local changed = mantle.worn and form ~= mantle.wornForm
 	local moving = changed and Effects.Allows("flare")
 	local r, g, b = hub.r, hub.g, hub.b
-	if token ~= "class" and token then
+	if token == "class" then
+		r, g, b = ns.Slab.ClassRGB()
+	elseif token then
 		r, g, b = Tokens.Color(token)
 	end
 	local runes, ink, halo, ripple = hub.runes, mantle.ink, mantle.halo, mantle.ripple
@@ -378,7 +384,7 @@ local function Wear(hub, form, token)
 		Notch(moving)
 	end
 	mantle.frame:Show()
-	mantle.worn, mantle.wornForm = true, form
+	mantle.worn, mantle.wornForm, mantle.token = true, form, token
 end
 
 local function Undress(hub)
@@ -386,7 +392,7 @@ local function Undress(hub)
 		return
 	end
 	Still(hub)
-	mantle.worn, mantle.wornForm, mantle.angle = false, nil, 0
+	mantle.worn, mantle.wornForm, mantle.token, mantle.angle = false, nil, nil, 0
 	Turn(0)
 	mantle.frame:Hide()
 	hub.runes:SetVertexColor(hub.r, hub.g, hub.b, mantle.rest)

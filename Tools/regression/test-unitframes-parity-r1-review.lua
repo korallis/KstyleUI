@@ -38,17 +38,17 @@ U.SetUnit(env, "target", { name = "Ogre", level = 62, health = 3000, healthMax =
 -- 4. Tooltips follow combat and the setting while the frame stays hovered.
 write("unitTooltip", "noCombat")
 W.Enter(p.button)
-assert(env._tooltip == "player", "out of combat the hovered frame shows its tooltip")
+assert(U.Tooltip(env) == "player", "out of combat the hovered frame shows its tooltip")
 env.SetCombat(true)
-assert(env._tooltip == nil, "starting combat hides the hovered frame's tooltip")
+assert(U.Tooltip(env) == nil, "starting combat hides the hovered frame's tooltip")
 env.SetCombat(false)
-assert(env._tooltip == "player", "ending combat shows it again")
+assert(U.Tooltip(env) == "player", "ending combat shows it again")
 write("unitTooltip", "never")
-assert(env._tooltip == nil, "switching to Never closes the open tooltip")
+assert(U.Tooltip(env) == nil, "switching to Never closes the open tooltip")
 write("unitTooltip", "always")
-assert(env._tooltip == "player", "switching back to Always reopens it")
+assert(U.Tooltip(env) == "player", "switching back to Always reopens it")
 W.Leave(p.button)
-assert(env._tooltip == nil, "leaving hides it")
+assert(U.Tooltip(env) == nil, "leaving hides it")
 
 -- 5. Other faction only also filters a same-faction free-for-all player.
 write("target.pvpEnemyOnly", true)
