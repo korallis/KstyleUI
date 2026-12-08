@@ -115,9 +115,12 @@ end
 --     as the nothing it draws. A plain Frame's own setters only place, stack, clip or flag it; any other type, such as
 --     a cooldown, also draws from state beyond its alpha;
 --   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
---     and an unnamed frame with no anchor, which the game gives no rect, are left out: a piece kept built at alpha 0
---     for a later pick, or an event frame made on first use, reads as the nothing it draws. A named frame with no
---     anchor stays: the stub's stand-ins for Blizzard's frames have no XML anchors, and the game draws them;
+--     is left out: a piece kept built at alpha 0 for a later pick reads as the nothing it draws;
+--   unplaced: a frame or region the game gives no rect is left out: an unnamed frame with no anchor, such as an event
+--     frame made on first use, and whatever is anchored to it, its parent included where an anchor names no frame, so
+--     a texture or text laid on such a frame, or on a child frame laid over it, draws nothing whatever its colour or
+--     font. A named frame with no anchor stays: the stub's stand-ins for Blizzard's frames have no XML anchors, and the
+--     game draws them;
 --   numbers: a cooldown's countdown font string (GetCountdownFontString) is left out while the cooldown hides its
 --     numbers (SetHideCountdownNumbers(true)): the game draws no numbers then, whatever their font;
 --   hung: lines name an anchor by its path, not its place, so any piece left out above that something drawn hangs
@@ -217,6 +220,32 @@ local function Blank(env, frame, region)
 	return ok and shown == ""
 end
 
+local REGION_TYPES = { Texture = true, FontString = true, MaskTexture = true, Line = true }
+
+-- Placed(object, memo) -> true when the game gives the object a rect: each of its anchors names a frame that has one,
+-- its parent where the anchor names none, and a frame named by a string is one of the game's. An unnamed frame with no
+-- anchor has none, a named one has one (the stub's stand-ins for Blizzard's frames have no XML anchors), and a region
+-- with no anchor takes its frame's. memo holds the answers of one snapshot; a loop of anchors reads as placed.
+local function Placed(object, memo)
+	local known = memo[object]
+	if known ~= nil then return known end
+	memo[object] = true
+	local placed
+	if #object._points == 0 then
+		local parent = object._parent
+		if REGION_TYPES[object._type] then placed = not parent or Placed(parent, memo) else placed = object:GetName() ~= nil end
+	else
+		placed = true
+		for _, point in ipairs(object._points) do
+			local to = point[2]
+			if type(to) ~= "table" and type(to) ~= "string" then to = object._parent end
+			if type(to) == "table" then placed = placed and Placed(to, memo) end
+		end
+	end
+	memo[object] = placed
+	return placed
+end
+
 local function Unseen(object)
 	while object do
 		if rawget(object, "_alpha") == 0 then return true end
@@ -290,9 +319,9 @@ function Effect.Snapshot(env, observe)
 		end
 		return draws[frame]
 	end
+	local placed = {}
 	local function Kept(frame, object)
-		if object == frame then return not (Unseen(frame) or (#frame._points == 0 and not frame:GetName())) end
-		return not (Unseen(object) or Numberless(frame, object))
+		return Placed(object, placed) and not (Unseen(object) or object ~= frame and Numberless(frame, object))
 	end
 	local lined, hung = {}, {}
 	local function Hang(object)
