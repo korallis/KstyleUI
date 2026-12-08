@@ -340,7 +340,7 @@ local function GiveBackStateFonts(text, held)
 end
 
 local function FollowBlizzardFont(held, state, font)
-	if IsStateFont(held, font) then
+	if IsStateFont(held, font) or held.blizzard[state.key] == font then
 		return
 	end
 	held.blizzard[state.key] = font

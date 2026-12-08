@@ -31,6 +31,7 @@ local HOOKED = {
 	SetAlpha = true, SetVertexColor = true, SetColorTexture = true, Show = true, Hide = true, SetShown = true, SetChecked = true, SetFontObject = true, SetTextColor = true,
 	SetNormalTexture = true, SetStatusBarColor = true, SetTabSelected = true, Update = true, InitButtons = true,
 	SetText = true, SetFormattedText = true, SetWidth = true,
+	SetNormalFontObject = true, SetHighlightFontObject = true, SetDisabledFontObject = true,
 }
 
 local function Fields(object)

@@ -462,6 +462,13 @@ CASES[#CASES + 1] = { "one replaced state font", function()
 		Switch(e, k, off, false)
 		assert(button:GetNormalFontObject() == yellow and button:GetHighlightFontObject() == small, off .. " off: both replaced slots get the addon's fonts back")
 		Switch(e, k, off, true)
+		local before = #W.Calls(button, "SetNormalFontObject")
+		button:SetNormalFontObject(yellow)
+		local writes = #W.Calls(button, "SetNormalFontObject") - before - 1
+		assert(writes == 0, off .. " on: the addon setting the font the skin already keeps for that slot gets no answer from the skin, got " .. writes .. " writes")
+		Reopen(e, m)
+		assert(button:GetNormalFontObject() ~= yellow, off .. " on: the next open puts the skin's font back in that slot")
+		PointerPasses(e, k, { button }, off .. " on, reopened after another addon set a slot's kept font again")
 		NoErrors(e, k)
 	end
 end }
