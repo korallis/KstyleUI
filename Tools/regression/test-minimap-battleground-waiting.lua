@@ -1,4 +1,4 @@
--- test-minimap-battleground-waiting.lua: in Birg, while combat or Layout Mode holds back the battleground column's work, what Blizzard changes keeps Blizzard's look until the wait ends (a carrier bar Blizzard updates is not repainted, and a capture bar opened meanwhile has no art faded and no backing); when combat ends or Layout Mode closes both take Birg's look, a carrier update alone in combat included, with no protected call in combat; and a carrier Blizzard first shows during a wait keeps Blizzard's look, with no backing of KstyleUI's, until the wait ends; a carrier slot Blizzard clears and fills again in one combat shows its new holder in Blizzard's look until combat ends; and a carrier or capture bar shown while a fullscreen panel hides UIParent is not dressed, so nothing of KstyleUI's is built under the hidden parent, until a pass after the UI comes back.
+-- test-minimap-battleground-waiting.lua: in Birg, while combat or Layout Mode holds back the battleground column's work, what Blizzard changes keeps Blizzard's look until the wait ends (a carrier bar Blizzard updates is not repainted, and a capture bar opened meanwhile has no art faded and no backing); when combat ends or Layout Mode closes both take Birg's look, a carrier update alone in combat included, with no protected call in combat; and a carrier Blizzard first shows during a wait keeps Blizzard's look, with no backing of KstyleUI's, until the wait ends; a carrier slot Blizzard clears and fills again in one combat shows its new holder in Blizzard's look until combat ends, also after the Minimap switch turned off in that combat; and a carrier or capture bar shown while a fullscreen panel hides UIParent is not dressed, so nothing of KstyleUI's is built under the hidden parent, until a pass after the UI comes back.
 local Battleground = dofile("Tools/regression/battleground_env.lua")
 local Birg = dofile("Tools/regression/birg_lib.lua")
 local Checks = dofile("Tools/regression/battleground_lib.lua")
@@ -101,6 +101,24 @@ env.ManageFramePositions()
 env.RunTimers()
 Checks.Styled(env, K, blizzard, "after the UI came back and combat ended")
 Checks.CaptureStyled(env, blizzard, "after the UI came back and combat ended")
+
+-- The Minimap switch turned off in combat, then carrier 1's slot cleared and filled again before combat ends: the new
+-- holder shows Blizzard's look, with no backing of KstyleUI's shown and no protected call, and once combat ends every
+-- carrier and capture bar has Blizzard's look.
+env.SetCombat(true)
+assert(K.Modules.Disable("Minimap"), "the Minimap switch turns off in combat")
+Battleground.Flag(env, 1, false)
+Battleground.Flag(env, 1, true)
+Battleground.Update(env, 1)
+for _, name in ipairs({ "ArenaEnemyMatchFrame1", "ArenaEnemyMatchFrame1PetFrame" }) do
+	Checks.PlainUnit(env, K, blizzard, name, "carrier 1's slot filled again in combat after the switch turned off")
+end
+assert(#blocked == 0, "a protected call when carrier 1's slot was filled again after the switch turned off: " .. tostring(blocked[1]))
+env.SetCombat(false)
+env.RunTimers()
+assert(#blocked == 0, "a protected call once combat ended with the switch off: " .. tostring(blocked[1]))
+Checks.Plain(env, K, blizzard, "the switch off in combat, once combat ends")
+Checks.CapturePlain(env, blizzard, "the switch off in combat, once combat ends")
 Untouched("the waits")
 Checks.NoErrors(env, K, "the waits")
 print("minimap battleground waiting ok: Blizzard's changes wait in Blizzard's look and take Birg's when combat ends or Layout Mode closes")

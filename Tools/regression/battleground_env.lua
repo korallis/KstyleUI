@@ -65,7 +65,8 @@ end
 -- $parentName in GameFontNormalSmall, a green health and a blue mana bar (70 x 8) in UI-StatusBar, the faction icon a
 -- battleground shows ($parentPVPIcon, 40 x 40, LEFT at the frame's RIGHT -12, -10, :248-250; Deprecated_ArenaUI.lua:
 -- 226-233) and a cast bar ($parentCastingBar, 80 x 14, RIGHT at the frame's LEFT -32, -3 from the match container's
--- OnLoad, lua:64; its Icon 16 x 16, RIGHT at the bar's LEFT -5, xml:37-42), and a pet button ($parentPetFrame, 77 x 31) with its own art, hidden name
+-- OnLoad, lua:64, with showCastbar set from the showArenaEnemyCastbar CVar, lua:60-65, on here; its Icon 16 x 16, RIGHT at the
+-- bar's LEFT -5, xml:37-42), and a pet button ($parentPetFrame, 77 x 31) with its own art, hidden name
 -- and bars (42 x 4), which its OnLoad moves into the match container (lua:376-385). The container stacks what shows top
 -- down 10 apart, each frame TOPLEFT, a pet 10 in and 15 up (LayoutFrame.lua:277-366), which drops the RIGHT anchor
 -- UpdatePlayer sets first (lua:234, :237) before its Layout run (:242). Region names are globals, as the client makes them; env._artAlpha keeps each
@@ -154,6 +155,7 @@ function Battleground.Carriers(e, column)
 		local cast = Named(e, e.CreateFrame("StatusBar", name .. "CastingBar", carrier), name .. "CastingBar")
 		cast:SetSize(80, 14)
 		cast:SetPoint("RIGHT", carrier, "LEFT", -32, -3)
+		cast.showCastbar = true
 		cast:Hide()
 		cast.Icon = cast:CreateTexture(nil, "ARTWORK")
 		cast.Icon:SetSize(16, 16)
@@ -364,7 +366,7 @@ function Battleground.Capture(e, widgetID, value, scale)
 end
 
 -- Tracker(env): Blizzard's objective tracker riding in the column, as it does when the player sends it back to its
--- default place in Edit Mode (EditModeSystemTemplates.lua:351-363): a 260 x 32 header at the column's top right
+-- default place in Edit Mode (EditModeSystemTemplates.lua:351-362): a 260 x 32 header at the column's top right
 -- (Blizzard_ObjectiveTrackerContainer.xml:18-19, :63-64; the column aligns its rows right, LayoutFrame.lua:344-347),
 -- with the header's background and title drawn.
 function Battleground.Tracker(e)

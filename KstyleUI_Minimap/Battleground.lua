@@ -23,10 +23,12 @@ local RETRIES = 3
 local DEPTH = 6
 local EDGE = 0.01
 
-local UNITS = {}
+local UNITS, CASTS = {}, {}
 for i = 1, CARRIERS do
-	UNITS[#UNITS + 1] = "ArenaEnemyMatchFrame" .. i
-	UNITS[#UNITS + 1] = "ArenaEnemyMatchFrame" .. i .. "PetFrame"
+	local name = "ArenaEnemyMatchFrame" .. i
+	UNITS[#UNITS + 1] = name
+	UNITS[#UNITS + 1] = name .. "PetFrame"
+	CASTS[i] = { name, name .. "CastingBar" }
 end
 
 local running, active, hooked, exitHooked, listening, queued, told = false, false, false, false, false, false, false
@@ -136,6 +138,18 @@ local function Gather(frame, out, depth)
 	return drawn
 end
 
+local function Casts(out)
+	for _, names in ipairs(CASTS) do
+		local carrier, cast = Unit(names[1]), _G[names[2]]
+		if carrier and Shows(carrier) and type(cast) == "table" and type(cast.GetRect) == "function" and cast.showCastbar then
+			out[#out + 1] = cast
+			if type(cast.Icon) == "table" and type(cast.Icon.GetRect) == "function" then
+				out[#out + 1] = cast.Icon
+			end
+		end
+	end
+end
+
 local function Fits(column, right, top)
 	local left, bottom, width, height = Bounds(column)
 	if not left then
@@ -145,6 +159,7 @@ local function Fits(column, right, top)
 	local screenWidth, screenHeight = UIParent:GetWidth(), UIParent:GetHeight()
 	local shown = {}
 	Gather(column, shown, 1)
+	Casts(shown)
 	for _, object in ipairs(shown) do
 		local l, b, w, h = Bounds(object)
 		if l then
@@ -322,33 +337,43 @@ local function Birg(side)
 end
 
 local function Draw(bar, side, on)
+	local took = true
 	if on then
-		bar:SetStatusBarTexture((Tokens.Texture("barFlat")))
+		took = bar:SetStatusBarTexture((Tokens.Texture("barFlat"))) ~= false
 		bar:SetStatusBarColor(Birg(side))
 	else
-		if side.texture then bar:SetStatusBarTexture(side.texture) end
+		if side.texture then
+			took = bar:SetStatusBarTexture(side.texture) ~= false
+		end
 		bar:SetStatusBarColor(side.color[1], side.color[2], side.color[3], side.color[4])
 	end
+	return took
 end
 
 local function Paint(bar, side, on)
 	side.painting = true
-	local ok, err = pcall(Draw, bar, side, on)
+	local ok, took = pcall(Draw, bar, side, on)
 	side.painting = nil
 	if not ok then
-		error(err, 0)
+		error(took, 0)
 	end
+	return took
 end
 
 local function Follow(bar, side)
 	if not On() then
 		return
 	end
+	side.on = nil
 	if Waiting() or not Shows(side.owner) then
-		side.on = nil
 		Defer()
+		return
+	end
+	local done, took = K.Call(Paint, bar, side, true)
+	if done and took then
+		side.on = true
 	else
-		K.Call(Paint, bar, side, true)
+		pieceTries = Again(pieceTries)
 	end
 end
 
@@ -393,14 +418,19 @@ local function Bar(bar, owner, piece, want, again)
 		end
 		side.owner, side.piece = owner, piece
 		if again or not side.on then
-			Paint(bar, side, true)
-			side.on = true
+			side.on = nil
+			side.on = Paint(bar, side, true) or nil
 		end
+		return side.on == true
 	elseif side.color ~= nil then
-		Paint(bar, side, false)
-		side.color, side.texture, side.on = nil, nil, nil
+		side.on = nil
+		if not Paint(bar, side, false) then
+			return false
+		end
+		side.color, side.texture = nil, nil
 		owned[bar] = nil
 	end
+	return true
 end
 
 local function Face(text, want, again)
@@ -410,19 +440,21 @@ local function Face(text, want, again)
 			side.font = { object = text:GetFontObject(), text:GetFont() }
 		end
 		if again or not side.on then
+			side.on = nil
 			local size = Plain(side.font[2]) and side.font[2] or NAME_SIZE
-			Widgets.ApplyFont(text, Widgets.LabelFace(), size * K.Theme.FontScale(), "OUTLINE", true)
-			side.on = true
+			side.on = Widgets.ApplyFont(text, Widgets.LabelFace(), size * K.Theme.FontScale(), "OUTLINE", true) and true or nil
 		end
+		return side.on == true
 	elseif side.font ~= nil then
 		local font = side.font
 		if font.object then
 			text:SetFontObject(font.object)
-		elseif font[1] then
-			text:SetFont(font[1], font[2], font[3])
+		elseif font[1] and text:SetFont(font[1], font[2], font[3]) == false then
+			return false
 		end
 		side.font, side.on = nil, nil
 	end
+	return true
 end
 
 local function Backing(owner, want, again)
@@ -441,8 +473,8 @@ local function Backing(owner, want, again)
 end
 
 local function Piece(ok, fn, ...)
-	local done = K.Call(fn, ...)
-	return ok and done
+	local done, took = K.Call(fn, ...)
+	return ok and done and took ~= false
 end
 
 local function Keep(name)
@@ -601,14 +633,14 @@ end
 
 local function OnManaged()
 	handBack, anchorTries = nil, 0
-	if On() then
-		if Waiting() then
-			K.Call(Vacate)
-			Defer()
-		else
-			K.Call(Request)
+	if Waiting() then
+		if next(owned) ~= nil then
+			Vacate()
 		end
-	elseif next(owned) ~= nil and not Waiting() then
+		if On() then
+			Defer()
+		end
+	elseif On() or next(owned) ~= nil then
 		K.Call(Request)
 	end
 end

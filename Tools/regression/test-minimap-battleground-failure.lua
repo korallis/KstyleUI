@@ -1,4 +1,4 @@
--- test-minimap-battleground-failure.lua: a failure inside one piece of the battleground column's work stays inside it: a carrier bar's paint that throws once leaves every bar's later updates followed, the next carrier's and its own; a capture bar's dressing that throws part way is finished at the next pass without losing Blizzard's art, which the hand-back gives back; a carrier's dressing that throws in its name is finished at the next pass; a capture bar's restore refused once in combat still leaves the frame plain for the bar that reuses it in the same combat; a carrier's hand-back refused part way is tried again until it is whole, and Birg's look comes back whole after it; two moves in a row the client ignores never leave the column without a point, and the move is tried again until it holds; a hand-back whose anchor throws is tried again; and a hand-back the client ignores is tried again until the column is back at Blizzard's place.
+-- test-minimap-battleground-failure.lua: a failure inside one piece of the battleground column's work stays inside it: a carrier bar's paint that throws once is painted again once the timers run, with no further update from Blizzard, and leaves every bar's later updates followed, the next carrier's and its own, a lock Blizzard sets in the frame the paint threw included; a bar or name face the client refuses once (the documented false) as Birg's look comes on, a bar it refuses once as the look goes, and a refused hand-back overtaken by Birg's look wanted again each end in the look that is wanted; a capture bar's dressing that throws part way is finished at the next pass without losing Blizzard's art, which the hand-back gives back; a carrier's dressing that throws in its name is finished at the next pass; a capture bar's restore refused once in combat still leaves the frame plain for the bar that reuses it in the same combat; a carrier's hand-back refused part way is tried again until it is whole, and Birg's look comes back whole after it; two moves in a row the client ignores never leave the column without a point, and the move is tried again until it holds; a hand-back whose anchor throws is tried again; and a hand-back the client ignores is tried again until the column is back at Blizzard's place.
 local Battleground = dofile("Tools/regression/battleground_env.lua")
 local Checks = dofile("Tools/regression/battleground_lib.lua")
 
@@ -51,10 +51,79 @@ Battleground.Update(env, 1)
 assert(not armed, "the paint's refusal fired")
 health.SetStatusBarTexture = hooked
 Refused(before, "TEST_PAINT_REFUSED", "a carrier bar's paint")
+env.RunTimers()
+Checks.StyledUnit(env, K, blizzard, "ArenaEnemyMatchFrame1", "carrier 1 once the timers run after its paint threw, with no further update from Blizzard")
 Battleground.Update(env, 2)
 Checks.StyledUnit(env, K, blizzard, "ArenaEnemyMatchFrame2", "carrier 2's update after carrier 1's paint threw")
 Battleground.Update(env, 1)
 Checks.StyledUnit(env, K, blizzard, "ArenaEnemyMatchFrame1", "carrier 1's next update after its paint threw")
+
+-- The paint throws again and Blizzard locks carrier 1 in the same frame, before the pass that paints it again: the
+-- bar's guard against the module's own setter calls was cleared, so the lock's grey is noted and the pass keeps it.
+armed = true
+health.SetStatusBarTexture = function(self, ...)
+	if armed and FromModule() then
+		armed = false
+		error("TEST_PAINT_REFUSED")
+	end
+	return hooked(self, ...)
+end
+before = K.ErrorCount()
+Battleground.Update(env, 1)
+health.SetStatusBarTexture = hooked
+assert(not armed, "the second paint's refusal fired")
+Refused(before, "TEST_PAINT_REFUSED", "a carrier bar's paint before a lock")
+Battleground.Lock(env, 1)
+env.RunTimers()
+Checks.Colour(health, { 0.5, 0.5, 0.5 }, "carrier 1 locked in the frame its paint threw: its health")
+Battleground.Unlock(env, 1)
+Battleground.Update(env, 1)
+Checks.StyledUnit(env, K, blizzard, "ArenaEnemyMatchFrame1", "carrier 1 unlocked and updated again")
+
+-- Refuse(object, method) -> undo: the module's next call of the method on object is refused as the client refuses one,
+-- with the documented false return (SetStatusBarTexture, SetFont) and nothing changed; undo() puts the method back and
+-- answers whether the refusal fired.
+local function Refuse(object, method)
+	local own, original, refused = rawget(object, method), object[method], false
+	object[method] = function(self, ...)
+		if not refused and FromModule() then
+			refused = true
+			return false
+		end
+		return original(self, ...)
+	end
+	return function()
+		object[method] = own
+		return refused
+	end
+end
+
+-- The client refuses Birg's bar on carrier 1's health and Birg's face on its name once as Birg's look comes on, then
+-- Blizzard's bar once as it goes: each is tried again, with no update from Blizzard, until the frame wears what is wanted.
+K.Modules.Disable("Minimap")
+env.RunTimers()
+local undoBar = Refuse(env.ArenaEnemyMatchFrame1HealthBar, "SetStatusBarTexture")
+local undoFace = Refuse(env.ArenaEnemyMatchFrame1Name, "SetFont")
+K.Modules.Enable("Minimap")
+env.RunTimers()
+assert(undoBar() and undoFace(), "the client refused Birg's bar and face once")
+Checks.Styled(env, K, blizzard, "Birg's look after the client refused carrier 1's bar and face once")
+undoBar = Refuse(env.ArenaEnemyMatchFrame1HealthBar, "SetStatusBarTexture")
+K.Modules.Disable("Minimap")
+env.RunTimers()
+assert(undoBar(), "the client refused Blizzard's bar once")
+Checks.Plain(env, K, blizzard, "the Minimap module off after the client refused carrier 1's bar once")
+K.Modules.Enable("Minimap")
+env.RunTimers()
+Checks.Styled(env, K, blizzard, "the Minimap module on again after the refusals")
+-- The hand-back's bar refused once and Birg's look wanted again before the retry: the bar, its colour given back but
+-- not its texture, is painted whole again.
+undoBar = Refuse(env.ArenaEnemyMatchFrame1HealthBar, "SetStatusBarTexture")
+K.Modules.Disable("Minimap")
+K.Modules.Enable("Minimap")
+assert(undoBar(), "the client refused Blizzard's bar once more")
+env.RunTimers()
+Checks.Styled(env, K, blizzard, "Birg's look wanted again before a refused hand-back was tried again")
 
 -- A capture bar's dressing throws after its fades: the next pass finishes it, and the hand-back gives back Blizzard's art.
 local create = env.CreateFrame
