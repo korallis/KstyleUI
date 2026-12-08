@@ -263,8 +263,8 @@ function Skin.SetLabelOff(isOff)
 	labelOff = isOff
 end
 
-function Skin.PaintsLabel(text)
-	return text ~= nil and not (labelOff and labelOff(text))
+function Skin.PaintsLabel(text, painter)
+	return text ~= nil and not (labelOff and labelOff(text, painter))
 end
 
 local function Insets(frame, inset)
@@ -345,7 +345,7 @@ local function PaintTab(parts)
 	Widgets.Tint(parts.underline, "accent")
 	parts.wash:SetShown(parts.selected == true)
 	parts.wash:SetVertexColor(Widgets.Rgba("accent", TAB_WASH_ALPHA))
-	if not Skin.PaintsLabel(text) then
+	if not Skin.PaintsLabel(text, tab) then
 		return
 	end
 	if tab.isDisabled then
@@ -658,7 +658,7 @@ local function PaintButton(parts)
 	end
 	parts:PaintMaterial()
 	local text = parts.text
-	if Skin.PaintsLabel(text) then
+	if Skin.PaintsLabel(text, parts.frame) then
 		if enabled then
 			text:SetTextColor(Widgets.MixTokens("text", 1, "textHover", 1, hover))
 		else

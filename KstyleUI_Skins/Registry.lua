@@ -330,7 +330,7 @@ local function OnSetting(_, module, key, value)
 		return
 	end
 	ns.Style.SyncButtonFonts()
-	if value == true then
+	if Skins.IsOn(def.key) then
 		Switch(def, true)
 		Arm(def)
 	elseif applied[def.key] then

@@ -151,7 +151,7 @@ local function PaintButton(parts)
 		parts:PaintMaterial()
 	end
 	local text = parts.text
-	if text and state ~= "unknown" and not ns.Style.LabelOff(text) then
+	if text and state ~= "unknown" and not ns.Style.LabelOff(text, parts.frame) then
 		local colors = ns.Style.BUTTON_TEXT_COLORS
 		if state == "enabled" then
 			text:SetTextColor(Widgets.MixTokens(colors.normal, 1, colors.highlight, 1, hover))
@@ -184,7 +184,7 @@ local function PaintTab(parts)
 		local r, g, b = ns.Style.Accent()
 		parts.wash:SetVertexColor(r, g, b, K.Skin.TAB_WASH_ALPHA)
 	end
-	if not text or ns.Style.LabelOff(text) then
+	if not text or ns.Style.LabelOff(text, tab) then
 		return
 	end
 	if tab.isDisabled then
