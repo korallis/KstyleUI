@@ -102,7 +102,7 @@ local function Subjects(view)
 	}
 end
 
-local oldNames, renames = {}, 0
+local oldNames, renames, vanished = {}, 0, {}
 local function Rename(unit)
 	local data = env._units[unit]
 	if data then
@@ -113,13 +113,13 @@ local function Rename(unit)
 end
 
 -- A screen: closed, or the tooltip's owner ("frame" for the subject's frame) and its lines, with the unit's current name
--- as CURRENT, an earlier one as OLD, and Blizzard's hint and blank line as HINT and BLANK.
+-- (its last one while it is gone) as CURRENT, an earlier one as OLD, and Blizzard's hint and blank line as HINT and BLANK.
 local function Screen(subject, unit)
 	local shown = GT.Shown(tip)
 	if shown == nil then
 		return "closed", {}
 	end
-	local data = env._units[unit]
+	local data = env._units[unit] or vanished[unit]
 	local lines = {}
 	for i, line in ipairs(shown.lines) do
 		lines[i] = line == HINT and "HINT" or line == " " and "BLANK" or data and line == data.name and "CURRENT"
@@ -246,8 +246,9 @@ local function Run(subject, view, piece, sequence, moment, inCombat)
 				Told(subject.combat, value)
 			elseif action == "vanish" then
 				gone, env._units[view.unit] = env._units[view.unit], nil
+				vanished[view.unit] = gone
 			elseif action == "return" then
-				env._units[view.unit] = gone
+				env._units[view.unit], vanished[view.unit] = gone, nil
 			elseif action == "reopen" then
 				state.reopened = true
 				typeMethods.SetOwner(tip, subject.frame, "ANCHOR_RIGHT")
