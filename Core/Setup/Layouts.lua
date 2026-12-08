@@ -1437,16 +1437,16 @@ function Layouts.DockHang()
 	return dockHang
 end
 
-function Layouts.BarClock()
-	return barClock
-end
-
 do
 	local announced = false
 	local function Announce()
 		if barClock == announced then return end
 		announced = barClock
 		ns.Callbacks.Fire("BarClockChanged", barClock)
+	end
+
+	function Layouts.BarClock()
+		return announced
 	end
 
 	function Layouts.SetBarClock(onBar)
