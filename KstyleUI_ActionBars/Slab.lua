@@ -65,12 +65,12 @@ function Slab.CrestOff()
 	return K.HudStyle.Current() == STYLE and ns.Config("crest") == false
 end
 
-local function Flanked(cfg)
+function Slab.Flanked(cfg)
 	return not ns.gamepad and (cfg.bar1.enabled == true or cfg.bar2.enabled == true)
 end
 
 function Slab.Builds(cfg)
-	return K.HudStyle.Current() == STYLE and cfg.crest ~= false and Flanked(cfg)
+	return K.HudStyle.Current() == STYLE and cfg.crest ~= false and Slab.Flanked(cfg)
 end
 
 function Slab.CrestLive()
@@ -1530,7 +1530,7 @@ function Slab.Refresh()
 		Later()
 	end
 	if not left then
-		if not Flanked(cfg) then
+		if not Slab.Flanked(cfg) then
 			Hide()
 			if not joined then Slab.PlaceSides(true, cfg) end
 		else
