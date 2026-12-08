@@ -252,6 +252,10 @@ end
 
 local Fit, Reserve, RefreshCurrent
 
+local function Redraw(pane, frame, measured)
+	pane.owesDraw = frame.Refresh and not K.Call(frame.Refresh, frame, measured) or nil
+end
+
 local function Rescale(frame, scale)
 	Widgets.MarkPreview(frame)
 	frame:SetScale(scale)
@@ -297,9 +301,7 @@ function Fit(pane, frame)
 		return
 	end
 	Rescale(frame, scale)
-	if frame.Refresh then
-		K.Call(frame.Refresh, frame)
-	end
+	Redraw(pane, frame)
 	if scale <= own then
 		return
 	end
@@ -307,9 +309,7 @@ function Fit(pane, frame)
 	if Known(grown) and grown < width * (1 + Preview.MIN_GAIN) then
 		frame.selfFits = key
 		Rescale(frame, 1)
-		if frame.Refresh then
-			K.Call(frame.Refresh, frame)
-		end
+		Redraw(pane, frame)
 	end
 end
 
@@ -514,10 +514,7 @@ local function Settle(pane, measured)
 		frame:Choose(nil)
 	end
 	frame.reserve = nil
-	local drew = true
-	if frame.Refresh then
-		drew = K.Call(frame.Refresh, frame, measured)
-	end
+	Redraw(pane, frame, measured)
 	Fit(pane, frame)
 	if wide then
 		Choose(pane, frame)
@@ -539,7 +536,6 @@ local function Settle(pane, measured)
 			Widgets.RestyleUnder({ [frame] = true }, Widgets.IsOrnament)
 		end
 	end
-	return drew
 end
 
 local function Span(pane, frame)
@@ -669,7 +665,7 @@ function RefreshCurrent(pane, measured)
 	local held = pane.held[frame]
 	local again = held and held.room == pane.room and held.wide == pane.wide
 	pane:Place(again and held.height or nil)
-	pane.owesDraw = not Settle(pane, measured) or nil
+	Settle(pane, measured)
 	if frame.Model then pane.drawn = frame:Model() end
 	if again and Kept(pane, frame, held) then
 		held.model = pane.drawn
@@ -678,7 +674,7 @@ function RefreshCurrent(pane, measured)
 	end
 	if again and held.height then
 		pane:Place()
-		if not Settle(pane, measured) then pane.owesDraw = true end
+		Settle(pane, measured)
 	end
 	local height = Snug(pane, frame)
 	held = { room = pane.room, wide = pane.wide, height = height, scale = frame:GetScale(), model = pane.drawn }
@@ -731,9 +727,7 @@ function Preview.Show(pane, page, section)
 		if offset then
 			MovePreview(frame, -offset)
 		end
-		if frame.Refresh and not K.Call(frame.Refresh, frame, measured) then
-			pane.owesDraw = true
-		end
+		Redraw(pane, frame, measured)
 		if offset then
 			MovePreview(frame, offset)
 			Widgets.RestyleUnder({ [frame] = true }, Widgets.IsOrnament)
