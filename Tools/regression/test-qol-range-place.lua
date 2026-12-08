@@ -83,12 +83,23 @@ for _, screen in ipairs(SCREENS) do
 			end
 		end
 		placed = placed + 1
+		local function Over(why)
+			range, target = Rect(K, "qol.range"), Rect(K, "unitframes.target")
+			local x, y = target.l + target.w / 2, target.t + gap
+			if disc then x, y = target.r, target.b + target.h / 2 + disc / 2 + gap end
+			assert(near(range.l + range.w / 2, x) and near(range.b, y), string.format("%s at %s: %s, the number at %.1f, %.1f, wanted %.1f, %.1f", name, where, why, range.l + range.w / 2, range.b, x, y))
+		end
+		if screen == SCREENS[1] and name == "Birg" then
+			-- Rule 9 (decisions 15:55): on Birg the number is linked to the target frame too, so a moved frame takes it along, over its disc.
+			K.Layout.Update("unitframes.target", { anchor = "CENTER", x = -300, y = 120 }, true)
+			env.RunTimers()
+			Over("the number follows the moved target frame and stays over its disc")
+		end
 		if screen == SCREENS[1] and name == "DPS" then
 			-- The number follows its target frame when the player moves the frame, and a number the player moved keeps its place when a layout is applied.
 			K.Layout.Update("unitframes.target", { anchor = "CENTER", x = -300, y = 120 }, true)
 			env.RunTimers()
-			range, target = Rect(K, "qol.range"), Rect(K, "unitframes.target")
-			assert(near(range.l + range.w / 2, target.l + target.w / 2) and near(range.b, target.t + gap), "the number follows the moved target frame")
+			Over("the number follows the moved target frame")
 			K.Layout.Reset("unitframes.target")
 			K.Layout.Update("qol.range", { anchor = "CENTER", x = 40, y = -60 }, true)
 			env.RunTimers()

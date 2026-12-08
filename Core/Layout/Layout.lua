@@ -660,7 +660,7 @@ local function StyleDefault(el)
 		end
 	end
 	el.style = over and style or nil
-	el.styled, el.presetLink, el.clear, el.clearLive = {}, nil, nil, nil
+	el.styled, el.presetLink, el.presetPoint, el.clear, el.clearLive = {}, nil, nil, nil, nil
 	presetLinked[el.key] = over and over.attachTo and el or nil
 	if over then
 		for field, always in pairs(STYLED) do
@@ -674,6 +674,7 @@ local function StyleDefault(el)
 		el.presetLink = over.attachTo and not (saved and saved.anchor) and not PresetLoops(el.key, over.attachTo, style, layouts) or nil
 		if el.presetLink then
 			d.attachTo, d.side, d.offset = over.attachTo, over.side, over.offset
+			el.presetPoint = over.link and CHECK.link(el, over.link) or nil
 			el.clear, el.clearPad, el.clearGap = over.clear, over.clearPad or 0, over.clearGap or 0
 		elseif over.clearLive and not over.attachTo then
 			local own = Entry(style .. ":" .. el.key)
@@ -714,7 +715,7 @@ local function Resolve(el)
 	for i = 1, #FIELDS do
 		s[FIELDS[i]] = d[FIELDS[i]]
 	end
-	s.link = nil
+	s.link = el.presetPoint and Copy(el.presetPoint) or nil
 	for _, key in ipairs({ el.key, el.style and StoreKey(el, "anchor") or nil }) do
 		local entry = Entry(key)
 		if entry and entry.link ~= nil and key == el.key then s.link = CHECK.link(el, entry.link) end
