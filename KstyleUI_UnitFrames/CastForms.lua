@@ -45,15 +45,15 @@ local function Snap(cb, units)
 end
 CastForms.Snap = Snap
 
-local function Caption(cb)
-	local form = Settings.Form(cb.kind)
+local function Caption(kind, attached)
+	local form = Settings.Form(kind)
 	if form == "column" then
-		if Settings.Value(cb.kind, "castbarInside") and (cb.attached or K.HudStyle.Current() == "frames") then
+		if Settings.Value(kind, "castbarInside") and (attached or K.HudStyle.Current() == "frames") then
 			return "inside"
 		end
-		return cb.attached and "below" or "above"
+		return attached and "below" or "above"
 	end
-	if form ~= "plate" and not cb.attached then
+	if form ~= "plate" and not attached then
 		return "above"
 	end
 	return nil
@@ -139,43 +139,49 @@ local function Nudge(cb, part)
 end
 CastForms.Nudge = Nudge
 
-local function Lined(cb)
-	if cb.attached ~= true then
+local function Lined(kind, attached)
+	if attached ~= true then
 		return false
 	end
-	local form = Settings.Form(cb.kind)
+	local form = Settings.Form(kind)
 	return form ~= "plate" and form ~= "column"
 end
 
-local function Thin(cb, medallions)
-	if medallions and cb.attached and cb.kind == "focus" and Settings.Module().lineFrames == true then
+local function Thin(kind, attached, medallions)
+	if medallions and attached and kind == "focus" and Settings.Module().lineFrames == true then
 		return true
 	end
-	return medallions and not cb.attached and Settings.LINE[cb.kind] == true and Settings.CAST_ELEMENTS[cb.kind] ~= nil and Settings.Form(cb.kind) == "line"
+	return medallions and not attached and Settings.LINE[kind] == true and Settings.CAST_ELEMENTS[kind] ~= nil and Settings.Form(kind) == "line"
 end
 
-local function ThinRoom(cb)
-	local h = cb.layoutH
-	if h == nil and cb.holder then
-		h = select(2, cb.holder:GetSize())
-	end
-	if issecretvalue(h) or type(h) ~= "number" then
+local function ThinRoom(kind, height, scaled)
+	if issecretvalue(height) or type(height) ~= "number" then
 		return true
 	end
-	local slack = cb.holder and K.Scale.Pixel(1) / Widgets.ScaleFactor(cb.holder) / 2 or 0
-	return h - THIN_GAP - (Settings.FontSize(cb.kind, "cast") + TEXT_EXTRA) >= Widgets.LINE_BAR - slack
+	local slack = scaled and K.Scale.Pixel(1) / Widgets.ScaleFactor(scaled) / 2 or 0
+	return height - THIN_GAP - (Settings.FontSize(kind, "cast") + TEXT_EXTRA) >= Widgets.LINE_BAR - slack
 end
+
+local function Path(kind, attached, height, scaled)
+	local medallions = K.HudStyle.Current() == "medallions"
+	local thin = Thin(kind, attached, medallions)
+	local medal = medallions and not thin
+	local mode
+	if thin then
+		mode = (Settings.Value(kind, "castbarInside") or not ThinRoom(kind, height, scaled)) and "inside" or "below"
+	else
+		mode = not medal and Caption(kind, attached) or nil
+	end
+	return medal, thin, not medallions and Lined(kind, attached), mode
+end
+CastForms.Path = Path
 
 local function Form(cb)
-	local medallions = K.HudStyle.Current() == "medallions"
-	cb.thin = Thin(cb, medallions)
-	cb.medal = medallions and not cb.thin
-	cb.line = not medallions and Lined(cb)
-	if cb.thin then
-		cb.mode = (Settings.Value(cb.kind, "castbarInside") or not ThinRoom(cb)) and "inside" or "below"
-	else
-		cb.mode = not cb.medal and Caption(cb) or nil
+	local height = cb.layoutH
+	if height == nil and cb.holder then
+		height = select(2, cb.holder:GetSize())
 	end
+	cb.medal, cb.thin, cb.line, cb.mode = Path(cb.kind, cb.attached, height, cb.holder)
 	cb.bar:SetLine(cb.thin and cb.mode == "below")
 	cb.iconRight, cb.showTotal = Settings.Value(cb.kind, "castbarIconRight"), cb.kind == "player" and Settings.Value(cb.kind, "castbarTotal")
 	cb.lagText = cb.kind == "player" and Settings.Value(cb.kind, "castbarLagText")
@@ -226,7 +232,6 @@ CastForms.ShowLock = ShowLock
 
 local function LayoutLine(cb, width, height, column)
 	cb.geometry = { line = true }
-	cb.iconRoom = false
 	cb.iconFrame:Hide()
 	cb.chrome:SetShadow(false)
 	cb.chrome:SetShown(false)
@@ -281,8 +286,31 @@ local function LayoutLine(cb, width, height, column)
 	bar:SetTrackBacking(true)
 end
 
-local function CaptionIcon(cb, base, own)
-	return Snap(cb, own > 0 and math.min(own, base) or base)
+local function CaptionIcon(scaled, base, own)
+	return Widgets.Snap(scaled, own > 0 and math.min(own, base) or base)
+end
+
+local function CaptionRoom(kind, mode, width, height, scaled)
+	local base, own = mode == "inside" and math.min(CAPTION_BAR.inside, height) or height, Settings.Value(kind, "castbarIconSize")
+	local side, gap = CaptionIcon(scaled, base, own), Widgets.Snap(scaled, CAPTION_ICON_GAP)
+	if side + gap < width then
+		return "free", side, gap, base, own
+	end
+	return CaptionIcon(scaled, base, Settings.CAST_ICON_STEP) + gap < width and "sized"
+end
+
+function CastForms.IconRoom(kind, attached, inline, width, height, scaled)
+	local medal, _, line, mode = Path(kind, attached, height, scaled)
+	if line then
+		return false
+	end
+	if medal then
+		return inline == true and "fixed"
+	end
+	if mode and width then
+		return (CaptionRoom(kind, mode, width, height, scaled))
+	end
+	return "free"
 end
 
 local function LayoutCaption(cb, width, height)
@@ -290,11 +318,8 @@ local function LayoutCaption(cb, width, height)
 	local above, inside = mode == "above", mode == "inside"
 	cb.geometry = { caption = mode }
 	local lead = 0
-	local base, own = inside and math.min(CAPTION_BAR.inside, height) or height, Settings.Value(cb.kind, "castbarIconSize")
-	local side, iconGap = CaptionIcon(cb, base, own), Snap(cb, CAPTION_ICON_GAP)
-	local fits = side + iconGap < width
-	cb.iconRoom = fits and "free" or CaptionIcon(cb, base, Settings.CAST_ICON_STEP) + iconGap < width and "sized"
-	if Settings.Value(cb.kind, "castbarIcon") and fits then
+	local iconRoom, side, iconGap, base, own = CaptionRoom(cb.kind, mode, width, height, frame)
+	if Settings.Value(cb.kind, "castbarIcon") and iconRoom == "free" then
 		lead = side + iconGap
 		cb.geometry.icon = { x = cb.iconRight and width - side or 0, y = own > 0 and (inside and height - (base + side) / 2 or (base - side) / 2) or inside and height - side or 0, w = side, h = side }
 		Place(cb, cb.iconFrame, cb.geometry.icon, Nudge(cb, "castbarIcon"))
@@ -405,8 +430,7 @@ local function LayoutMedal(cb, width, height, column)
 	local clear = fit and cb.inline == true and medal and math.max(0, medal.w * RING_CLEAR - edge) or 0
 	local medalLeft = clear > 0 and spec.side == "LEFT"
 	local barW, barH = math.max(0, width - 2 * edge - clear), math.max(0, height - 2 * MEDAL_INSET)
-	cb.iconRoom = cb.inline == true and barH > 0 and "fixed"
-	local icon = cb.iconRoom and Settings.Value(cb.kind, "castbarIcon") == true
+	local icon = cb.inline == true and Settings.Value(cb.kind, "castbarIcon") == true and barH > 0
 	local right = icon and spec.side == "LEFT"
 	if icon then
 		barW = math.max(0, barW - barH - MEDAL_INSET)
@@ -473,7 +497,6 @@ function CastForms.Layout(cb, width, height)
 	cb.chrome:SetShadow(true)
 	cb.chrome:SetShown(true)
 	cb.bar:SetSparkShown(Settings.Value(cb.kind, "castbarSpark"))
-	cb.iconRoom = "free"
 	local g = CastForms.Geometry(width, height, Settings.Value(cb.kind, "castbarIcon"), Settings.Value(cb.kind, "castbarTimer"), Settings.FontSize(cb.kind, "cast"), column, cb.iconRight, Settings.Value(cb.kind, "castbarIconSize"))
 	cb.geometry = g
 	if g.icon then
