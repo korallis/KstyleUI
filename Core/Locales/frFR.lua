@@ -4899,6 +4899,7 @@ ns.Locale.Add({
 	["Thin-line frames: the target's badge shows its health, shortened. Off shows its level."] = "Cadres \195\160 ligne fine : l'insigne de la cible montre sa vie, abr\195\169g\195\169e. D\195\169sactiv\195\169, son niveau.",
 	["Thin-line party frames"] = "Cadres de groupe \195\160 ligne fine",
 	["This account string is not valid."] = "Cette cha\195\174ne de compte n'est pas valide.",
+	["This cast bar matches the size of an element that is switched off, so its spell icon settings are greyed out until that element is on."] = "Cette barre de sort reprend la taille d'un \195\169l\195\169ment d\195\169sactiv\195\169 : les r\195\169glages de l'ic\195\180ne du sort restent gris\195\169s tant que cet \195\169l\195\169ment n'est pas activ\195\169.",
 	["This character"] = "Ce personnage",
 	["This character now uses the profile %s."] = "Ce personnage utilise d\195\169sormais le profil %s.",
 	["This character. Choosing a profile switches to it now."] = "Ce personnage. Choisir un profil y passe imm\195\169diatement.",

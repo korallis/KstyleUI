@@ -4899,6 +4899,7 @@ ns.Locale.Add({
 	["Thin-line frames: the target's badge shows its health, shortened. Off shows its level."] = "Marcos de l\195\173nea fina: la insignia del objetivo muestra su salud abreviada. Desactivado, su nivel.",
 	["Thin-line party frames"] = "Marcos de grupo de l\195\173nea fina",
 	["This account string is not valid."] = "Esta cadena de cuenta no es v\195\161lida.",
+	["This cast bar matches the size of an element that is switched off, so its spell icon settings are greyed out until that element is on."] = "Esta barra de lanzamiento toma el tama\195\177o de un elemento que est\195\161 desactivado, as\195\173 que los ajustes del icono del hechizo quedan atenuados hasta que ese elemento est\195\169 activado.",
 	["This character"] = "Este personaje",
 	["This character now uses the profile %s."] = "Este personaje usa ahora el perfil %s.",
 	["This character. Choosing a profile switches to it now."] = "Este personaje. Al elegir un perfil, se cambia a \195\169l al instante.",

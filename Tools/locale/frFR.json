@@ -4892,6 +4892,7 @@
 	"Thin-line frames: the target's badge shows its health, shortened. Off shows its level.": "Cadres à ligne fine : l'insigne de la cible montre sa vie, abrégée. Désactivé, son niveau.",
 	"Thin-line party frames": "Cadres de groupe à ligne fine",
 	"This account string is not valid.": "Cette chaîne de compte n'est pas valide.",
+	"This cast bar matches the size of an element that is switched off, so its spell icon settings are greyed out until that element is on.": "Cette barre de sort reprend la taille d'un élément désactivé : les réglages de l'icône du sort restent grisés tant que cet élément n'est pas activé.",
 	"This character": "Ce personnage",
 	"This character now uses the profile %s.": "Ce personnage utilise désormais le profil %s.",
 	"This character. Choosing a profile switches to it now.": "Ce personnage. Choisir un profil y passe immédiatement.",

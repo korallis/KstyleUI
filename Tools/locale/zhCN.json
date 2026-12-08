@@ -4892,6 +4892,7 @@
 	"Thin-line frames: the target's badge shows its health, shortened. Off shows its level.": "细线框体：目标的徽牌以缩写显示其生命值。关闭时显示其等级。",
 	"Thin-line party frames": "细线小队框体",
 	"This account string is not valid.": "此账号字符串无效。",
+	"This cast bar matches the size of an element that is switched off, so its spell icon settings are greyed out until that element is on.": "此施法条沿用一个已关闭元素的尺寸，因此在该元素开启之前，法术图标的设置显示为灰色。",
 	"This character": "此角色",
 	"This character now uses the profile %s.": "此角色现在使用配置文件 %s。",
 	"This character. Choosing a profile switches to it now.": "此角色。选择配置文件会立即切换。",

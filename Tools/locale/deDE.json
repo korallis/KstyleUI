@@ -4892,6 +4892,7 @@
 	"Thin-line frames: the target's badge shows its health, shortened. Off shows its level.": "Dünnlinien-Rahmen: Das Abzeichen des Ziels zeigt seine Gesundheit gekürzt. Aus zeigt seine Stufe.",
 	"Thin-line party frames": "Dünnlinien-Gruppenrahmen",
 	"This account string is not valid.": "Diese Kontozeichenfolge ist ungültig.",
+	"This cast bar matches the size of an element that is switched off, so its spell icon settings are greyed out until that element is on.": "Dieser Zauberbalken übernimmt die Größe eines Elements, das deaktiviert ist. Die Einstellungen des Zaubersymbols bleiben ausgegraut, bis dieses Element aktiv ist.",
 	"This character": "Dieser Charakter",
 	"This character now uses the profile %s.": "Dieser Charakter nutzt jetzt das Profil %s.",
 	"This character. Choosing a profile switches to it now.": "Dieser Charakter. Ein gewähltes Profil wird sofort aktiv.",
