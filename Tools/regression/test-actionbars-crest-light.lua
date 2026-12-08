@@ -441,6 +441,30 @@ do
 	R.Clean(env, K)
 end
 
+-- The Crest page follows the saved look, also between profiles while Action Bars is off and the crest paints nothing.
+do
+	local env, K = Boot("DRUID")
+	local full = K.Store.ProfileName()
+	local function Shows(key)
+		for _, row in ipairs(K.Options.Get("Crest")) do
+			if (row.key or row.label) == key then return row.showWhen == nil or row.showWhen() end
+		end
+	end
+	local NOTE = K.L["Light shows only your power and your class's main procs and stacks. Choose Full for every piece."]
+	K.Options.Write("ActionBars", "enabled", false)
+	env.RunTimers()
+	assert(K.Store.CopyProfile(full, "Off and Light") and K.Store.SetProfile("Off and Light"))
+	K.Options.Write("Crest", "look", "light")
+	env.RunTimers()
+	assert(K.Store.SetProfile(full))
+	env.RunTimers()
+	assert(Shows("face") and not Shows(NOTE), "a Full profile with Action Bars off offers Full's rows")
+	assert(K.Store.SetProfile("Off and Light"))
+	env.RunTimers()
+	assert(Shows(NOTE) and not Shows("face"), "a Light profile with Action Bars off offers Light's rows")
+	R.Clean(env, K)
+end
+
 -- Combat's sweep over the slab stops when Light takes over at the end of combat.
 do
 	local env, K, ns = Boot("DRUID")

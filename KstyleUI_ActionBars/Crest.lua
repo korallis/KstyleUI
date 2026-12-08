@@ -327,12 +327,16 @@ local function Shown()
 	return Medallions() and K.Store.Module("ActionBars").crest ~= false
 end
 
+local function Saved()
+	return K.Setup.Layouts.CrestLook() == "light"
+end
+
 local function Light()
-	return Shown() and ns.Slab.Flat()
+	return Shown() and Saved()
 end
 
 local function Pieces()
-	return Shown() and not ns.Slab.Flat()
+	return Shown() and not Saved()
 end
 
 local function Reading()
