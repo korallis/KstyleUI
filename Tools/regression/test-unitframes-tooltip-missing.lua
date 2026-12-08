@@ -243,23 +243,29 @@ for _, need in ipairs(needs) do
 	reset()
 end
 
--- 4. A piece lost while the tooltip is open and back before the next three refreshes: the tooltip is closed or shows
--- the current name, without the hint.
-for _, need in ipairs(needs) do
-	Act(subjects.kstyle.enter)
+-- 4. A piece lost while the tooltip is open and back before the next three refreshes: the tooltip shows the current
+-- name, without the hint, wherever Blizzard's frame does, and otherwise is closed, never stale.
+local function LostOneRefresh(subject, need)
+	Step(subject, subject.enter)
 	local restore = take(need)
 	env._units.player.name = "Renamed"
-	Act(function() U.TooltipTick(env) end)
+	Step(subject, function() U.TooltipTick(env) end)
 	restore()
 	env._units.player.name = "Renamed again"
 	for _ = 1, 3 do
-		Act(function() U.TooltipTick(env) end)
+		Step(subject, function() U.TooltipTick(env) end)
 	end
-	local seen = Act(function() end)
+	local seen = Step(subject, function() end)
+	reset()
+	return seen
+end
+for _, need in ipairs(needs) do
+	local seen, theirs = LostOneRefresh(subjects.kstyle, need), LostOneRefresh(subjects.blizzard, need)
 	assert(not hinted(seen), need[2] .. " lost while open and back: the refresh shows the right-click hint")
 	assert(seen.own == nil or seen.own.lines[1] == "Renamed again",
 		need[2] .. " lost while open and back: the tooltip keeps showing an old name")
-	reset()
+	assert(seen.own ~= nil or theirs.own == nil,
+		need[2] .. " lost while open and back: the tooltip stays closed where Blizzard's frame's shows the current name")
 end
 
 -- 5. A piece lost while one unit frame's tooltip is open, then the pointer moves to another unit frame: the tooltip
@@ -406,6 +412,16 @@ do
 	restore()
 	seen = Act(subjects.kstyle.leave)
 	assert(seen.err == nil and seen.own == nil, "with a way to close back, leaving closes the frame's tooltip")
+	reset()
+
+	-- Switching to Never with no way to close leaves the tooltip open; leave, once a way to close is back, closes it,
+	-- as staging's leave does.
+	Act(subjects.kstyle.enter)
+	restore = takeAll(NO_CLOSE)
+	Act(function() write("unitTooltip", "never") end)
+	restore()
+	seen = Act(subjects.kstyle.leave)
+	assert(seen.own == nil, "a tooltip the switch to Never could not close is closed on leave")
 	reset()
 end
 
