@@ -1379,8 +1379,8 @@ function CastBars.Placement(kind)
 end
 
 local function ElementSize(kind)
-	local placed = CastBars.Placement(kind)
-	return placed.width, placed.height
+	local _, _, width, height = CastBars.Placement(kind)
+	return width, height
 end
 
 function CastBars.Configured(kind)
@@ -1405,22 +1405,26 @@ function CastBars.Lined(kind)
 	return Configured(kind, function(attached) return select(3, CastForms.Path(kind, attached)) == true end)
 end
 
-local function IconRoom(kind, rooms)
+local function IconRoom(kind, wants)
 	return Configured(kind, function(attached, inlined, width, height)
-		return rooms[CastForms.IconRoom(kind, attached, inlined, width, height, K.Scale.Root())] == true
+		return wants(CastForms.IconRoom(kind, attached, inlined, width, height, K.Scale.Root())) == true
 	end)
 end
 
 function CastBars.IconRoom(kind)
-	return IconRoom(kind, { free = true, single = true, fixed = true })
+	return IconRoom(kind, function(room) return room == "free" or room == "fixed" end)
 end
 
 function CastBars.IconFree(kind)
-	return IconRoom(kind, { free = true, single = true })
+	return IconRoom(kind, function(room) return room == "free" end)
 end
 
 function CastBars.IconSizes(kind)
-	return IconRoom(kind, { free = true })
+	return IconRoom(kind, function(room, sized) return room == "free" and sized end)
+end
+
+function CastBars.IconSides(kind)
+	return IconRoom(kind, function(room, _, sided) return room == "free" and sided end)
 end
 
 local function Listen(cb)

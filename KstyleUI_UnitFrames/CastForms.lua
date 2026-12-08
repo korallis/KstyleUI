@@ -296,8 +296,7 @@ local function CaptionRoom(kind, mode, width, height, scaled)
 	if largest < step then
 		return false
 	end
-	local most = Widgets.Snap(scaled, largest)
-	return Widgets.Snap(scaled, step) < most and "free" or "single", Widgets.Snap(scaled, math.min(own > 0 and own or base, largest)), gap, base
+	return "free", Widgets.Snap(scaled, math.min(own > 0 and own or base, largest)), gap, base, Widgets.Snap(scaled, step) < Widgets.Snap(scaled, largest)
 end
 
 function CastForms.IconRoom(kind, attached, inline, width, height, scaled)
@@ -308,10 +307,14 @@ function CastForms.IconRoom(kind, attached, inline, width, height, scaled)
 	if medal then
 		return inline == true and "fixed"
 	end
-	if mode and width then
-		return (CaptionRoom(kind, mode, width, height, scaled))
+	if not width then
+		return "free", true, true
 	end
-	return "free"
+	if mode then
+		local room, _, _, _, sized = CaptionRoom(kind, mode, width, height, scaled)
+		return room, sized, room ~= false
+	end
+	return "free", Widgets.Snap(scaled, Settings.CAST_ICON_STEP) < Widgets.Snap(scaled, math.min(width, height)), height <= width
 end
 
 local function LayoutCaption(cb, width, height)

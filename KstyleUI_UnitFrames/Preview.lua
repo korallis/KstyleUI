@@ -254,7 +254,7 @@ local function CastHeight(kind)
 	if not Settings.CAST_ELEMENTS[kind] then
 		return Settings.Value(kind, "castbarHeight")
 	end
-	return ns.CastBars.Placement(kind).height
+	return select(4, ns.CastBars.Placement(kind))
 end
 
 local function PaintCast(frame, view, kind, height)
