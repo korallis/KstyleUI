@@ -299,10 +299,14 @@ local function Empty(env, region)
 	return cleared and true or false
 end
 
--- Filled(env, bar) -> true while a status bar draws its fill: it has a bar texture and its value is above its minimum
--- (both 0 until set, as the game starts them). A secret value or range reads as filled: the game draws it.
+-- Filled(env, bar) -> true while a status bar draws its fill: it has a bar texture, and either counts a duration
+-- object down (SetTimerDuration, which has no clearing call on Forever: SimpleStatusBarAPIDocumentation.lua at 9dc84f0,
+-- so the engine fills it) or holds a value above its minimum (both 0 until set, as the game starts them). A secret
+-- value or range reads as filled: the game draws it.
 local function Filled(env, bar)
 	if not rawget(bar, "_barTexture") then return false end
+	local timer = bar._state.TimerDuration
+	if timer and timer[1] ~= nil then return true end
 	local value, range = bar._state.Value, bar._state.MinMaxValues
 	local current, low = value and value[1] or 0, range and range[1] or 0
 	if env.issecretvalue(current) or env.issecretvalue(low) then return true end
