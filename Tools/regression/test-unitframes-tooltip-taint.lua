@@ -1,4 +1,4 @@
--- test-unitframes-tooltip-taint.lua: the unit tooltip's hover path, with every tooltip piece there and with the owner check or the fade missing, changes no protected frame in combat, adds no hook and writes nothing to GameTooltip, not even a write it undoes before the step ends (DC-20261207-14).
+-- test-unitframes-tooltip-taint.lua: the unit tooltip's hover path, with every tooltip piece there and with the owner check or the fade missing, changes no protected frame in combat, adds no hook and writes nothing to GameTooltip, not even a write it undoes before the step ends or makes with rawset (DC-20261207-14).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local W, GT = U.W, U.GT
 
@@ -58,35 +58,51 @@ function env.hooksecurefunc(...)
 end
 
 -- Every write to GameTooltip, recorded as it happens. Its fields move to a shadow table, so that every assignment, to a
--- new field or to one it already has, reaches __newindex; a write undone before the step ends still counts. The
--- stand-in and Blizzard's functions keep their own bookkeeping on it, so only writes made from KstyleUI's files are
--- recorded. A test takes a method away with rawset, which lands on the tooltip itself and shadows the field.
-local tipFields = {}
+-- new field or to one it already has, reaches __newindex; a write undone before the step ends still counts. The shadow
+-- reads through to the tooltip's widget type, so the tooltip's metatable keeps a method table as its __index, as the
+-- client's does. A write that skips __newindex, through rawset or the table library's writers, is recorded by name as it
+-- happens too. The stand-in and Blizzard's functions keep their own bookkeeping on the tooltip, so only writes made from
+-- KstyleUI's files are recorded. A test takes a method away with rawset, which lands on the tooltip itself and shadows
+-- the field.
+local tipFields = setmetatable({}, { __index = getmetatable(tip).__index })
 for key, value in pairs(tip) do
-	tipFields[key] = value
+	rawset(tipFields, key, value)
 end
 for key in pairs(tipFields) do
 	rawset(tip, key, nil)
 end
-local function KstyleUIWrites()
-	local source = debug.getinfo(3, "S").source
+local function KstyleUIWrites(level)
+	local source = debug.getinfo(level, "S").source
 	return source:find("^@KstyleUI_") ~= nil or source:find("^@Core/") ~= nil
 end
 setmetatable(tip, {
-	__index = function(object, key)
-		local value = tipFields[key]
-		if value ~= nil then
-			return value
-		end
-		return meta.__index(object, key)
-	end,
+	__index = tipFields,
 	__newindex = function(_, key, value)
-		if recorded and KstyleUIWrites() then
+		if recorded and KstyleUIWrites(3) then
 			recorded[#recorded + 1] = "GameTooltip." .. tostring(key)
 		end
-		tipFields[key] = value
+		rawset(tipFields, key, value)
 	end,
 })
+local function RecordRaw(name, writer)
+	return function(target, ...)
+		if recorded and target == tip and KstyleUIWrites(3) then
+			recorded[#recorded + 1] = "GameTooltip." .. (name == "rawset" and tostring((...)) or name)
+		end
+		return writer(target, ...)
+	end
+end
+env.rawset = RecordRaw("rawset", rawset)
+local tableWriters = { insert = true, remove = true, sort = true }
+env.table = setmetatable({}, { __index = function(_, key)
+	return tableWriters[key] and RecordRaw("table." .. key, table[key]) or table[key]
+end })
+for _, name in ipairs({ "tinsert", "tremove", "wipe" }) do
+	local writer = rawget(env, name) or _G[name]
+	if writer then
+		env[name] = RecordRaw(name, writer)
+	end
+end
 
 -- RawFields() -> what lies on the tooltip itself: the methods a test took away, or a rawset from anywhere.
 local function RawFields()
@@ -132,13 +148,16 @@ local controls = Record(function()
 	env.hooksecurefunc("kstyleTaintControl", function() end)
 	KstyleUIChunk("GameTooltip.kstyleWriteUndone = true GameTooltip.kstyleWriteUndone = nil")()
 	KstyleUIChunk("GameTooltip.SetUnit = GameTooltip.SetUnit")()
+	KstyleUIChunk("rawset(GameTooltip, 'kstyleRawUndone', true) rawset(GameTooltip, 'kstyleRawUndone', nil)")()
+	KstyleUIChunk("table.insert(GameTooltip, true) table.remove(GameTooltip)")()
 	rawset(tip, "kstyleTaintControl", true)
 end)
 player.button:SetAttribute("kstyleTaintControl", nil)
 rawset(tip, "kstyleTaintControl", nil)
 env.kstyleTaintControl = nil
 local expected = { "Button:SetAttribute", "Frame:HookScript", "hooksecurefunc:kstyleTaintControl",
-	"GameTooltip.kstyleWriteUndone", "GameTooltip.kstyleWriteUndone", "GameTooltip.SetUnit", "GameTooltip.kstyleTaintControl" }
+	"GameTooltip.kstyleWriteUndone", "GameTooltip.kstyleWriteUndone", "GameTooltip.SetUnit", "GameTooltip.kstyleRawUndone",
+	"GameTooltip.kstyleRawUndone", "GameTooltip.table.insert", "GameTooltip.table.remove", "GameTooltip.kstyleTaintControl" }
 for i, call in ipairs(expected) do
 	assert(controls[i] and controls[i]:find(call, 1, true), "the recorder records " .. call .. ", got " .. table.concat(controls, ", "))
 end
@@ -180,10 +199,14 @@ for _, combat in ipairs({ false, true }) do
 	env.SetCombat(combat)
 	local during = combat and " in combat" or ""
 	hoverEvery("hovering" .. during)
-	for _, method in ipairs({ "IsOwned", "FadeOut" }) do
-		rawset(tip, method, false)
-		hoverEvery("hovering with " .. method .. " missing" .. during)
-		rawset(tip, method, nil)
+	for _, methods in ipairs({ { "IsOwned" }, { "FadeOut" } }) do
+		for _, method in ipairs(methods) do
+			rawset(tip, method, false)
+		end
+		hoverEvery("hovering with " .. table.concat(methods, " and ") .. " missing" .. during)
+		for _, method in ipairs(methods) do
+			rawset(tip, method, nil)
+		end
 	end
 end
 env.SetCombat(false)
