@@ -270,7 +270,11 @@ local function PaintCast(frame, view, kind, height)
 		cb = ns.CastBars.NewBar(frame.holders[kind], kind, true)
 		frame.casts[kind] = cb
 	end
-	local attached, inlined, elementW, elementH = ns.CastBars.Configured(kind)
+	local attached, inlined, configuredW, configuredH = ns.CastBars.Configured(kind)
+	if attached == nil then
+		cb.frame:Hide()
+		return
+	end
 	local g = view.geometry
 	local castH = CastHeight(kind)
 	local gap = kind == "target" and TARGET_CAST_GAP or CAST_GAP
@@ -278,16 +282,16 @@ local function PaintCast(frame, view, kind, height)
 	if kind == "pet" then
 		w, y = view.s.castbarWidth > 0 and view.s.castbarWidth or w, math.max(height, g.medal and g.medal.y + g.medal.h or 0) + CAST_GAP
 	elseif attached == false then
-		w, castH = elementW or w, elementH or castH
+		w, castH = configuredW or w, configuredH or castH
 	elseif g.form == "plate" or g.form == "slab" and (kind == "target" or not Settings.CAST_ELEMENTS[kind] or inlined) then
-		w = (view.s.castbarWidth or 0) > 0 and math.min(view.s.castbarWidth, w) or w
+		w, castH = (view.s.castbarWidth or 0) > 0 and math.min(view.s.castbarWidth, w) or w, configuredH or castH
 	elseif g.cast then
 		x, y, w, castH = g.cast.x, g.cast.y, g.cast.w, g.cast.h
 	elseif not (kind == "player" and Settings.Value(kind, "castbarGcd")) then
 		cb.frame:Hide()
 		return
 	end
-	cb.attached, cb.inline = attached ~= false, inlined
+	cb.attached, cb.inline, cb.grid = attached ~= false, inlined, K.Scale.Root()
 	cb.frame:ClearAllPoints()
 	cb.frame:SetPoint("TOPLEFT", frame.holders[kind], "TOPLEFT", x, -y)
 	cb.frame:SetSize(w, castH)
@@ -507,15 +511,10 @@ local function Room(value)
 end
 
 local function Size(frame, kind, s)
-	local key = Settings.ELEMENTS[kind]
-	local element = K.Setup.Layouts.Element(key)
-	local width, height = element.width, element.height
-	local saved = K.Layout and K.Layout.Get and K.Layout.Get(key)
-	if saved and type(saved.width) == "number" and type(saved.height) == "number" then
-		width, height = saved.width, saved.height
-	end
-	if kind == "boss" then
-		height = Geometry.Slots(Geometry.BOSS_COUNT, s.gap, width, height)[1].h
+	local width, height = ns.Frames.Size(kind, s)
+	if not (width and height) then
+		local element = K.Setup.Layouts.Element(Settings.ELEMENTS[kind])
+		width, height = element.width, element.height
 	end
 	local room = Room(frame:GetWidth())
 	if room then
@@ -628,8 +627,9 @@ local function Refresh(frame)
 	local view = frame.views[kind]
 	view.s = Settings.Snapshot(kind)
 	local width, height = Size(frame, kind, view.s)
-	if Settings.CASTBAR[kind] and not Settings.CAST_ELEMENTS[kind] and kind ~= "pet" and view.s.castbar and (view.s.form == "plate" or view.s.form == "slab") then
-		height = math.max(0, height - view.s.castbarHeight - CAST_GAP)
+	local room = ns.Frames.CastRoom(kind, view.s, height)
+	if room > 0 then
+		height = height - room - CAST_GAP
 	end
 	holder:SetSize(width, height)
 	holder:Show()

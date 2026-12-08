@@ -711,11 +711,55 @@ local function Queue(uf, field, fn)
 	end)
 end
 
-local function Slots(uf, w, h)
-	if uf.kind == "boss" then
-		return Geometry.Slots(BOSS_COUNT, uf.s and uf.s.gap or BOSS_GAP, w, h, uf.s and uf.s.growth == "UP")
+local function Slots(kind, s, w, h)
+	if kind == "boss" then
+		return Geometry.Slots(BOSS_COUNT, s and s.gap or BOSS_GAP, w, h, s and s.growth == "UP")
 	end
 	return { { x = 0, y = 0, w = w, h = h } }
+end
+
+function Frames.CastRoom(kind, s, slotH)
+	local gap = CAST_GAP[kind]
+	local castH = gap and (s.form == "plate" or s.form == "slab") and s.castbar and s.castbarHeight or 0
+	return castH > 0 and math.min(castH, math.max(0, slotH - gap - MIN_FRAME_HEIGHT)) or 0, gap
+end
+
+function Frames.InlineCastHeight(grid, slotH)
+	local pixel = K.Scale.Pixel(1) / K.Widgets.ScaleFactor(grid)
+	local reserve = math.floor((SLAB_CAST_GAP + SLAB_CAST_H) / pixel + 1e-6) * pixel
+	return K.Widgets.Snap(grid, slotH) + reserve - K.Widgets.Snap(grid, slotH + SLAB_CAST_GAP)
+end
+
+function Frames.Size(kind, s)
+	local key, position, opts, width, height = Frames.Spec(kind)
+	local _, _, w, h = K.Layout.Resolved(key, position, opts, width, height, ns.CastBars.Owned)
+	if w and h then
+		local slot = Slots(kind, s, w, h)[1]
+		return slot.w, slot.h
+	end
+end
+
+function Frames.CastSize(kind)
+	local s = Settings.Snapshot(kind)
+	if not (s.form == "plate" or s.form == "slab") then
+		return nil
+	end
+	local w, h = Frames.Size(kind, s)
+	if not (w and h) then
+		return nil
+	end
+	local room, gap = Frames.CastRoom(kind, s, h)
+	local panel = Geometry.Frame(s, w, room > 0 and h - room - gap or h, K.Theme.FontScale()).panel
+	if kind == "pet" then
+		return s.castbarWidth > 0 and s.castbarWidth or panel.w, s.castbarHeight
+	end
+	if s.inlineCast then
+		return panel.w, Frames.InlineCastHeight(K.Scale.Root(), h)
+	end
+	if room > 0 then
+		return (s.castbarWidth or 0) > 0 and math.min(s.castbarWidth, panel.w) or panel.w, room
+	end
+	return nil, nil, true
 end
 
 function Frames.Relayout(uf)
@@ -727,17 +771,14 @@ function Frames.Relayout(uf)
 	if not (w and uf.s) then
 		return
 	end
-	local slots = Slots(uf, w, h)
-	local gap = CAST_GAP[uf.kind]
-	local below = uf.s.form == "plate" or uf.s.form == "slab"
-	local castH = gap and below and uf.s.castbar and uf.s.castbarHeight or 0
+	local slots = Slots(uf.kind, uf.s, w, h)
 	for i, view in ipairs(uf.views) do
 		local slot = slots[i]
 		local button = view.button
 		button:ClearAllPoints()
 		button:SetPoint("TOPLEFT", uf.holder, "TOPLEFT", K.Widgets.Snap(button, slot.x), -K.Widgets.Snap(button, slot.y))
 		K.Widgets.Size(button, slot.w, slot.h)
-		local room = castH > 0 and math.min(castH, math.max(0, slot.h - gap - MIN_FRAME_HEIGHT)) or 0
+		local room, gap = Frames.CastRoom(uf.kind, uf.s, slot.h)
 		local frameH = room > 0 and slot.h - room - gap or slot.h
 		local before = view.geometry or {}
 		local g = Style.Layout(view, uf.s, slot.w, frameH)
@@ -765,10 +806,8 @@ function Frames.Relayout(uf)
 			cx, cy = g.panel.x, math.max(slot.h, g.medal and g.medal.y + g.medal.h or 0) + PET_CAST_GAP
 			cw, ch = uf.s.castbarWidth > 0 and uf.s.castbarWidth or g.panel.w, uf.s.castbarHeight
 		elseif cb and uf.s.inlineCast and (g.form == "slab" or g.form == "plate") then
-			local pixel = K.Scale.Pixel(1) / K.Widgets.ScaleFactor(button)
-			local reserve = math.floor((SLAB_CAST_GAP + SLAB_CAST_H) / pixel + 1e-6) * pixel
 			cx, cy, cw = g.panel.x, slot.h + SLAB_CAST_GAP, g.panel.w
-			ch = K.Widgets.Snap(button, slot.h) + reserve - K.Widgets.Snap(button, cy)
+			ch = Frames.InlineCastHeight(button, slot.h)
 		end
 		if cx then
 			cb.frame:ClearAllPoints()

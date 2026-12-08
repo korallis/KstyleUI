@@ -1382,7 +1382,7 @@ local FRAME_KINDS, CAST_KINDS = {}, {}
 for kind, key in pairs(Settings.ELEMENTS) do FRAME_KINDS[key] = kind end
 for kind, key in pairs(Settings.CAST_ELEMENTS) do CAST_KINDS[key] = kind end
 
-local function Owned(key)
+function CastBars.Owned(key)
 	local kind = FRAME_KINDS[key]
 	if kind then
 		local _, position, opts, width, height = ns.Frames.Spec(kind)
@@ -1397,7 +1397,7 @@ end
 
 function CastBars.ElementSize(kind)
 	local key, position, opts, width, height = Spec(kind)
-	local _, _, drawnW, drawnH, unresolved = K.Layout.Resolved(key, position, opts, width, height, Owned)
+	local _, _, drawnW, drawnH, unresolved = K.Layout.Resolved(key, position, opts, width, height, CastBars.Owned)
 	if unresolved then
 		LogOnce("unresolved:" .. key .. ":" .. unresolved, key .. " matches the size of " .. unresolved
 			.. ", which nothing has registered and Unit Frames cannot describe, so its size is unknown and its Spell icon rows show as if it had room")
@@ -1412,7 +1412,11 @@ function CastBars.Configured(kind)
 	end
 	local onTheFrame, element = Settings.CastOnFrame(kind), Settings.CAST_ELEMENTS[kind] ~= nil
 	if Picked(kind, element or nil, onTheFrame) then
-		return true, element or nil
+		local width, height, none = ns.Frames.CastSize(kind)
+		if none then
+			return nil
+		end
+		return true, element or nil, width, height
 	end
 	if element and Picked(kind, nil, onTheFrame) then
 		return false, nil, CastBars.ElementSize(kind)

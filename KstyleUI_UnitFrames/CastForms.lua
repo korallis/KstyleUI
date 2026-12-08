@@ -45,6 +45,10 @@ local function Snap(cb, units)
 end
 CastForms.Snap = Snap
 
+local function Grid(cb)
+	return cb.grid or cb.frame
+end
+
 local function Caption(kind, attached)
 	local form = Settings.Form(kind)
 	if form == "column" then
@@ -87,22 +91,26 @@ local function Inline(out, bar, tall, timer, size, em)
 	out.text = TextRect(x, w - (timer and timerW + TEXT_PAD or 0), bar.y, bar.h, size)
 end
 
-local function GenericIcon(width, height, own)
+local function Least(grid)
+	return 1 + 2 * Widgets.Border(grid)
+end
+
+local function GenericIcon(width, height, own, least)
 	local tall = height > width
 	local thick = tall and width or height
-	return (own or 0) > 0 and math.min(own, thick) or thick, thick, tall
+	return math.max(least or 0, (own or 0) > 0 and math.min(own, thick) or thick), thick, tall
 end
 
 local function MedalRoom(inline, height)
-	return inline == true and (type(height) ~= "number" or height > 2 * MEDAL_INSET)
+	return inline == true and (type(height) ~= "number" or height >= 2 * MEDAL_INSET + 1)
 end
 
-function CastForms.Geometry(width, height, icon, timer, size, em, right, iconSize)
+function CastForms.Geometry(width, height, icon, timer, size, em, right, iconSize, least)
 	em = em or TIMER_COLUMN
-	local side, thick, tall = GenericIcon(width, height, iconSize)
+	local side, thick, tall = GenericIcon(width, height, iconSize, least)
 	local out = { tall = tall }
 	local offset = 0
-	if icon then
+	if icon and thick >= (least or 0) then
 		local across = (thick - side) / 2
 		out.icon = Rect(out.tall and across or right and width - side or 0, out.tall and 0 or across, side, side)
 		offset = side + math.max(GAP_MIN, math.floor(side * GAP_SHARE + 0.5))
@@ -295,17 +303,17 @@ local function LayoutLine(cb, width, height, column)
 	bar:SetTrackBacking(true)
 end
 
-local function CaptionRoom(kind, mode, width, height, scaled)
+local function CaptionRoom(kind, mode, width, height, grid)
 	local base, own = mode == "inside" and math.min(CAPTION_BAR.inside, height) or height, Settings.Value(kind, "castbarIconSize")
-	local gap, step = Widgets.Snap(scaled, CAPTION_ICON_GAP), Settings.CAST_ICON_STEP
+	local gap, step, least = Widgets.Snap(grid, CAPTION_ICON_GAP), Settings.CAST_ICON_STEP, Least(grid)
 	local largest = math.min(base, math.ceil((width - gap) / step) * step)
-	while largest >= step and Widgets.Snap(scaled, largest) + gap >= width do
+	while largest >= least and Widgets.Snap(grid, largest) + gap >= width do
 		largest = largest - step
 	end
-	if largest < step then
+	if largest < least then
 		return false
 	end
-	return "free", Widgets.Snap(scaled, math.min(own > 0 and own or base, largest)), gap, base, Widgets.Snap(scaled, step) < Widgets.Snap(scaled, largest)
+	return "free", math.max(least, math.min(own > 0 and own or base, largest)), base, Widgets.Snap(grid, least) < Widgets.Snap(grid, largest)
 end
 
 function CastForms.IconRoom(kind, attached, inline, width, height, scaled)
@@ -320,11 +328,15 @@ function CastForms.IconRoom(kind, attached, inline, width, height, scaled)
 		return "free", true, true
 	end
 	if mode then
-		local room, _, _, _, sized = CaptionRoom(kind, mode, width, height, scaled)
+		local room, _, _, sized = CaptionRoom(kind, mode, width, height, scaled)
 		return room, sized, room ~= false
 	end
-	local _, thick, tall = GenericIcon(width, height)
-	return "free", Widgets.Snap(scaled, Settings.CAST_ICON_STEP) < Widgets.Snap(scaled, thick), not tall
+	local least = Least(scaled)
+	local side, thick, tall = GenericIcon(width, height, Settings.Value(kind, "castbarIconSize"), least)
+	if thick < least then
+		return false
+	end
+	return "free", Widgets.Snap(scaled, least) < Widgets.Snap(scaled, thick), not tall and Widgets.Snap(scaled, width - side) > 0
 end
 
 local function LayoutCaption(cb, width, height)
@@ -332,13 +344,14 @@ local function LayoutCaption(cb, width, height)
 	local above, inside = mode == "above", mode == "inside"
 	cb.geometry = { caption = mode }
 	local lead = 0
-	local iconRoom, side, iconGap, base = CaptionRoom(cb.kind, mode, width, height, frame)
+	local iconRoom, iconSize, base = CaptionRoom(cb.kind, mode, width, height, Grid(cb))
 	if Settings.Value(cb.kind, "castbarIcon") and iconRoom then
+		local side, iconGap = Snap(cb, iconSize), Snap(cb, CAPTION_ICON_GAP)
 		lead = side + iconGap
 		cb.geometry.icon = { x = cb.iconRight and width - side or 0, y = side < base and (inside and height - (base + side) / 2 or (base - side) / 2) or inside and height - side or 0, w = side, h = side }
 		Place(cb, cb.iconFrame, cb.geometry.icon, Nudge(cb, "castbarIcon"))
 		cb.iconChrome:Restyle()
-		local inset = Widgets.Border(cb.frame)
+		local inset = math.min(Widgets.Border(cb.frame), side / 2)
 		cb.icon:ClearAllPoints()
 		cb.icon:SetPoint("TOPLEFT", cb.iconFrame, "TOPLEFT", inset, -inset)
 		cb.icon:SetPoint("BOTTOMRIGHT", cb.iconFrame, "BOTTOMRIGHT", -inset, inset)
@@ -346,7 +359,7 @@ local function LayoutCaption(cb, width, height)
 	else
 		cb.iconFrame:Hide()
 	end
-	width = width - lead
+	width = math.max(0, width - lead)
 	local trail = cb.iconRight and lead or 0
 	lead = lead - trail
 	cb.chrome:SetShadow(false)
@@ -511,10 +524,10 @@ function CastForms.Layout(cb, width, height)
 	cb.chrome:SetShadow(true)
 	cb.chrome:SetShown(true)
 	cb.bar:SetSparkShown(Settings.Value(cb.kind, "castbarSpark"))
-	local g = CastForms.Geometry(width, height, Settings.Value(cb.kind, "castbarIcon"), Settings.Value(cb.kind, "castbarTimer"), Settings.FontSize(cb.kind, "cast"), column, cb.iconRight, Settings.Value(cb.kind, "castbarIconSize"))
+	local g = CastForms.Geometry(width, height, Settings.Value(cb.kind, "castbarIcon"), Settings.Value(cb.kind, "castbarTimer"), Settings.FontSize(cb.kind, "cast"), column, cb.iconRight, Settings.Value(cb.kind, "castbarIconSize"), Least(Grid(cb)))
 	cb.geometry = g
 	if g.icon then
-		local inset = Widgets.Border(cb.frame)
+		local inset = math.min(Widgets.Border(cb.frame), g.icon.w / 2)
 		Place(cb, cb.iconFrame, g.icon, Nudge(cb, "castbarIcon"))
 		cb.iconChrome:Restyle()
 		cb.icon:ClearAllPoints()
