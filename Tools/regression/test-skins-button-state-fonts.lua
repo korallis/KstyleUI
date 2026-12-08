@@ -539,7 +539,8 @@ end
 local looks, walked = {}, 0
 -- OffFirst(spec, mode) opens the window for the first time after each of its skins is switched off, as a player does
 -- who turns a skin off before ever opening its window: window metrics and the reopen sweep run, and every button with a
--- state font draws its label in Blizzard's own font for each state. It returns the buttons it walked.
+-- state font keeps Blizzard's fonts in its slots, no skin font among them, and draws its label in Blizzard's own font for
+-- each state. It returns the buttons it walked.
 local function OffFirst(spec, mode)
 	local ctx = Open(spec, mode, function(K, env)
 		for _, key in ipairs(spec.skins) do
@@ -557,6 +558,10 @@ local function OffFirst(spec, mode)
 				local want, got = Look(font or normal).face, Look(label).face
 				check(got == want, mode.name .. "|" .. spec.key .. "|" .. Fonts.Path(frame) .. "|off first " .. state .. ": the label draws in "
 					.. got .. ", Blizzard's font for the state is " .. want)
+				for _, skin in ipairs(SkinFonts(frame)) do
+					check(false, mode.name .. "|" .. spec.key .. "|" .. Fonts.Path(frame) .. "|off first " .. state .. ": the " .. skin.key
+						.. " slot holds the skin's " .. tostring(skin.font:GetName()))
+				end
 			end
 			local resting = not frame:IsEnabled() and frame:GetDisabledFontObject() or normal
 			local hover = frame:IsEnabled() and frame:GetHighlightFontObject() or resting
