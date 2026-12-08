@@ -20,6 +20,7 @@ local results, problems = U.SweepAll(Effect, {
 		layout = function(kind) return { width = WIDE[kind] } end,
 	}) },
 })
+problems[#problems + 1] = U.CastTimerDrawn(Effect, KINDS)
 Effect.Print(results)
 Effect.Assert(results, problems)
 print("unit frames " .. table.concat(KINDS, " and ") .. " cast text settings effect ok")

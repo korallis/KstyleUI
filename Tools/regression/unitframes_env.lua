@@ -810,7 +810,9 @@ local CAST = { name = "Shadow Bolt", texture = 136197, start = 1000, finish = 35
 local CASTER = { name = "Ogre Mage", level = 60, health = 3000, healthMax = 4000, reaction = 2, canAttack = true, cast = CAST }
 
 -- EffectCast(kind) -> show(env): the frame of kind on screen with its unit casting a spell at a party member, whose name
--- the game gives as a secret (UnitSpellTargetName, SecretReturns, UnitDocumentation.lua at the pinned commit).
+-- the game gives as a secret (UnitSpellTargetName, SecretReturns, UnitDocumentation.lua at the pinned commit), and the
+-- next frame drawn: the game runs each shown frame's OnUpdate every frame, and the cast bar writes its timer only there
+-- (CastBar.lua Tick).
 function U.EffectCast(kind)
 	local show = U.EffectShow(kind, CASTER, kind == "player" and { cast = CAST } or nil)
 	local unit = kind == "player" and "player" or SHOWN_BY[kind][1]
@@ -818,6 +820,7 @@ function U.EffectCast(kind)
 		env._castTarget = env.Secret("Valerin")
 		show(env)
 		env.FireEvent("UNIT_SPELLCAST_START", unit, "Cast-1", CAST.spellID)
+		W.Tick(env)
 	end
 end
 
@@ -976,6 +979,23 @@ function U.CastFamily(label, parts, control, own, more)
 	}
 	for field, value in pairs(more or {}) do family[field] = value end
 	return family
+end
+
+-- CastTimerDrawn(Effect, kinds) -> nil, or a problem when EffectCast leaves the timer of a cast bar of kinds without
+-- text in the frame's default style: the positive control that the show reaches the timer its X and Y rows move. A
+-- blank timer the bar hangs from would still move a line (settings_effect_lib.lua, hung), so a pass alone cannot say.
+function U.CastTimerDrawn(Effect, kinds)
+	for _, kind in ipairs(kinds) do
+		local env = U.EffectBoot(Effect.FreshSaved({ UnitFrames = { enabled = true, [kind] = { castbar = true } } }))
+		U.EffectCast(kind)(env)
+		local drawn = false
+		for _, frame in ipairs(env._frames) do
+			local cb = rawget(frame, "cb")
+			local text = cb and cb.kind == kind and cb.timer:IsVisible() and rawget(cb.timer, "_lastText")
+			drawn = drawn or text and text[1] ~= nil and string.format(unpack(text, 1, text.n)) ~= ""
+		end
+		if not drawn then return "the cast scene draws no " .. kind .. " cast timer text, so its timer X and Y rows cannot be judged" end
+	end
 end
 
 -- LockdownRecords(Effect) -> nil, or a problem when the lockdown model records nothing for an anchoring call on a
