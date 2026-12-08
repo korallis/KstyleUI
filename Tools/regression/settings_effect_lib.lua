@@ -112,8 +112,10 @@ end
 --     draws anything, draws and catches nothing, so it is left out: a box kept only to size a backdrop that is now
 --     hidden, or a holder a layout keeps shown and emptied for its next use (its ID, stacking and clipping kept), reads
 --     as the nothing it draws. A plain Frame's own setters only place, stack, clip or flag it; any other type, such as
---     a cooldown, also draws from state beyond its alpha. Lines name an anchor by its path, not its place, so moving
---     such a frame alone is not seen.
+--     a cooldown, also draws from state beyond its alpha;
+--   hung: lines name an anchor by its path, not its place, so a blank font string or an empty frame that something
+--     drawn hangs from, directly or through other anchors, keeps a line of where it sits (its scale, size and anchors)
+--     and nothing else: moving it moves what hangs from it, while its colour or font draws nothing.
 -- A load booted for a spec with resolved = true reads what the game draws, where the stub keeps more than it:
 --   anchors: an omitted offset is 0 and an omitted relative point is the point itself, so SetPoint("TOP", f, "TOP")
 --     and the same anchor replayed from the stub's GetPoint as SetPoint("TOP", f, "TOP", nil, nil) read alike;
@@ -204,8 +206,9 @@ local function Unseen(object)
 	return false
 end
 
--- Line(env, object, labels) -> one line that holds everything the player can see of a visible object.
-local function Line(env, object, labels)
+-- Line(env, object, labels, place) -> one line that holds everything the player can see of a visible object; with place,
+-- only where it sits (see hung above), prefixed "places".
+local function Line(env, object, labels, place)
 	local resolved = drawn[env]
 	local points = {}
 	for i, point in ipairs(object._points) do points[i] = Value(env, resolved and Anchor(point) or point, labels, 1) end
@@ -220,12 +223,12 @@ local function Line(env, object, labels)
 		if wide or (text and width == 0) then width = nil end
 		if tall then height = nil end
 	end
+	local label, scale = Label(object, labels), "scale=" .. Number(object._scale)
+	local size = "size=" .. Value(env, width, labels, 1) .. "x" .. Value(env, height, labels, 1)
+	local anchors = "points=" .. concat(points, ",")
+	if place then return concat({ "places", label, scale, size, anchors }, " ") end
 	local parts = {
-		Label(object, labels),
-		"scale=" .. Number(object._scale),
-		"size=" .. Value(env, width, labels, 1) .. "x" .. Value(env, height, labels, 1),
-		"alpha=" .. Value(env, alpha, labels, 1),
-		"points=" .. concat(points, ","),
+		label, scale, size, "alpha=" .. Value(env, alpha, labels, 1), anchors,
 		"state=" .. StateText(env, object._state, labels, skip),
 	}
 	if text then
@@ -268,13 +271,39 @@ function Effect.Snapshot(env, observe)
 		end
 		return draws[frame]
 	end
+	local function Kept(frame, object)
+		if not resolved then return true end
+		if object == frame then return not (Unseen(frame) or (#frame._points == 0 and not frame:GetName())) end
+		return not (Unseen(object) or Numberless(frame, object))
+	end
+	local lined, hung = {}, {}
+	local function Hang(object)
+		for _, point in ipairs(object._points) do
+			local to = point[2]
+			if type(to) == "table" and rawget(to, "_type") and not hung[to] then
+				hung[to] = true
+				Hang(to)
+			end
+		end
+	end
+	local function Lined(object)
+		lined[object] = true
+		add(Line(env, object, labels))
+		Hang(object)
+	end
 	for _, frame in ipairs(env._frames) do
 		if frame:IsVisible() and Draws(frame) then
-			if not (resolved and (Unseen(frame) or (#frame._points == 0 and not frame:GetName()))) then
-				add(Line(env, frame, labels))
-			end
+			if Kept(frame, frame) then Lined(frame) end
 			for _, region in ipairs(frame._regions) do
-				if Shows(frame, region) and not (resolved and (Unseen(region) or Numberless(frame, region))) then add(Line(env, region, labels)) end
+				if Shows(frame, region) and Kept(frame, region) then Lined(region) end
+			end
+		end
+	end
+	for _, frame in ipairs(env._frames) do
+		if frame:IsVisible() then
+			if hung[frame] and not lined[frame] and Kept(frame, frame) then add(Line(env, frame, labels, true)) end
+			for _, region in ipairs(frame._regions) do
+				if hung[region] and not lined[region] and region._shown and Kept(frame, region) then add(Line(env, region, labels, true)) end
 			end
 		end
 	end
