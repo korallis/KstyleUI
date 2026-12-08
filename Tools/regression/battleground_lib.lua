@@ -223,9 +223,11 @@ end
 
 -- Blizzard's frames: their scripts are Blizzard's own, and KstyleUI writes no field on them but the hooksecurefunc
 -- wrappers, which replace the hooked method's key as the client's own does: SetStatusBarColor and SetStatusBarTexture on
--- the carriers' bars, ProcessWidget on the widget row. The capture bars and their regions count from when they show.
+-- the carriers' bars, ProcessWidget on the widget row. lockColor on a carrier's bars is Blizzard's own field
+-- (LockUnitFrame, Deprecated_ArenaUI.lua:10-23). The capture bars and their regions count from the end of Blizzard's
+-- ProcessWidget that first shows them, before KstyleUI's post-hook runs, and stay counted in the row's pool.
 -- Rebase takes the fields again after the test's own instrumentation (Birg.Protect wraps the protected methods) adds some.
-local HOOKED = { SetStatusBarColor = "bar", SetStatusBarTexture = "bar", ProcessWidget = "row" }
+local HOOKED = { SetStatusBarColor = "bar", SetStatusBarTexture = "bar", lockColor = "bar", ProcessWidget = "row" }
 
 local function Guard(env)
 	local frames, fields, names = {}, {}, { "RightManagedFrameContainer", "ArenaEnemyFramesContainer", "ArenaEnemyMatchFramesContainer", "UIWidgetBelowMinimapContainerFrame" }
@@ -241,28 +243,36 @@ local function Guard(env)
 			local kind = (name:sub(-9) == "HealthBar" or name:sub(-7) == "ManaBar") and "bar" or name == "UIWidgetBelowMinimapContainerFrame" and "row" or nil
 			if env[name] then out[#out + 1] = { env[name], name, kind } end
 		end
-		for i, bar in ipairs(CaptureBars(env)) do
+		local bars = CaptureBars(env)
+		for _, pooled in ipairs(env.UIWidgetBelowMinimapContainerFrame._pool) do bars[#bars + 1] = pooled end
+		for i, bar in ipairs(bars) do
 			out[#out + 1] = { bar, "capture bar " .. i }
 			for _, piece in ipairs(Battleground.CAPTURE_ART) do out[#out + 1] = { bar[piece], "capture bar " .. i .. " " .. piece } end
 			for _, piece in ipairs(Battleground.CAPTURE_FILLS) do out[#out + 1] = { bar[piece], "capture bar " .. i .. " " .. piece } end
 		end
 		return out
 	end
-	local function Rebase()
-		for _, row in ipairs(Objects()) do
-			local object, name = row[1], row[2]
-			if not frames[object] and object.SetScript then
-				object.SetScript = function() error("SetScript on Blizzard's " .. name, 2) end
-			end
-			frames[object] = true
-			local keys = {}
-			for key in pairs(object) do
-				if type(key) ~= "string" or key:sub(1, 1) ~= "_" then keys[key] = true end
-			end
-			fields[object] = keys
+	local function Take(object, name)
+		if not frames[object] and object.SetScript then
+			object.SetScript = function() error("SetScript on Blizzard's " .. name, 2) end
 		end
+		frames[object] = true
+		local keys = {}
+		for key in pairs(object) do
+			if type(key) ~= "string" or key:sub(1, 1) ~= "_" then keys[key] = true end
+		end
+		fields[object] = keys
+	end
+	local function Rebase()
+		for _, row in ipairs(Objects()) do Take(row[1], row[2]) end
 	end
 	Rebase()
+	env._sawWidget = function(widget)
+		if fields[widget] then return end
+		Take(widget, "capture bar")
+		for _, piece in ipairs(Battleground.CAPTURE_ART) do Take(widget[piece], "capture bar " .. piece) end
+		for _, piece in ipairs(Battleground.CAPTURE_FILLS) do Take(widget[piece], "capture bar " .. piece) end
+	end
 	return frames, function(what)
 		for _, row in ipairs(Objects()) do
 			local object, name, kind = row[1], row[2], row[3]

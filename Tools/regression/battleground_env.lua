@@ -242,7 +242,8 @@ end
 -- (Blizzard_UIWidgetTemplateCaptureBar.lua:12-28, :61-258, TextureUtil.lua:361-379); LeftLine and RightLine keep the
 -- atlas the XML gives them, and no region's alpha changes. The client has no framebar, fill shadow or divider atlas in
 -- the factions kit, so Setup hides Bar, the shadows and Divider (setVisibility). env._captureAlpha keeps each region's
--- alpha as built.
+-- alpha as built. env._sawWidget, when a test sets it, sees each widget at the end of Blizzard's ProcessWidget, before
+-- any addon's post-hook.
 Battleground.CAPTURE_BAR = 1
 Battleground.CAPTURE_ART = { "BarBackground", "Bar", "LeftLine", "RightLine", "Divider" }
 Battleground.CAPTURE_FILLS = { "LeftBar", "RightBar", "NeutralBar" }
@@ -317,6 +318,7 @@ function Battleground.WidgetRow(e, column)
 			self.widgetFrames[id]:ClearAllPoints()
 			self.widgetFrames[id]:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, -(row - 1) * 30)
 		end
+		if e._sawWidget then e._sawWidget(widget) end
 	end
 	e._captureInfo = {}
 	return container

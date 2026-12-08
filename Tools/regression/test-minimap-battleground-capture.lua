@@ -10,6 +10,11 @@ env.RunTimers()
 local _, relativeTo, relativePoint = env.RightManagedFrameContainer:GetPoint(1)
 assert(relativeTo == env.UIParent and relativePoint == "BOTTOMLEFT", "a capture bar alone: the column stays at Blizzard's place")
 Checks.CaptureStyled(env, blizzard, "a capture bar alone in Birg")
+-- Positive control: the field guard sees a field written on a capture bar after Blizzard first showed it.
+local planted = Checks.CaptureBars(env)[1]
+planted.addonWritesHere = true
+assert(not pcall(Untouched, "a planted field"), "positive control: the guard misses a field written on a capture bar")
+planted.addonWritesHere = nil
 
 -- Blizzard's updates set the bar's atlases again; a second bar shows later; a bar taken away gives its frame to the
 -- pool, dressed, and the next bar reuses it.
