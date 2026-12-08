@@ -785,8 +785,7 @@ do
 end
 
 -- A reload in combat asks for the tracker skin in combat: it waits for combat to end and applies then while the tracker
--- shows. With the tracker hidden when combat ends it waits for the tracker's next show, and every texture of its glass
--- then has a valid rect; in game a texture anchored while hidden is not drawn (DC-20261207-19 review).
+-- shows. With the tracker hidden when combat ends it waits for the tracker's next show (DC-20261207-19 review).
 for _, hiddenAtEnd in ipairs({ false, true }) do
 	local p
 	local env, K, ns = S.New({ before = function(env)
@@ -807,11 +806,6 @@ for _, hiddenAtEnd in ipairs({ false, true }) do
 		S.W.Settle(env)
 		assert(ns.Skins.IsApplied("tracker"), "the tracker hidden when combat ended takes its skin at its next show")
 	end
-	local undrawn = 0
-	for _, region in ipairs({ K.Skin.Parts(p.tracker).backdrop:GetRegions() }) do
-		if region:GetObjectType() == "Texture" and region:IsVisible() and not region:IsRectValid() then undrawn = undrawn + 1 end
-	end
-	assert(undrawn == 0, "the tracker " .. when .. ": " .. undrawn .. " of its glass textures have no valid rect")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 

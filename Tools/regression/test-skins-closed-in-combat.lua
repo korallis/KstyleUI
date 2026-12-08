@@ -44,14 +44,21 @@ local function Close(parts)
 	end
 end
 
+-- The quest log skin's frame, QuestMapFrame, stays shown inside the closed map, so the registry applies it when Skins
+-- starts (Watch reads IsShown) and it never waits for the map to open; 4 of its quest log textures then have no valid
+-- rect on the first open. A follow-up of DC-20261207-19: this fails once the registry waits for the map, and the entry
+-- goes.
+local APPLIED_AT_LOAD = { questLog = true }
+
 -- Opened(spec, closedInCombat) -> how many of the skin's shown textures have no valid rect once the window shows, the
--- window opened as a player opens it; closedInCombat first opens it in combat and closes it before combat ends. A skin
--- already applied before combat (its window open when its addon loaded) has nothing to wait for.
+-- window closed at login and opened as a player opens it; closedInCombat first opens it in combat and closes it before
+-- combat ends.
 local function Opened(spec, closedInCombat)
 	local B, parts
 	local env, K, ns = S.New({ before = function(e)
 		B = S.Blizzard(e)
 		parts = select(2, Windows.Build(spec.key, e, B))
+		Close(parts)
 	end })
 	K.Modules.Enable("Skins")
 	if spec.addon then S.LoadAddOn(env, spec.addon) end
@@ -60,16 +67,17 @@ local function Opened(spec, closedInCombat)
 		env.RunTimers()
 		W.Settle(env)
 	end
+	for _, skin in ipairs(spec.skins) do
+		Check(ns.Skins.IsApplied(skin) == (APPLIED_AT_LOAD[skin] == true), spec.key .. ": the " .. skin .. " skin waits for its window to open, or is a listed exception that applies at load")
+	end
 	if closedInCombat then
-		local before = {}
-		for _, skin in ipairs(spec.skins) do before[skin] = ns.Skins.IsApplied(skin) end
 		env.SetCombat(true)
 		ShowWindow()
 		Close(parts)
 		env.SetCombat(false)
 		W.Settle(env)
 		for _, skin in ipairs(spec.skins) do
-			Check(before[skin] or not ns.Skins.IsApplied(skin), spec.key .. ": closed before combat ends, the " .. skin .. " skin waits for the window to open again")
+			Check(APPLIED_AT_LOAD[skin] or not ns.Skins.IsApplied(skin), spec.key .. ": closed before combat ends, the " .. skin .. " skin waits for the window to open again")
 		end
 	end
 	ShowWindow()
