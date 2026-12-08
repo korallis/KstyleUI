@@ -8,6 +8,7 @@ ns.Geometry = Geometry
 
 local max, min, ceil, floor = math.max, math.min, math.ceil, math.floor
 local MOCK_PX = 1 / KstyleUI.Scale.DEFAULT_USER_SCALE
+local TEXT_FLOOR = KstyleUI.Scale.TEXT_FLOOR
 
 local PORTRAIT_GAP = 0
 local PAD_X, PAD_TOP, PAD_BOTTOM = 6, 4, 2
@@ -56,6 +57,10 @@ end
 local function Size(s, element, scale)
 	local fonts = s.fonts and s.fonts[element]
 	return (fonts and fonts.size or 11) * scale
+end
+
+local function DrawnSize(s, element, scale)
+	return max(Size(s, element, scale), TEXT_FLOOR)
 end
 
 local function TextH(size)
@@ -254,10 +259,10 @@ local function NumberBox(out, s, scale, x, w)
 end
 
 local function NumberColumn(s, scale, room)
-	local size = Size(s, "power", scale)
-	local signed = Format.FitWidth(s.powerText, size)
-	if room >= signed then return signed, false end
+	local size = DrawnSize(s, "power", scale)
 	local bare = Format.FitWidth(s.powerText, size, true)
+	local signed = s.powerPercentSign and Format.FitWidth(s.powerText, size) or bare
+	if room >= signed then return signed, false end
 	if room >= bare then return bare, true end
 	return 0, false
 end
@@ -274,7 +279,7 @@ local function Compact(out, s, scale, left, right, height)
 		out.power = Rect(ix, top + healthH + GAP, iw, powerH)
 		if BarNumber(s) then
 			local nameRoom = textRight - nameX - (healthW > 0 and healthW + GAP or 0)
-			local keep = s.name and min(nameRoom, NAME_SHOWN_EM * Size(s, "name", scale)) or 0
+			local keep = s.name and min(nameRoom, NAME_SHOWN_EM * DrawnSize(s, "name", scale)) or 0
 			out.numberW, out.powerBare = NumberColumn(s, scale, min(nameRoom - keep - GAP, out.power.w - 2 * COMPACT_PAD))
 			if out.numberW > 0 then textRight = textRight - out.numberW - GAP end
 		end

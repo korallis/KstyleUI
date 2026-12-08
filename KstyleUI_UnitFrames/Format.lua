@@ -21,8 +21,7 @@ local BARE_EM = { auto = 1.8, percent = 1.8 }
 
 function Format.FitWidth(format, size, bare)
 	local em = (bare and BARE_EM or FIT_EM)[format]
-	if not em then return Format.ColumnWidth(format, size) end
-	return ceil(em * math.max(size, K.Scale.TEXT_FLOOR))
+	return em and ceil(em * size) or Format.ColumnWidth(format, size)
 end
 
 function Format.ColumnWidth(format, size, decimal, values)

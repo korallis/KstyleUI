@@ -201,7 +201,8 @@ end
 -- A4 at a compact focus's narrowest: the number gives way before the name. Wherever the name shows with the number off,
 -- it shows with the number on, in at least the room for its first letter and an ellipsis. The number drops its percent
 -- sign first, and where even "66" has no room it is left out; at 200 units it always has room. Taking its full column,
--- the number once left a 120- to 140-unit compact focus no name.
+-- the number once left a 120- to 140-unit compact focus no name. A name set under the text floor draws at the floor,
+-- and keeps room for that.
 local function NameStays(f)
 	local env, K, _, view = Build(f)
 	Focus(env, MAGE)
@@ -242,10 +243,25 @@ local function NameStays(f)
 	NoErrors(env, K, f.name .. " compact plate, number on at its narrowest")
 	return checked, bare, gone
 end
-for _, f in ipairs({ { name = "Medallions plate", writes = { ["focus.style"] = "plate" } }, { name = "Frames plate", frames = true, writes = { ["focus.style"] = "plate" } } }) do
+for _, f in ipairs({ { name = "Medallions plate", writes = { ["focus.style"] = "plate" } }, { name = "Frames plate", frames = true, writes = { ["focus.style"] = "plate" } },
+	{ name = "Frames plate with a 6-unit name", frames = true, writes = { ["focus.style"] = "plate", ["focus.fonts.name.size"] = 6 } } }) do
 	local checked, bare, gone = NameStays(f)
 	assert(checked > 0 and bare > 0 and gone > 0, f.name .. ": the narrow sweep met compact plates with the number whole, without its sign ("
 		.. bare .. ") and left out (" .. gone .. ") among " .. checked)
+end
+
+-- With the percent sign turned off, the compact number needs only the room "100" takes, and the name keeps the rest.
+do
+	local env, K, _, view = Build({ frames = true, height = 30, writes = { ["focus.style"] = "plate" } })
+	Focus(env, MAGE)
+	local signed = W.LastCall(view.name, "SetSize")[1]
+	assert(view.geometry.compact and U.Shown(env, view.powerText) == "66%", "the compact focus reads 66% at its default width")
+	K.Options.Write("UnitFrames", "focus.powerPercentSign", false)
+	env.RunTimers()
+	local bare = W.LastCall(view.name, "SetSize")[1]
+	assert(U.Shown(env, view.powerText) == "66" and bare > signed, "with the sign off the number reads 66 and the name grows from "
+		.. signed .. " units, got " .. bare .. " reading " .. U.Shown(env, view.powerText))
+	NoErrors(env, K, "compact focus, percent sign off")
 end
 
 -- A4 at the focus's narrowest: a text the frame sizes to its box is hidden when its box has no width, because the
