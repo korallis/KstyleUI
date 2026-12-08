@@ -113,25 +113,39 @@ function Slab.Spacing(def, cfg)
 	return select(4, Layouts().ActionBarGrid(K.Scale.Aspect(), def.element, cfg))
 end
 
-function Slab.TextSize(bar, cfg, size, text)
+function Slab.TextRule(bar, cfg)
 	if not (bar and Plain(cfg.size) and cfg.size > 0) then
-		return size
-	end
-	if text == "hotkey" and K.HudStyle.Current() == STYLE then
-		return (ns.Config("readableCountdown") and K.Scale.TEXT_FLOOR or KEYBIND) * K.Theme.FontScale()
+		return nil
 	end
 	local cell = Grouped(bar.def) and bar.buttons[1] and bar.buttons[1].opts.size or cfg.size
-	if text == "cooldown" and ns.Config("readableCountdown") then
-		return max(K.Scale.TEXT_FLOOR, cell * 0.42) * K.Theme.FontScale()
-	end
 	local fit = cell / cfg.size
-	if not (Plain(fit) and fit < 1) then
+	return {
+		medallions = K.HudStyle.Current() == STYLE,
+		readable = ns.Config("readableCountdown"),
+		scale = K.Theme.FontScale(),
+		cell = cell,
+		fit = Plain(fit) and fit < 1 and fit or nil,
+	}
+end
+
+function Slab.TextSize(rule, size, text)
+	if not rule then
+		return size
+	end
+	if text == "hotkey" and rule.medallions then
+		return (rule.readable and K.Scale.TEXT_FLOOR or KEYBIND) * rule.scale
+	end
+	if text == "cooldown" and rule.readable then
+		return max(K.Scale.TEXT_FLOOR, rule.cell * 0.42) * rule.scale
+	end
+	local fit = rule.fit
+	if not fit then
 		return size
 	end
 	if text == "cooldown" then
 		return min(size, max(K.Scale.TEXT_FLOOR, size * fit * fit))
 	end
-	return max(ns.Config("readableCountdown") and K.Scale.TEXT_FLOOR or 9, size * fit)
+	return max(rule.readable and K.Scale.TEXT_FLOOR or 9, size * fit)
 end
 
 function Slab.TextFlags(text, flags)
