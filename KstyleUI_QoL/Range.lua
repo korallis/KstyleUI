@@ -1,4 +1,4 @@
--- Range.lua: how far away the target is, as a band of yards ("30-35", "30+" or "30") in a Layout element, green while the longest of your spells that answers for the target reaches it and orange past it, and whether it is out of reach for the crosshair's colour. The band comes from C_Spell.IsSpellInRange on one known spell for each range, read from the spellbook when spells or talents change, learned spells only, harmful spells for an enemy and helpful ones otherwise, with Attack for melee; a spell with a minimum range answers false on both sides of its band, so its false counts only once the target is known to be past that minimum; it is read again on a target change and every POLL seconds while there is a target and a reader is on. Spells of one range are asked in turn, the smallest minimum range first, until one answers for the target. A range is unknown while it answers secret, or nil after answering this target before; one that never answered this target is left out; a new reading shows only when no range it rests on is unknown (every range, for orange), and a target change forgets them all. The reading follows the target whether or not a Layout rule shows the readout; switched off, it is cleared; with no reading the text is hidden, so it draws nothing.
+-- Range.lua: how far away the target is, as a band of yards ("30-35", "30+" or "30") in a Layout element, green while the longest of your spells that answers for the target reaches it and orange past it, and whether it is out of reach for the crosshair's colour. The band comes from C_Spell.IsSpellInRange on one known spell for each range, read from the spellbook when spells or talents change, learned spells only, harmful spells for an enemy and helpful ones otherwise, with Attack for melee; a spell with a minimum range answers false on both sides of its band, so its false counts only once the target is known to be past that minimum; it is read again on a target change and every POLL seconds while there is a target and a reader is on. Spells of one range are asked in turn, the smallest minimum range first, until one answers for the target. A range is unknown while it answers secret, or nil after answering this target before; one that never answered this target is left out; a new reading shows only when no range it rests on is unknown (every range, for orange), and a target change forgets them all. The reading follows the target whether or not a Layout rule shows the readout; switched off, it is cleared and its element parked, so Layout watches nothing for it; with no reading the text is hidden, so it draws nothing.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -194,10 +194,12 @@ local function Sync()
 		K.Layout.SetLive(KEY, shown)
 		if shown then
 			holder:Show()
+			K.Layout.Park(KEY, false)
 			holder:Restyle()
 			holder.value = nil
 			Paint()
 		else
+			K.Layout.Park(KEY, true)
 			holder:Hide()
 			Forget()
 		end

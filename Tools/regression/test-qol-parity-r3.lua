@@ -477,6 +477,27 @@ do
 	clean(env, K)
 end
 
+-- Review round 2, finding 2: with Shown: With a target, switching Target distance off leaves nothing listening for the target, Layout's own
+-- watcher included, and nothing polls; switching it back on listens again.
+do
+	local env, K = boot()
+	assert(K.Layout.Set("qol.range", "shown", "target"))
+	env._target, env._range[ATTACK], env._range[FIREBALL] = true, false, true
+	env.FireEvent("PLAYER_TARGET_CHANGED")
+	env.RunTimers()
+	assert(watched(env, "PLAYER_TARGET_CHANGED") == 2 and env.LiveTickers() == 1, "on: the readout and Layout's rule each watch the target, and the readout polls")
+	Q.Write(env, K, "rangeText", false)
+	assert(watched(env, "PLAYER_TARGET_CHANGED") == 0, "switched off: nothing listens for the target, got " .. watched(env, "PLAYER_TARGET_CHANGED") .. " listeners")
+	assert(env.LiveTickers() == 0, "switched off: nothing polls")
+	Q.Write(env, K, "rangeText", true)
+	assert(watched(env, "PLAYER_TARGET_CHANGED") == 2 and env.LiveTickers() == 1, "back on: both listen again and the readout polls")
+	local holder = K.Layout.Element("qol.range").frame
+	env._target = false
+	env.FireEvent("PLAYER_TARGET_CHANGED")
+	assert(not holder:IsShown(), "and the rule applies again: no target, nothing shown")
+	clean(env, K)
+end
+
 -- The crosshair's out-of-range colour works without the distance text, follows the target, honours the melee cutoff and turns back off.
 do
 	local env, K, ns = boot({ enabled = true, crosshair = "normal", rangeText = false })
