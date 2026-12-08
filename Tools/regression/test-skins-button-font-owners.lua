@@ -960,6 +960,69 @@ local function LabelMovedToAnotherWindow(mode)
 	Clean(ctx)
 end
 
+-- The world map's skin is off, then another addon moves the quest log's replaced Track label onto a map button and
+-- gives it the map button's stock font. Switching the quest log's skin off writes nothing to that label: the map button
+-- shows it now.
+local function LabelMovedToAnOffWindow(mode)
+	local ctx = Open("worldmap", mode)
+	local from = Find(ctx, TRACK).button
+	local moved = from:GetFontString()
+	local target = ctx.env.CreateFrame("Button", nil, ctx.env.WorldMapFrame)
+	target:SetFontString(NewLabel(ctx, target, "Map action"))
+	target:SetNormalFontObject(Fonts.Font(ctx.env, "GameFontHighlightLarge"))
+	target:SetHighlightFontObject(Fonts.Font(ctx.env, "GameFontHighlight"))
+	Hide(ctx)
+	Show(ctx)
+	from:SetFontString(NewLabel(ctx, from, "New quest action"))
+	Hide(ctx)
+	Show(ctx)
+	Switch(ctx, "worldMap", false)
+	local stock = Fonts.Font(ctx.env, "GameFontHighlightLarge")
+	moved:SetParent(target)
+	target:SetFontString(moved)
+	moved:SetFontObject(stock)
+	local before = Writes(moved, "SetFontObject") + Writes(moved, "SetFont")
+	Switch(ctx, "questLog", false)
+	local what = "the old Track label moved onto a map button while the map is off, the quest log off"
+	check(Writes(moved, "SetFontObject") + Writes(moved, "SetFont") == before, ctx.label .. "|" .. what .. ": the quest log's give-back wrote "
+		.. Writes(moved, "SetFontObject") + Writes(moved, "SetFont") - before .. " fonts to the map's label")
+	check(moved:GetFontObject() == stock, ctx.label .. "|" .. what .. ": the map's label shows " .. tostring(moved:GetFontObject()
+		and moved:GetFontObject():GetName()) .. ", expected the map button's " .. stock:GetName())
+	Clean(ctx)
+end
+
+-- Another addon's hook on the Equip button's GetNormalFontObject raises once while the character sheet's skin goes off.
+-- The error is reported and every other button is given back; the next switch of another window gives Equip back.
+local function GetterHookThrowsOnGiveBack(mode)
+	local ctx = Open("character", mode)
+	local list = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)
+	check(#list >= 2, ctx.label .. ": needs two skinned buttons with highlight fonts, found " .. #list)
+	local equip = list[1]
+	local armed, raised = true, false
+	ctx.env.hooksecurefunc(equip.button, "GetNormalFontObject", function()
+		if armed and not raised then
+			raised = true
+			error("another addon's font query hook")
+		end
+	end)
+	local what = "a font getter hook that raises once during the give-back"
+	local ok, err = pcall(Switch, ctx, "character", false)
+	armed = false
+	check(ok, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err))
+	check(raised and ctx.K.ErrorCount() == 1, ctx.label .. "|" .. what .. ": the hook raised " .. tostring(raised) .. ", " .. ctx.K.ErrorCount()
+		.. " errors reported, expected 1")
+	for i = 2, #list do
+		Slot(ctx, list[i], what, "Normal", Fonts.Font(ctx.env, list[i].row.normal))
+	end
+	Switch(ctx, "friends", false)
+	Switch(ctx, "friends", true)
+	Slot(ctx, equip, what .. ", then the friends list's switch off and on", "Normal", Fonts.Font(ctx.env, equip.row.normal))
+	Slot(ctx, equip, what .. ", then the friends list's switch off and on", "Highlight", Fonts.Font(ctx.env, equip.row.highlight))
+	Draws(ctx, equip, what .. ", then the friends list's switch off and on", Blizzard(ctx, equip))
+end
+
 -- Switching the game menu's skin or the Skins module off gives each menu label Blizzard's font once. Only without
 -- label hooks: with them, the stub's own state swap writes the label too.
 local function GameMenuGivesBackOnce(mode)
@@ -1261,6 +1324,8 @@ for _, mode in ipairs(MODES) do
 	NewLabelWhileOff(mode)
 	GiveBackReentered(mode)
 	LabelMovedToAnotherWindow(mode)
+	LabelMovedToAnOffWindow(mode)
+	GetterHookThrowsOnGiveBack(mode)
 	GameMenuGivesBackOnce(mode)
 	ClaimSurvivesHookError(mode)
 	SweepSurvivesGetterHook(mode)
@@ -1276,4 +1341,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 33 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 35 cases in each of " .. #MODES .. " harness modes")
