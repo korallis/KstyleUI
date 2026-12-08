@@ -1075,9 +1075,7 @@ end
 local function SyncHeld(held)
 	if not IsOn(held.owner) then
 		GiveBackOnce(held)
-		if not IsOn(held.owner) then
-			return
-		end
+		return
 	end
 	givenBack[held] = nil
 	local text = held.button:GetFontString()
