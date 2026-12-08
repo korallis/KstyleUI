@@ -130,6 +130,15 @@ local function Backing(env, unit, blizzard)
 	end
 end
 
+-- Drawn(backing): KstyleUI's backing shows and draws its feathered art (Widgets.Bare's slice), not merely an empty frame.
+local function Drawn(backing)
+	if not (backing and backing:IsShown()) then return false end
+	for _, region in ipairs(backing._regions) do
+		if region:IsShown() then return true end
+	end
+	return false
+end
+
 -- The flag carriers' classes, as UnitClass answers for the arena tokens. A pet answers a unit class too, as an NPC
 -- does on the client, but is no player (UnitIsPlayer), so only CLASSES colour a health bar.
 local CLASSES = { arena1 = "WARRIOR", arena2 = "MAGE", arena3 = "ROGUE" }
@@ -168,7 +177,7 @@ local function StyledUnit(env, K, blizzard, name, what)
 	local path, _, flags = env[name .. "Name"]:GetFont()
 	assert(path == Widgets.LabelFace() and tostring(flags):find("OUTLINE"), what .. ": " .. name .. "Name is not in the thin-line face: " .. tostring(path) .. " " .. tostring(flags))
 	local backing = Backing(env, unit, blizzard)
-	assert(backing and backing:IsShown() and Behind(backing, unit), what .. ": " .. name .. " has no backing behind it")
+	assert(Drawn(backing) and Behind(backing, unit), what .. ": " .. name .. " has no backing drawn behind it")
 end
 
 local function PlainUnit(env, K, blizzard, name, what)
@@ -226,7 +235,7 @@ local function CaptureStyled(env, blizzard, what)
 			assert(bar[piece]:GetAlpha() == env._captureAlpha[piece], what .. ": capture bar " .. i .. "'s " .. piece .. " lost the zone's colours")
 		end
 		local backing = Backing(env, bar, blizzard)
-		assert(backing and backing:IsShown() and Behind(backing, bar), what .. ": capture bar " .. i .. " has no backing behind it")
+		assert(Drawn(backing) and Behind(backing, bar), what .. ": capture bar " .. i .. " has no backing drawn behind it")
 	end
 end
 
@@ -356,6 +365,35 @@ local function Valid(frame, what)
 	for _, kid in ipairs(frame._kids) do Valid(kid, what) end
 end
 
+-- Refuse(object, method, fault) -> undo: the battleground module's next call of the method on object fails once as the
+-- client's can: fault "false" returns the documented false (SetStatusBarTexture, SetFont) with nothing changed, "throw"
+-- raises TEST_REFUSED. undo() puts the method back and answers whether the fault fired.
+local MODULE_FILE = "KstyleUI_Minimap/Battleground.lua"
+local function FromModule()
+	for level = 3, 14 do
+		local info = debug.getinfo(level, "S")
+		if not info then return false end
+		if info.short_src:find(MODULE_FILE, 1, true) then return true end
+	end
+	return false
+end
+
+local function Refuse(object, method, fault)
+	local own, original, fired = rawget(object, method), object[method], false
+	object[method] = function(self, ...)
+		if not fired and FromModule() then
+			fired = true
+			if fault == "throw" then error("TEST_REFUSED", 2) end
+			return false
+		end
+		return original(self, ...)
+	end
+	return function()
+		object[method] = own
+		return fired
+	end
+end
+
 local function Prime(env, K)
 	for i = 1, 2 do Battleground.Flag(env, i, true) end
 	env.RunTimers()
@@ -386,5 +424,6 @@ Checks.Guard, Checks.Prime, Checks.Valid = Guard, Prime, Valid
 Checks.CaptureBars, Checks.CaptureStyled, Checks.CapturePlain = CaptureBars, CaptureStyled, CapturePlain
 Checks.CaptureUntouched, Checks.Blizzard, Checks.CaptureBlizzard = CaptureUntouched, Blizzard, CaptureBlizzard
 Checks.StyledUnit, Checks.PlainUnit, Checks.Units = StyledUnit, PlainUnit, Units
+Checks.Drawn, Checks.Refuse = Drawn, Refuse
 
 return Checks

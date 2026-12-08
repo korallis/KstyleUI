@@ -1,4 +1,4 @@
--- test-minimap-battleground-edges.lua: with every frame's real rect (the stub's anchored-rect solver, on in battleground_env), the column stands left of the map only where everything it shows lands on the screen: a carrier's faction icon below the screen's bottom edge, a shown carrier's cast bar icon past its left edge (counted before any cast starts, since a cast shows with no re-anchor, unless Blizzard's cast bars are off), the objective tracker's header riding in the column (drawn or not), and a capture bar that grows in place each leave it at Blizzard's place, while the same moves without them keep it beside the map.
+-- test-minimap-battleground-edges.lua: with every frame's real rect (the stub's anchored-rect solver, on in battleground_env), the column stands left of the map only where everything it shows lands on the screen: a carrier's faction icon below the screen's bottom edge, a shown carrier's cast bar icon past its left edge (counted from the carrier's own rect before any cast starts, since a cast shows with no re-anchor and a hidden cast bar may have no rect to read, unless Blizzard's cast bars are off), the objective tracker's header riding in the column (drawn or not), and a capture bar that grows in place each leave it at Blizzard's place, while the same moves without them keep it beside the map.
 local Battleground = dofile("Tools/regression/battleground_env.lua")
 local Checks = dofile("Tools/regression/battleground_lib.lua")
 
@@ -37,7 +37,18 @@ do
 	Move(env, K, home[1], home[2])
 	Checks.BesideMap(env, K, "the map back home")
 	-- A cast shows by itself, with no re-anchor (Deprecated_ArenaUI.lua:348), so the column keeps room for each shown
-	-- carrier's cast bar and its icon before any cast starts.
+	-- carrier's cast bar and its icon before any cast starts. A cast bar Blizzard has not shown yet may have no rect to
+	-- read, so here the hidden bars and icons answer none: the room comes from the carrier's own rect.
+	for i = 1, 2 do
+		local bar = env["ArenaEnemyMatchFrame" .. i .. "CastingBar"]
+		for _, object in ipairs({ bar, bar.Icon }) do
+			local getRect = object.GetRect
+			object.GetRect = function(self, ...)
+				if not self:IsVisible() then return nil end
+				return getRect(self, ...)
+			end
+		end
+	end
 	local cast = env.ArenaEnemyMatchFrame1CastingBar
 	cast:Show()
 	env.RunTimers()

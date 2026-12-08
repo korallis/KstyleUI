@@ -14,6 +14,7 @@ local OWNER = MODULE .. ".Battleground"
 local CALLBACKS = { "SettingChanged", "ProfileChanged", "ScaleChanged", "LayoutChanged", "ThemeChanged" }
 local DOLL_HEIGHT = 75
 local FLAG_REACH = 18
+local CAST_REACH = 133
 local CARRIERS = 5
 local ART = { "Texture", "Background" }
 local BARS = { "HealthBar", "ManaBar" }
@@ -34,7 +35,7 @@ end
 local running, active, hooked, exitHooked, listening, queued, told = false, false, false, false, false, false, false
 local handBack, Settle, OnRelease, OnParent
 local anchorTries, pieceTries = 0, 0
-local owned, backings = {}, {}
+local owned, backings, backingOn = {}, {}, {}
 
 local function Log(message)
 	K.DevTest.Log(MODULE, "battleground column: " .. message)
@@ -114,7 +115,7 @@ local function Bounds(object)
 	local left, bottom, width, height = object:GetRect()
 	local k = object:GetEffectiveScale() / UIParent:GetEffectiveScale()
 	if Plain(left) and Plain(bottom) and Plain(width) and Plain(height) and Plain(k) then
-		return left * k, bottom * k, width * k, height * k
+		return left * k, bottom * k, width * k, height * k, k
 	end
 end
 
@@ -138,16 +139,22 @@ local function Gather(frame, out, depth)
 	return drawn
 end
 
-local function Casts(out)
-	for _, names in ipairs(CASTS) do
-		local carrier, cast = Unit(names[1]), _G[names[2]]
-		if carrier and Shows(carrier) and type(cast) == "table" and type(cast.GetRect) == "function" and cast.showCastbar then
-			out[#out + 1] = cast
-			if type(cast.Icon) == "table" and type(cast.Icon.GetRect) == "function" then
-				out[#out + 1] = cast.Icon
-			end
-		end
+local function Outside(left, bottom, width, height, dx, dy, screenWidth, screenHeight)
+	left, bottom = left + dx, bottom + dy
+	return left < -EDGE or bottom < -EDGE or left + width > screenWidth + EDGE or bottom + height > screenHeight + EDGE
+end
+
+local function CastFits(names, dx, dy, screenWidth, screenHeight)
+	local carrier, cast = Unit(names[1]), _G[names[2]]
+	if not (carrier and Shows(carrier) and type(cast) == "table" and cast.showCastbar) then
+		return true
 	end
+	local left, bottom, width, height, k = Bounds(carrier)
+	if not left then
+		return true
+	end
+	local reach = CAST_REACH * k
+	return not Outside(left - reach, bottom, width + reach, height, dx, dy, screenWidth, screenHeight)
 end
 
 local function Fits(column, right, top)
@@ -159,14 +166,15 @@ local function Fits(column, right, top)
 	local screenWidth, screenHeight = UIParent:GetWidth(), UIParent:GetHeight()
 	local shown = {}
 	Gather(column, shown, 1)
-	Casts(shown)
 	for _, object in ipairs(shown) do
 		local l, b, w, h = Bounds(object)
-		if l then
-			l, b = l + dx, b + dy
-			if l < -EDGE or b < -EDGE or l + w > screenWidth + EDGE or b + h > screenHeight + EDGE then
-				return false
-			end
+		if l and Outside(l, b, w, h, dx, dy, screenWidth, screenHeight) then
+			return false
+		end
+	end
+	for _, names in ipairs(CASTS) do
+		if not CastFits(names, dx, dy, screenWidth, screenHeight) then
+			return false
 		end
 	end
 	return true
@@ -462,13 +470,17 @@ local function Backing(owner, want, again)
 	if want and not backing then
 		backing = CreateFrame("Frame", nil, owner)
 		backing:Hide()
-		backing:SetFrameStrata("BACKGROUND")
-		backing:SetAllPoints(owner)
 		backings[owner] = backing
 	end
-	if backing and (backing:IsShown() ~= want or want and again) then
+	if backing and (backingOn[backing] ~= want or want and again) then
+		backingOn[backing] = nil
+		if want then
+			backing:SetFrameStrata("BACKGROUND")
+			backing:SetAllPoints(owner)
+		end
 		backing:SetShown(want)
 		Widgets.Bare(backing, nil, want)
+		backingOn[backing] = want
 	end
 end
 
@@ -551,15 +563,19 @@ local function KeepCapture(bar)
 	return ok
 end
 
-local function Unwear(bar)
+local function KeepTrying(keep, subject)
 	for _ = 1, RETRIES do
-		local done, kept = K.Call(KeepCapture, bar)
+		local done, kept = K.Call(keep, subject)
 		if done and kept then
 			return true
 		end
 	end
 	pieceTries = Again(pieceTries)
 	return false
+end
+
+local function Unwear(bar)
+	return KeepTrying(KeepCapture, bar)
 end
 
 function OnRelease(bar)
@@ -625,7 +641,7 @@ local function Vacate()
 		if unit and owned[unit] then
 			local shown = unit:IsShown()
 			if Plain(shown) and shown == false then
-				K.Call(Keep, name)
+				KeepTrying(Keep, name)
 			end
 		end
 	end
