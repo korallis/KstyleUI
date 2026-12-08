@@ -440,7 +440,12 @@ local function SettledFont(held, key)
 end
 
 local function ShowsFont(text, font)
-	return text:GetFontObject() == font
+	if text:GetFontObject() ~= font then
+		return false
+	end
+	local path, size = text:GetFont()
+	local wantPath, wantSize = font:GetFont()
+	return AnySecret(path, size) or path == wantPath and size == wantSize
 end
 
 local function GiveBackLabel(text, font)
@@ -1068,9 +1073,6 @@ local function GiveBackOnce(held)
 end
 
 local function SyncHeld(held)
-	if giving[held] then
-		return
-	end
 	if not IsOn(held.owner) then
 		GiveBackOnce(held)
 		if not IsOn(held.owner) then
