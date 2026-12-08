@@ -37,7 +37,7 @@ assert(Format.ColumnWidth("percent", 22) > pct, "a bigger font takes more room")
 local function mid(r)
 	return r.y + r.h / 2
 end
-local g = Geometry.Frame(base({ healthText = "both" }), 266, 46, 1)
+local g = Geometry.Frame(base({ healthText = "both", powerText = "percent" }), 266, 46, 1)
 assert(not g.compact, "46 units tall is a full frame")
 assert(near(g.portrait.x, 0) and near(g.portrait.y, 0) and near(g.portrait.w, 46) and near(g.portrait.h, 46), "the portrait is the frame's height, at the left")
 assert(near(g.panel.x, 46) and near(g.panel.x + g.panel.w, 266) and near(g.panel.h, 46), "the bars' column starts at the portrait's edge, with no gap, and fills the rest of the frame")
@@ -71,6 +71,12 @@ assert(near(g.healthSub.x + g.healthSub.w, g.healthText.x + g.healthText.w), "cu
 assert(g.powerText and near(mid(g.powerText), mid(g.healthSub)), "the power text shares the row under the track")
 assert(near(g.powerText.x, g.power.x + g.power.w + 4), "the power text starts after the power bar")
 assert(g.powerText.x + g.powerText.w <= g.healthSub.x + 1e-6, "the power text stops before current and max")
+-- Current and max as the power text needs 77 units at the 11-unit text floor a 9-unit font draws at, more than the
+-- row's half (60.5): it takes the room beside the bar on its own, the current/max leaves the row and the track reads
+-- its percentage. Codex's review r2 of PR #1163: every number format goes through the one placer by its widest text.
+local moved = Geometry.Frame(base({ healthText = "both" }), 266, 46, 1)
+assert(moved.powerText.w >= Format.ColumnWidth("currentMax", 11) and moved.healthSub == nil and moved.healthMain,
+	"current and max as the power text take the row beside the bar whole, and the current/max leaves the row")
 assert(g.badge and g.badge.w >= 14, "the level badge is at least 14 units")
 local P = g.portrait.w
 assert(near(g.badge.w, math.ceil(0.36 * P)) and near(g.badge.h, g.badge.w), "the octagon badge is 36% of the portrait, as the design file draws it")
@@ -243,7 +249,7 @@ for _, sizes in ipairs(FONT_SETS) do
 			assert(apart(f.healthText, healthSize, f.healthSub, healthSize * Geometry.DETAIL_SHARE), where .. "the percentage and current and max never overlap")
 		end
 		if f.powerText then
-			assert(f.healthSub or s.healthText ~= "both", where .. "the power text shows only with the row under the track")
+			assert(f.healthMain or s.healthText ~= "both", where .. "the power text shows only with the row under the track, the current/max beside it or the track reading its own percentage")
 			assert(apart(f.healthText, healthSize, f.powerText, powerSize), where .. "the health and power texts never overlap")
 		end
 		if f.name then
