@@ -568,6 +568,37 @@ class GateTest(unittest.TestCase):
                 self.assertIn("failed the import check; falling back", out)
                 self.assertIn("suite ran with KSTYLEUI_PYTHON=" + sys.executable + "\n", out)
 
+    def test_a_lua_run_stops_when_it_cannot_tell_which_lua_it_has(self):
+        # Intent: DC-20261207-18, Codex r6 interrogate: a failed "lua5.1 -v" probe read as "not PUC Lua 5.1.5", which made
+        # the run unbudgeted and skipped the CPU allowance check, so a change that grew the allowance list passed the gate.
+        # The lua5.1 stand-in answers the probe as LUA_PROBE says and runs test files with Python, which reads print() alike.
+        lua = ('#!/usr/bin/env bash\n'
+               'if [ "$1" = -v ]; then\n'
+               '\tcase $LUA_PROBE in\n'
+               "\tpuc) printf 'Lua 5.1\\ntrue\\n'; echo 'Lua 5.1.5  Copyright (C) 1994-2012 Lua.org, PUC-Rio' >&2 ;;\n"
+               "\tluajit) printf 'Lua 5.1\\nfalse\\n'; echo 'LuaJIT 2.1.1795119671 -- Copyright (C) 2005-2025 Mike Pall.' >&2 ;;\n"
+               '\tfails) exit 23 ;;\n'
+               '\tesac\n'
+               '\texit 0\n'
+               'fi\n'
+               'exec "%s" "$@"\n') % sys.executable
+        runners = {name: (REPO / name).read_text(encoding="utf-8") for name in (
+            "Tools/regression/run_all.py", "Tools/regression/runner_platform.py", "Tools/regression/affected.py")}
+        runners.update({"bin/lua5.1": lua, "Tools/regression/test-x.lua": "print('test-x ran')\n", "Tools/regression/cpu_allowances.tsv": ""})
+        grown = {"Tools/regression/cpu_allowances.tsv": "test-x.lua 30 LEE-5827\n"}
+        step = "run-all.sh test-x.lua"
+        code, out = self.fixture_gate(["lua", "test-x.lua"], runners, change=grown, LUA_PROBE="puc")
+        self.assert_the_step_failed(code, out, step)
+        self.assertIn("FAIL cpu_allowances.tsv may only shrink", out)
+        code, out = self.fixture_gate(["lua", "test-x.lua"], runners, change=grown, LUA_PROBE="luajit")
+        self.assertEqual(code, 0, out)
+        self.assertIn("not budgeted: CPU requires default PUC Lua 5.1.5", out)
+        self.assertIn("passed 1, failed 0", out)
+        code, out = self.fixture_gate(["lua", "test-x.lua"], runners, change=grown, LUA_PROBE="fails")
+        self.assert_the_step_failed(code, out, step)
+        self.assertRegex(out, r"FAIL cannot tell which Lua \S+lua5\.1 is: it exited 23 when asked its version")
+        self.assertNotIn("passed 1", out)
+
 
 if __name__ == "__main__":
     unittest.main()

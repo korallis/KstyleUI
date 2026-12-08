@@ -476,13 +476,22 @@ class PortableRunnerTest(unittest.TestCase):
                 ("Lua 5.1\nfalse\n", "LuaJIT 2.1", 0, False),
                 ("Lua 5.1\nfalse\n", "Lua 5.1.5  Copyright", 0, False),
                 ("Lua 5.1\ntrue\n", "Lua 5.1.4 Copyright", 0, False),
-                ("Lua 5.4\ntrue\n", "Lua 5.4.0 Copyright", 0, False),
-                ("Lua 5.1\ntrue\n", "Lua 5.1.5  Copyright", 1, False)):
+                ("Lua 5.4\ntrue\n", "Lua 5.4.0 Copyright", 0, False)):
             with self.subTest(stdout=stdout, stderr=stderr, code=code), \
                     mock.patch.dict(os.environ, {}, clear=True), \
                     mock.patch.object(self.runner.subprocess, "run", return_value=SimpleNamespace(
                         stdout=stdout, stderr=stderr, returncode=code)):
                 self.assertEqual(self.runner.budgeted(["lua"]), expected)
+        # A probe that fails says nothing about which Lua answered, so it must not read as "another Lua, not budgeted".
+        for failure, message in ((SimpleNamespace(stdout="Lua 5.1\ntrue\n", stderr="Lua 5.1.5  Copyright", returncode=1),
+                                  "it exited 1 when asked its version"),
+                                 (subprocess.TimeoutExpired(["lua"], 10), "it did not answer within 10 s when asked its version"),
+                                 (PermissionError(13, "Permission denied"), "Permission denied")):
+            with self.subTest(failure=failure), mock.patch.dict(os.environ, {}, clear=True), \
+                    mock.patch.object(self.runner.subprocess, "run", **(
+                        {"side_effect": failure} if isinstance(failure, BaseException) else {"return_value": failure})), \
+                    self.assertRaisesRegex(OSError, message):
+                self.runner.budgeted(["lua"])
         for override in ("luajit", "luajit -joff", "lua5.1", ""):
             with mock.patch.dict(os.environ, LUA=override), mock.patch.object(self.runner.subprocess, "run") as probe:
                 self.assertFalse(self.runner.budgeted(["lua"]))
@@ -1152,7 +1161,9 @@ finally:
         launcher.write_text("import os, subprocess, sys\n"
                             "if '-v' in sys.argv:\n"
                             f"    os.replace({str(newer)!r}, {str(config)!r})\n"
-                            "    sys.exit(1)\n"
+                            "    print('Lua 5.1')\n"
+                            "    print('false')\n"
+                            "    sys.exit(0)\n"
                             "sys.exit(subprocess.call([sys.executable, *sys.argv[1:]]))\n")
         if os.name == "nt":
             (folder / "lua5.1.bat").write_text(f'@"{sys.executable}" "{launcher}" %*\n')
