@@ -913,9 +913,10 @@ end
 
 local LEADERLESS = { pet = true, boss = true }
 
-local function CanShow(kind, icon)
+function Settings.CanShow(kind, icon)
 	return not (icon == "leader" and LEADERLESS[kind])
 end
+local CanShow = Settings.CanShow
 
 local ICON_ROWS = {
 	{ "raidMarker", L["Raid marker"], L["Shows the raid marker set on the unit."] },
