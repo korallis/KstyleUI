@@ -110,7 +110,31 @@ local function Countdown(hide, size)
 		timer:GetCountdownFontString():SetFont("Fonts\\FRIZQT__.TTF", size, "OUTLINE")
 	end
 end
+-- Hung(x, colour, anchor) dresses a holder with an anchor at x, an empty frame or a font string that holds no text in
+-- colour, and a visible text hung from it: moving the anchor moves what the player sees, recolouring a blank one does not.
+local function Hung(x, colour, anchor)
+	return function(env, holder)
+		local base
+		if anchor == "frame" then
+			base = env.CreateFrame("Frame", nil, holder)
+			base:SetSize(10, 10)
+		else
+			base = holder:CreateFontString(nil, "ARTWORK")
+			base:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+			base:SetText("")
+			base:SetTextColor(colour, colour, colour, 1)
+		end
+		base:SetPoint("LEFT", holder, "LEFT", x, 0)
+		local text = holder:CreateFontString(nil, "OVERLAY")
+		text:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+		text:SetText("You")
+		text:SetAllPoints(base)
+	end
+end
 local PAIRS = {
+	{ "a blank label a shown text hangs from, moved", Hung(20, 1), Hung(0, 1), true },
+	{ "an empty frame a shown text hangs from, moved", Hung(20, 1, "frame"), Hung(0, 1, "frame"), true },
+	{ "a blank label a shown text hangs from, recoloured", Hung(0, 0.5), Hung(0, 1), false },
 	{ "a tile set back to alpha 1", Tile(1), Tile(nil), false },
 	{ "a tile at alpha 0.5", Tile(0.5), Tile(nil), true },
 	{ "a text set back to width 0", Text(0), Text(nil), false },
