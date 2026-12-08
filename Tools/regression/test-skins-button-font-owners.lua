@@ -786,6 +786,32 @@ local function LabelHookThrows(mode, off)
 	end
 end
 
+-- Another addon replaces a character sheet button's label, keeps the old one shown, and hooks the old label's
+-- SetFontObject with a hook that throws the first time it runs. Switching the skin off reports that error and still
+-- gives the button's new label Blizzard's font.
+local function RetiredLabelHookThrows(mode, off)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)[1]
+	local new = Replace(ctx, entry)
+	entry.label:SetParent(ctx.env.UIParent)
+	entry.label:Show()
+	local raised = false
+	ctx.env.hooksecurefunc(entry.label, "SetFontObject", function()
+		if not raised then
+			raised = true
+			error("another addon's label hook")
+		end
+	end)
+	local what = "a raising hook on the replaced label, " .. off.name
+	local ok, err = pcall(off.run, ctx)
+	check(ok, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err))
+	check(raised and ctx.K.ErrorCount() == 1, ctx.label .. "|" .. what .. ": the hook raised " .. tostring(raised) .. ", " .. ctx.K.ErrorCount()
+		.. " errors reported, expected 1")
+	Draws(ctx, new, what .. ", the new label", Blizzard(ctx, new))
+end
+
 -- The friends list's skin goes off, then another addon's hook on each held label's SetFont and SetFontObject throws the
 -- first time it runs while the skin comes back on. Every button takes the skin's face again and keeps it under the
 -- pointer, and the switch-on finishes.
@@ -921,8 +947,11 @@ local function LabelMovedToAnotherWindow(mode)
 	target:SetFontString(moved)
 	Hide(ctx)
 	Show(ctx)
+	local before = Writes(moved, "SetFontObject")
 	Switch(ctx, "questLog", false)
 	local what = "the old Track label moved onto a map button, the quest log off"
+	check(Writes(moved, "SetFontObject") == before, ctx.label .. "|" .. what .. ": the quest log's give-back wrote " .. Writes(moved, "SetFontObject")
+		- before .. " fonts to the map's label")
 	check(IsSkinFace(moved), ctx.label .. "|" .. what .. ": the map's label draws in " .. Face(moved))
 	local rest = Face(moved)
 	Draws(ctx, { button = target, label = moved, path = "WorldMapFrame.<map button>" }, what, function()
@@ -1210,6 +1239,7 @@ for _, mode in ipairs(MODES) do
 		OtherButtonsSkinFont(mode, off)
 		ReplacedLabelKept(mode, off)
 		LabelHookThrows(mode, off)
+		RetiredLabelHookThrows(mode, off)
 		LabelHookThrowsOnReturn(mode, off)
 		EarlierLabelBackWhileOff(mode, off)
 		ShutdownRestoresEverySlot(mode, off)
@@ -1246,4 +1276,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 32 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 33 cases in each of " .. #MODES .. " harness modes")
