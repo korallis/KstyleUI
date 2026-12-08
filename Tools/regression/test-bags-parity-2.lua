@@ -537,6 +537,20 @@ do
 		end
 		return table.concat(out, " ")
 	end
+	-- liveLook(win) -> the live bags' sections in the order they draw, each with its items' IDs in slot order.
+	local function liveLook(win)
+		local caps, parts = {}, {}
+		for _, group in pairs(win.sections[1].groups) do
+			if group.cap:IsVisible() then caps[#caps + 1] = group end
+		end
+		table.sort(caps, function(a, b) return a.rank < b.rank end)
+		for i, group in ipairs(caps) do
+			local ids = {}
+			for j, s in ipairs(group.order) do ids[j] = s.record.itemID end
+			parts[i] = group.cap.label:GetText() .. "=" .. table.concat(ids, ",")
+		end
+		return table.concat(parts, " ")
+	end
 	local function row(K, key)
 		for _, e in ipairs(Effect.Rows(K, "Bags")) do
 			if e.row.key == key then return Effect.Shown(K, "Bags", e) end
@@ -653,18 +667,7 @@ do
 	local SUPPLIES = { Item("bandage"), Item("potion"), Item("cloth") }
 	local IN_SECTIONS = { version = 51, profiles = { Default = { Bags = { enabled = true, compactBags = true } } } }
 	local carrier, carried, carrierWin = login("Sample", IN_SECTIONS, SUPPLIES)
-	local caps = {}
-	for _, group in pairs(carrierWin.sections[1].groups) do
-		if group.cap:IsVisible() then caps[#caps + 1] = group end
-	end
-	table.sort(caps, function(a, b) return a.rank < b.rank end)
-	local parts = {}
-	for i, group in ipairs(caps) do
-		local ids = {}
-		for j, s in ipairs(group.order) do ids[j] = s.record.itemID end
-		parts[i] = group.cap.label:GetText() .. "=" .. table.concat(ids, ",")
-	end
-	local liveOrder = table.concat(parts, " ")
+	local liveOrder = liveLook(carrierWin)
 	assert(liveOrder == "CONSUMABLES=6949,118 TRADE GOODS=4306", "positive control: the live bags file the bandage with the potion, got " .. liveOrder)
 	local carrierKey = carried.Store.CharacterKey()
 	clean(carrier, carried)
@@ -673,6 +676,51 @@ do
 	onlooker.RunTimers()
 	assert(look(win6) == liveOrder .. " BANK=", "the saved view orders their sections as the live bags do, got " .. look(win6))
 	clean(onlooker, K6)
+	-- A rule reads each saved copy as the last scan saw it: its new mark too, and each copy of one item its own facts,
+	-- so a bound ring and an unbound one file apart whatever their slot order. A character the version 2 store saved,
+	-- which kept a category instead of the facts, keeps that category until its next scan (round 6).
+	local function carry(rule, items, marked)
+		local game, kit, ns = B.New({ player = "Carrier", saved = { version = 52, profiles = { Default = { Bags = {
+			enabled = true, compactBags = true, custom1 = { name = "Matched", rule = rule },
+		} } } }, bags = { [0] = { size = 2, items = items } }, setup = function(e) if marked then e._new["0:1"] = true end end })
+		game.ToggleAllBags()
+		game.RunTimers()
+		return game, kit, ns.Inventory.window
+	end
+	local CASES = {
+		{ "a new ring under a new rule", "new", { Item("ring"), Item("sword") }, "MATCHED=" .. RING .. " EQUIPMENT=" .. SWORD, true },
+		{ "a bound ring, then an unbound one", "bound", { Item("ring", { bound = true }), Item("ring") }, "MATCHED=" .. RING .. " EQUIPMENT=" .. RING },
+		{ "an unbound ring, then a bound one", "bound", { Item("ring"), Item("ring", { bound = true }) }, "MATCHED=" .. RING .. " EQUIPMENT=" .. RING },
+		{ "a bound ring the version 2 store saved", "bound", { Item("ring", { bound = true }), Item("sword") }, "MATCHED=" .. RING .. " EQUIPMENT=" .. SWORD, false, true },
+	}
+	local problems = {}
+	for _, case in ipairs(CASES) do
+		local game, kit, carrierBags = carry(case[2], case[3], case[5])
+		local live = liveLook(carrierBags)
+		assert(live == case[4], case[1] .. ": positive control: the live bags file it so, got " .. live)
+		local carrierName = kit.Store.CharacterKey()
+		clean(game, kit)
+		B.CoreEnv.Logout(game)
+		local saved = C.DeepCopy(game.KstyleUIDB)
+		if case[6] then
+			local inventory = saved.account.inventory
+			inventory.version = 2
+			local character = inventory.characters[carrierName]
+			character.bagCopies, character.bankCopies = nil, nil
+			for id, item in pairs(character.items) do
+				item.cat = id == RING and "custom1" or "equipment"
+				item.noValue, item.bound, item.level = nil, nil, nil
+			end
+		end
+		local onlooker7, K7, win7 = login("Viewer", saved, case[3])
+		assert(win7.picker:SetValue(carrierName), case[1] .. ": the picker offers the saved character")
+		onlooker7.RunTimers()
+		if look(win7) ~= live .. " BANK=" then
+			problems[#problems + 1] = case[1] .. ": the live bags show " .. live .. ", the saved view " .. look(win7)
+		end
+		clean(onlooker7, K7)
+	end
+	assert(#problems == 0, table.concat(problems, "; "))
 end
 
 -- The bank's list shows its tabs; a tab shows alone; Bank tabs in the list off drops them.
