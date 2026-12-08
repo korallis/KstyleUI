@@ -305,7 +305,7 @@ local function NumberBox(out, s, scale, spot)
 	if inside then
 		h = max(min(h, glass.h), size)
 	end
-	local y = max(on.y + (on.h - h) / 2, (spot.below or -math.huge) - h / 2)
+	local y = on.y + (on.h - h) / 2
 	if inside and h <= glass.h then
 		y = max(glass.y, min(y, glass.y + glass.h - h))
 	end
@@ -337,7 +337,7 @@ local function Compact(out, s, scale, left, right, height)
 			local healthCost = healthW > 0 and healthW + GAP or 0
 			local nameCost = s.name and min(span - healthCost, NAME_SHOWN_EM * DrawnSize(s, "name", scale)) + GAP or 0
 			local room = span - nameCost
-			local across, column = { x = ix, w = iw }, { x = nameX + nameCost, w = max(0, room), bareOnly = true, grow = 0 }
+			local across, column = { x = ix, w = iw }, { x = nameX + nameCost, w = max(0, room), grow = 0 }
 			local reach = max(Reach(s, scale, "health"), s.name and Reach(s, scale, "name") or 0)
 			local clear = NumberMid(out, s, scale, across) >= top + healthH / 2 + reach
 			local spot, bare, need = NumberSpot(s, scale, { { w = room - healthCost }, { w = room, bareOnly = true } }, clear and across or column)
@@ -779,11 +779,11 @@ local function SlabFrame(out, s, width, height, scale)
 		local barX = right and bar.x + TEXT_GAP or tx
 		local below = out.healthText and out.healthText.y + out.healthText.h / 2 + Reach(s, scale, "health") or -math.huge
 		local above = s.name and row.y + row.h / 2 - max(Reach(s, scale, "name"), level > 0 and Reach(s, scale, "level") or 0) or math.huge
-		local own = { x = right and tx or tx + tw - extraW, w = room - level >= nameFloor and extraW or 0, row = row, below = below }
-		local column = { w = tw - keep - TEXT_GAP, row = row, below = below }
+		local own = { x = right and tx or tx + tw - extraW, w = room - level >= nameFloor and extraW or 0, row = row }
+		local column = { w = tw - keep - TEXT_GAP, row = row }
 		local onBar = { x = barX, w = max(0, (right and tx + tw or bar.x + bar.w - TEXT_GAP) - barX), bareOnly = true }
 		local across = { x = bar.x, w = bar.w }
-		local nameRow = { x = right and tx or tx + cut, w = max(0, tw - cut), row = row, bareOnly = true, below = below, grow = right and 1 or 0 }
+		local nameRow = { x = right and tx or tx + cut, w = max(0, tw - cut), row = row, bareOnly = true, grow = right and 1 or 0 }
 		local mid = NumberMid(out, s, scale, across)
 		local onTheBar = mid >= below and mid <= above
 		local spot, need
