@@ -1412,10 +1412,14 @@ local function IconRoom(kind, rooms)
 end
 
 function CastBars.IconRoom(kind)
-	return IconRoom(kind, { free = true, fixed = true })
+	return IconRoom(kind, { free = true, single = true, fixed = true })
 end
 
 function CastBars.IconFree(kind)
+	return IconRoom(kind, { free = true, single = true })
+end
+
+function CastBars.IconSizes(kind)
 	return IconRoom(kind, { free = true })
 end
 
