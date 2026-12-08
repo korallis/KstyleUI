@@ -150,9 +150,10 @@ local function PaintCard(card)
 		K.Widgets.Tint(state.gem, gemColor)
 	end
 	local gemSize = NumberSize(card) * GEM_EMS
+	local scale = K.Widgets.ScaleFactor(state.gem)
 	local point, x, y = SquareCentre(card, state.gemAnchor)
-	if state.gemSize ~= gemSize or state.gemPoint ~= point or state.gemX ~= x or state.gemY ~= y then
-		state.gemSize, state.gemPoint, state.gemX, state.gemY = gemSize, point, x, y
+	if state.gemSize ~= gemSize or state.gemScale ~= scale or state.gemPoint ~= point or state.gemX ~= x or state.gemY ~= y then
+		state.gemSize, state.gemScale, state.gemPoint, state.gemX, state.gemY = gemSize, scale, point, x, y
 		K.Widgets.Size(state.gem, gemSize, gemSize)
 		if point then
 			K.Widgets.Point(state.gem, "CENTER", card, point, x, y)
