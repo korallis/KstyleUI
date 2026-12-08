@@ -586,7 +586,8 @@ function ns.StyleTextsFor(b, barKey)
 	b:StyleCooldown()
 	local text = ns.Config("text")
 	local scale = K.Theme.FontScale()
-	local rule = ns.Slab.TextRule(b.kbar or ns.bars[barKey], cfg)
+	local bar = b.kbar or ns.bars[barKey]
+	local rule = ns.Slab.TextRule(bar and bar.def or ns.BAR[barKey], cfg, bar and bar.buttons[1] or b)
 	for _, spec in ipairs(ns.TEXTS) do
 		local fs = TextFor(b, spec.key)
 		local style = text[spec.key]

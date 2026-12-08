@@ -142,11 +142,11 @@ function Slab.Spacing(def, cfg)
 	return select(4, Layouts().ActionBarGrid(K.Scale.Aspect(), def.element, cfg))
 end
 
-function Slab.TextRule(bar, cfg)
-	if not (bar and Plain(cfg.size) and cfg.size > 0) then
+function Slab.TextRule(def, cfg, sample)
+	if not (def and Plain(cfg.size) and cfg.size > 0) then
 		return nil
 	end
-	local cell = Grouped(bar.def) and bar.buttons[1] and bar.buttons[1].opts.size or cfg.size
+	local cell = Grouped(def) and sample and sample.opts.size or cfg.size
 	local fit = cell / cfg.size
 	return {
 		readable = ns.Config("readableCountdown"),
