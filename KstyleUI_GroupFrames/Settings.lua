@@ -189,6 +189,10 @@ local function SortFollowsClassFirst(settings, kind)
 	return sort.sortBy == "INDEX" or sort.sortBy == "NAME"
 end
 
+local function ClassFirstCannotSort(settings)
+	return not (SortFollowsClassFirst(settings, "party") or SortFollowsClassFirst(settings, "raid"))
+end
+
 local function ClassFirstSorts(settings, kind)
 	local sort = settings.sort
 	return sort.classFirst == true and (sort.classFirstIn == "BOTH" or sort.classFirstIn == kind:upper()) and SortFollowsClassFirst(settings, kind)
@@ -571,11 +575,10 @@ function Settings.Schema(includeText)
 			Options({ { "reaction", L["Friendly colour"] }, { "raid", L["Like the raid frames"] } }), { showWhen = boss }))
 		Extra("boss.", boss)
 		add({ type = "header", label = L["Class order"] })
-		local function ClassFirstSortsAny(settings) return ClassFirstSorts(settings, "party") or ClassFirstSorts(settings, "raid") end
 		add(Toggle("sort.classFirst", L["Sort by class first"], L["Sorts each group's members by the class order below; role order still comes first."],
-			{ disableWhen = function(settings) return settings.sort.classFirst == true and not ClassFirstSortsAny(settings) end }))
+			{ disableWhen = ClassFirstCannotSort }))
 		add(Dropdown("sort.classFirstIn", L["Sort by class first in"], L["Sorts party frames, raid frames or both by class first."], SHOW_ON, { showWhen = Is("sort.classFirst", true),
-			disableWhen = function(settings) return not (SortFollowsClassFirst(settings, "party") or SortFollowsClassFirst(settings, "raid")) end }))
+			disableWhen = ClassFirstCannotSort }))
 		local ordered = function(settings)
 			return settings.raid.sortBy == "CLASS" or ClassFirstSorts(settings, "raid") or (ClassFirstSorts(settings, "party") and settings.sort.partyOwn ~= true)
 		end

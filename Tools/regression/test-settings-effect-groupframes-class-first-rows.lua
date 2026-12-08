@@ -98,7 +98,9 @@ for _, partySort in ipairs(Sorted(PARTY_SORTS)) do
 					saved.sort.classFirstIn, saved.sort.classFirst, saved.sort.partyOwn = target, first, own
 					local context = ("party %s, raid %s, class first %s in %s, own party order %s"):format(partySort, raidSort, tostring(first), target, tostring(own))
 					local p, r = For(party[partySort], "party", target), For(raid[raidSort], "raid", target)
-					Want("sort.classFirst", first and not (p.first or r.first) and "disabled" or "shown", context)
+					-- Greyed by what the sorts allow, never by its own value: a row that greys only in the value just written
+					-- cannot be written back (Codex round 1 #22, both kinds sorted by Role).
+					Want("sort.classFirst", anyTarget and "shown" or "disabled", context)
 					Want("sort.classFirstIn", not first and "hidden" or anyTarget and "shown" or "disabled", context)
 					local order = first and (p.first and not own or r.other) or raid[raidSort].other
 					for i = 1, #E.CLASSES do Want("sort.class" .. i, order and "shown" or "hidden", context) end
