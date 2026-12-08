@@ -29,5 +29,28 @@ assert(not parts.material:IsShown() and not parts.topLine:IsShown(), "turning st
 assert(S.W.SameRGB(parts.backdrop.chrome.rim[1], K.Tokens.Color("edgeInner")), "steel buttons off restores the previous edge")
 K.Options.Write("Skins", "steelButtons", true)
 assert(parts.material:IsShown() and parts.topLine:IsShown(), "steel buttons can be enabled again")
+
+assert(parts.material:IsRectValid() and parts.topLine:IsRectValid(), "control: a button skinned in view draws its material and top line")
+
+-- A button skinned in a hidden window with steel off lays its material and top line out unseen. Turned on while the
+-- window is open, both show and draw: in game a texture anchored while hidden draws only once anchored again in view
+-- (Codex r4, the Legacy Tree page's Apply button).
+K.Options.Write("Skins", "steelButtons", false)
+local window = B.frame("Frame", K.Scale.Root())
+window:SetSize(200, 100)
+window:SetPoint("CENTER")
+window:Hide()
+local hidden = B.frame("Button", window)
+hidden:SetSize(100, 28)
+hidden:SetPoint("CENTER")
+hidden:SetFontString(B.text(hidden))
+K.Skin.Button(hidden)
+local hiddenParts = K.Skin.Parts(hidden)
+window:Show()
+K.Options.Write("Skins", "steelButtons", true)
+for _, key in ipairs({ "material", "topLine" }) do
+	local texture = hiddenParts[key]
+	assert(texture:IsVisible() and texture:IsRectValid(), "steel turned on with the window open draws the button's " .. key .. " laid out while the window was hidden")
+end
 assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 print("skins button material ok")

@@ -478,6 +478,23 @@ do
 	Check(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- Steel window buttons turned on with the Tree page open, after the window opened on the reward track with it off, draws
+-- the Apply button's steel surface and top line (Codex r4 Major 1: both stayed undrawn until the page showed again).
+do
+	local env, K, frame = Open("medallions", { settings = { { "Skins", "steelButtons", false } } })
+	SelectPage(env, frame, frame.TreePage)
+	K.Options.Write("Skins", "steelButtons", true)
+	W.Settle(env)
+	Check(frame.TreePage:IsVisible(), "legacy: the Tree page stays open through the Steel window buttons change")
+	local apply = K.Skin.Parts(frame.TreePage.LegacyTreeTraitPanel.ApplyButton)
+	for _, key in ipairs({ "material", "topLine" }) do
+		local texture = apply[key]
+		Check(texture:IsVisible() and texture:IsRectValid(), "legacy: the Apply button's steel " .. key .. " draws when Steel window buttons is turned on with the Tree page open")
+	end
+	Drawn(frame, "legacy: Steel window buttons turned on with the Tree page open")
+	Check(#env._errors == 0, tostring(env._errors[1]))
+end
+
 -- Kit.EditBox clears and sets each search magnifier's anchor once when the skin applies, as staging does. Walking the
 -- pages after that writes no magnifier anchor (Codex r4: the redraw cleared and set both again on first show).
 do
