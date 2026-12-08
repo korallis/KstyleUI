@@ -31,6 +31,16 @@ local OWNER = {
 -- call after KstyleUI hooks the function (the game menu's AddButton takes the button's text).
 local NEEDS_ARGUMENTS = { AddButton = true }
 
+-- What the owner always does before its call, run before each replay of it. The game menu builds its list from a reset
+-- pool (GameMenuFrameMixin:InitButtons, GameMenuFrame.lua at Forever 9dc84f0), so each replayed AddButton takes back a
+-- button the skin already dressed, as every open after the first does; replayed show hooks build the list again and
+-- leave no button released.
+local BEFORE = {
+	AddButton = function(menu)
+		menu:Reset()
+	end,
+}
+
 -- The arguments the client passes each script, the frame first.
 local SCRIPTS = {
 	OnShow = {}, OnHide = {}, OnEnter = { true }, OnLeave = { true }, OnMouseDown = { "LeftButton" }, OnMouseUp = { "LeftButton" },
@@ -310,7 +320,11 @@ local function Settle(label, env, K, w)
 		local rec = group.rec
 		local where = string.format("%s: %s hooks %s%s on %s", label, table.concat(group.sites, ", "), rec.name, rec.script and " (script)" or "", rec.target.GetName and tostring(rec.target:GetName()) or "a table")
 		local replay, warm, err
+		local before = not rec.script and BEFORE[rec.name]
 		local function Once()
+			if before then
+				before(rec.target)
+			end
 			replay()
 			env.RunTimers()
 		end
@@ -451,9 +465,6 @@ do
 	env.ProfessionsFrame.CraftingPage.RankBar:Update({ skillLevel = 262, maxSkillLevel = 300 })
 	env.RunTimers()
 	S.W.Settle(env)
-	-- The game menu starts building its list again, as each open does, so each replayed AddButton takes back a button
-	-- the skin already dressed, as the owner's own calls do on every open after the first.
-	env.GameMenuFrame:Reset()
 	Settle("Blizzard windows", env, K, w)
 end
 
