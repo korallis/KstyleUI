@@ -1,4 +1,4 @@
--- Watch.lua: Layout.Watch: what the shown rules and opacities read from the game (combat, a target, the group, a mount and the pointer over a mouseover element), and the events and hover poll that keep it current only while a running element needs them.
+-- Watch.lua: Layout.Watch: what the shown rules and opacities read from the game (combat, a target, the group, a mount and the pointer over a mouseover element), and the events and hover poll that keep it current only while a running element that is not parked needs them.
 local _, ns = ...
 
 local Layout = ns.Layout
@@ -247,7 +247,7 @@ local function Refresh()
 	local elements, order = registry.elements, registry.order
 	for i = 1, #order do
 		local el = elements[order[i]]
-		if registry.IsRunning(el) then
+		if registry.IsRunning(el) and not el.parked then
 			if not registry.IsProtected(el.frame) then
 				registry.ApplyVisibility(el)
 			end
@@ -304,7 +304,7 @@ function Watch.Update()
 	for i = 1, #order do
 		local el = elements[order[i]]
 		local s = el.settings
-		if registry.IsRunning(el) then
+		if registry.IsRunning(el) and not el.parked then
 			combat = combat or Rules.NeedsCombat(s.shown, s.alphaCombat, s.alphaIdle)
 			if s.shown ~= "always" then
 				target = target or Rules.NeedsTarget(s.shown)

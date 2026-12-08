@@ -1,4 +1,4 @@
--- Layout.lua: the Layout registry: each element's per-profile position, size, scale, strata, shown rule and opacity, applied in whole pixels, and Layout Mode sessions with undo.
+-- Layout.lua: the Layout registry: each element's per-profile position, size, scale, strata, shown rule and opacity, applied in whole pixels, the owner-off state (Park) that takes an element out of its rule, and Layout Mode sessions with undo.
 local addonName, ns = ...
 
 local Layout = ns.Layout
@@ -963,6 +963,9 @@ local function ApplyVisibility(el)
 		ApplySecureVisibility(el)
 		return
 	end
+	if el.parked then
+		return
+	end
 	if el.driver then
 		if type(UnregisterStateDriver) == "function" then
 			UnregisterStateDriver(el.frame, "visibility")
@@ -1438,6 +1441,26 @@ function Layout.SetLive(key, live)
 		Mode("Changed", key)
 	end
 	ns.Callbacks.Fire("LayoutChanged", key)
+	return true
+end
+
+function Layout.Park(key, parked)
+	local el = elements[key]
+	if not el then
+		return false
+	end
+	parked = parked == true
+	if (el.parked == true) == parked then
+		return true
+	end
+	el.parked = parked or nil
+	if parked then
+		el.hidden = false
+	end
+	Watch.Update()
+	if not parked then
+		ns.Call(Apply, el, true)
+	end
 	return true
 end
 
