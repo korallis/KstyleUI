@@ -41,7 +41,6 @@ local function SellValueFromCategory(characters)
 				if Plain(item.quality, "number") == 0 and builtin[item.cat] and item.cat ~= "junk" then
 					item.noValue = true
 				end
-				item.cat = nil
 			end
 		end
 	end
@@ -106,6 +105,12 @@ local function Me(saved)
 	if type(character.items) ~= "table" then
 		character.items = {}
 	end
+	if type(character.bagCopies) ~= "table" then
+		character.bagCopies = {}
+	end
+	if type(character.bankCopies) ~= "table" then
+		character.bankCopies = {}
+	end
 	myKey = key
 	return character
 end
@@ -122,14 +127,31 @@ local function Describe(items, id, record)
 	entry.icon = Plain(record.icon, "number") or entry.icon
 	entry.quality = Plain(record.quality, "number") or entry.quality
 	entry.name = Plain(record.name, "string") or entry.name
-	entry.noValue = record.noValue or nil
-	entry.bound = record.bound or nil
-	entry.level = Data.ItemLevel(record) or entry.level
 end
 
-local function Count(bags, into, items)
+local function AddCopy(copies, id, record, count)
+	local facts = { noValue = record.noValue or nil, bound = record.bound or nil, new = record.isNew or nil, level = Data.ItemLevel(record) }
+	local list = copies[id]
+	if not list then
+		list = {}
+		copies[id] = list
+	end
+	for _, copy in ipairs(list) do
+		if copy.noValue == facts.noValue and copy.bound == facts.bound and copy.new == facts.new and copy.level == facts.level then
+			copy.count = copy.count + count
+			return
+		end
+	end
+	facts.count = count
+	list[#list + 1] = facts
+end
+
+local function Count(bags, into, items, copies)
 	for key in pairs(into) do
 		into[key] = nil
+	end
+	for key in pairs(copies or {}) do
+		copies[key] = nil
 	end
 	local probe = {}
 	local free, total = 0, 0
@@ -141,8 +163,12 @@ local function Count(bags, into, items)
 			if record.empty then
 				free = free + 1
 			elseif id and count then
-				into[id] = (into[id] or 0) + max(1, count)
+				local amount = max(1, count)
+				into[id] = (into[id] or 0) + amount
 				Describe(items, id, record)
+				if copies then
+					AddCopy(copies, id, record, amount)
+				end
 			end
 		end
 	end
@@ -165,7 +191,7 @@ function Alts.ScanBags()
 	if not me then
 		return
 	end
-	me.free, me.total = Count(Data.HeldBags(), me.bags, me.items)
+	me.free, me.total = Count(Data.HeldBags(), me.bags, me.items, me.bagCopies)
 	me.money = type(GetMoney) == "function" and Plain(GetMoney(), "number") or me.money
 	Forget(me)
 	me.seen = Now()
@@ -178,7 +204,7 @@ function Alts.ScanBank()
 	end
 	local character, account = bank.Types()
 	if bank.CanView(character) then
-		me.bankFree, me.bankTotal = Count(bank.Tabs(character), me.bank, me.items)
+		me.bankFree, me.bankTotal = Count(bank.Tabs(character), me.bank, me.items, me.bankCopies)
 	end
 	if bank.CanView(account) then
 		Count(bank.Tabs(account), store.warband)
@@ -275,15 +301,39 @@ function Alts.Money()
 	return list
 end
 
-local function Entries(counts, items, rank)
+local function SavedItem(id, count, entry, facts)
+	return {
+		id = id, count = count, icon = entry.icon, quality = entry.quality, name = entry.name,
+		noValue = facts.noValue, bound = facts.bound, isNew = facts.new, level = facts.level,
+	}
+end
+
+local function File(list, filed, item, cat, rank)
+	local shared = filed[cat]
+	if shared then
+		shared.count = shared.count + item.count
+		shared.copies[#shared.copies + 1] = item
+		return
+	end
+	item.cat, item.rank, item.copies = cat, rank[cat], { item }
+	filed[cat] = item
+	list[#list + 1] = item
+end
+
+local function Entries(counts, copies, items, rank)
 	local list = {}
 	for id, count in pairs(counts) do
 		local entry = type(items) == "table" and items[id] or nil
-		if type(entry) == "table" and Plain(count, "number") then
-			local item = { id = id, count = count, icon = entry.icon, quality = entry.quality, name = entry.name, noValue = entry.noValue, bound = entry.bound, level = entry.level }
-			item.cat = Data.Category(Data.SavedRecord(item))
-			item.rank = rank[item.cat]
-			list[#list + 1] = item
+		local found = type(copies) == "table" and type(copies[id]) == "table" and copies[id] or nil
+		if type(entry) == "table" and Plain(count, "number") and found then
+			local filed = {}
+			for _, facts in ipairs(found) do
+				local item = SavedItem(id, Plain(facts.count, "number") or 0, entry, facts)
+				File(list, filed, item, Data.Category(Data.SavedRecord(item)), rank)
+			end
+		elseif type(entry) == "table" and Plain(count, "number") then
+			local item = SavedItem(id, count, entry, entry)
+			File(list, {}, item, rank[entry.cat] and entry.cat or Data.Category(Data.SavedRecord(item)), rank)
 		end
 	end
 	sort(list, function(a, b)
@@ -309,8 +359,8 @@ function Alts.View(key)
 	end
 	return {
 		key = key, name = character.name or key, class = character.class, own = key == myKey,
-		bags = Entries(character.bags or {}, character.items, rank),
-		bank = Entries(character.bank or {}, character.items, rank),
+		bags = Entries(character.bags or {}, character.bagCopies, character.items, rank),
+		bank = Entries(character.bank or {}, character.bankCopies, character.items, rank),
 		free = Plain(character.free, "number"), total = Plain(character.total, "number"),
 		bankFree = Plain(character.bankFree, "number"), bankTotal = Plain(character.bankTotal, "number"),
 		money = Plain(character.money, "number"),

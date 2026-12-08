@@ -619,6 +619,7 @@ do
 	local legacy = C.DeepCopy(first.KstyleUIDB)
 	local stored = legacy.account.inventory
 	stored.version = 2
+	stored.characters[key].bagCopies, stored.characters[key].bankCopies = nil, nil
 	for id, item in pairs(stored.characters[key].items) do
 		item.noValue = nil
 		item.cat = id == FANG and "junk" or "other"

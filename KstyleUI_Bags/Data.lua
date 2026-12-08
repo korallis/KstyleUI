@@ -261,7 +261,7 @@ end
 function Data.SavedRecord(entry)
 	return {
 		empty = false, itemID = entry.id, name = entry.name, icon = entry.icon, count = entry.count,
-		quality = entry.quality, noValue = entry.noValue == true, junk = Data.IsJunk(entry), locked = false, isNew = false,
+		quality = entry.quality, noValue = entry.noValue == true, junk = Data.IsJunk(entry), locked = false, isNew = entry.isNew == true,
 		bound = entry.bound == true, savedLevel = Plain(entry.level, "number"),
 	}
 end
