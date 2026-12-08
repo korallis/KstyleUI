@@ -1,5 +1,6 @@
 -- test-skins-partc-legacy-readable.lua: the Legacy window reads over a busy world (DC-20261207-19): with page art off its page area is solid behind the glass while the window's rim keeps the Panel opacity, and after Blizzard's own card refresh every milestone number reads on its gem and every reward name on the panel, earned or not, under both HUD styles, on every card material at full Panel opacity and with larger text; a HUD style or text size change repaints the gems at once; and every texture in the window draws, while the skin's redraw writes none of Blizzard's anchors.
 local Windows = dofile("Tools/regression/skins_windows.lua")
+local Scene = dofile("Tools/render/scene.lua")
 local S = Windows.S
 local W = S.W
 
@@ -11,6 +12,9 @@ local POINTS = 18
 -- Blizzard_LegacyChallenges.xml, Blizzard_LegacyTree.xml put it 1 to 10 units in); sampled points stay inside it.
 local PAGE_EDGE = 12
 local LAYERS = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT = 5 }
+-- The tallest figures, 0 to 9, among the number role's faces, from each font's glyph bounds in em: PTSerif-Bold's run
+-- 0.767 (Folio), AlegreyaSans ExtraBold's 0.696 (Lumen) and Barlow SemiBold's 0.723 (Medallions).
+local FIGURE_EM = 0.77
 
 local failures = {}
 local function Check(ok, message)
@@ -40,9 +44,20 @@ local function Contains(region, x, y)
 	return left and right and bottom and top and x >= left and x <= right and y >= bottom and y <= top
 end
 
+-- OnPicture(region, x, y) -> whether region's picture covers x, y inside its rect: the kit's Diamond.png fills only the
+-- square turned 45 degrees whose points touch the middle of each edge (its opaque pixels reach |dx| + |dy| of half its
+-- size); every other texture fills its rect.
+local function OnPicture(region, x, y)
+	if not tostring(region:GetTexture()):lower():find("diamond%.png$") then
+		return true
+	end
+	local halfWidth, halfHeight = region:GetWidth() / 2, region:GetHeight() / 2
+	return math.abs(x - region:GetLeft() - halfWidth) / halfWidth + math.abs(y - region:GetBottom() - halfHeight) / halfHeight <= 1
+end
+
 local function Layered(frame, x, y, into, depth)
 	for _, region in ipairs({ frame:GetRegions() }) do
-		if region:GetObjectType() == "Texture" and region:IsVisible() and region:IsRectValid() and region:GetEffectiveAlpha() > 0 and Contains(region, x, y) then
+		if region:GetObjectType() == "Texture" and region:IsVisible() and region:IsRectValid() and region:GetEffectiveAlpha() > 0 and Contains(region, x, y) and OnPicture(region, x, y) then
 			local layer, sublevel = region:GetDrawLayer()
 			into[#into + 1] = { region = region, level = frame:GetFrameLevel(), layer = LAYERS[layer] or 1, sublevel = sublevel or 0, order = #into }
 		end
@@ -97,6 +112,35 @@ end
 local function SearchIcon(region)
 	local box = region:GetParent()
 	return type(box) == "table" and rawget(box, "searchIcon") == region
+end
+
+-- FigureCorners(text) -> the corners of each figure's ink in text: as wide as its advance (the renderer's glyph advances,
+-- Tools/render/glyphs.lua) and FIGURE_EM tall, centred on the text as the client centres a line.
+local function FigureCorners(text)
+	local path, size = text:GetFont()
+	local content = text:GetText()
+	local x, y = Centre(text)
+	local left = x - Scene.TextWidth(content, size, path) / 2
+	local half = FIGURE_EM * size / 2
+	local corners = {}
+	for i = 1, #content do
+		for _, edge in ipairs({ Scene.TextWidth(content:sub(1, i - 1), size, path), Scene.TextWidth(content:sub(1, i), size, path) }) do
+			corners[#corners + 1] = { left + edge, y - half }
+			corners[#corners + 1] = { left + edge, y + half }
+		end
+	end
+	return corners
+end
+
+-- FiguresRead(frame, card, label) checks the card's number at each corner of its figures against what the window draws
+-- there: the gem where the corner falls on its diamond, the panel where it falls off (interrogate r5: 1.35-em gems left
+-- the earned 15's figures on the dark panel at 1.02:1 while the ink still read against the gem's tint).
+local function FiguresRead(frame, card, label)
+	local ink, worst = TextColor(card.Level), math.huge
+	for _, corner in ipairs(FigureCorners(card.Level)) do
+		worst = math.min(worst, Contrast(ink, (Behind({ frame }, corner[1], corner[2]))))
+	end
+	Check(worst >= READABLE, label .. ": every figure of the " .. card.level .. " milestone's number reads at " .. string.format("%.2f", worst) .. ":1 on what the window draws behind it, under " .. READABLE)
 end
 
 local function Undrawn(frame, into)
@@ -343,6 +387,7 @@ for _, style in ipairs({ "medallions", "frames" }) do
 				local gr, gg, gb = gem:GetVertexColor()
 				local ratio = Contrast(TextColor(card.Level), { gr, gg, gb })
 				Check(ratio >= READABLE, label .. ": the " .. state .. " milestone number reads at " .. string.format("%.2f", ratio) .. ":1 on its gem, under " .. READABLE)
+				FiguresRead(frame, card, label .. " " .. when)
 				if earned then earnedGem = Luminance(gr, gg, gb) else aheadGem = Luminance(gr, gg, gb) end
 			end
 			Readable(card.RewardName, "the " .. state .. " reward name")
@@ -568,13 +613,14 @@ local SWITCHES = {
 		on = function(K) ProfileWith(K, "enabled", true) end },
 }
 
-local function ReadsOnGems(K, cards, label)
+local function ReadsOnGems(K, frame, cards, label)
 	for _, card in ipairs(cards) do
 		local gem = Gem(K, card)
 		Check(gem ~= nil and gem:IsRectValid(), label .. ": the " .. card.level .. " milestone shows a drawn gem")
 		if gem then
 			local ratio = Contrast(TextColor(card.Level), { gem:GetVertexColor() })
 			Check(ratio >= READABLE, label .. ": the " .. card.level .. " milestone number reads at " .. string.format("%.2f", ratio) .. ":1 on its gem")
+			FiguresRead(frame, card, label)
 		end
 	end
 end
@@ -602,7 +648,7 @@ local function SwitchedOff(switch)
 	Check(spare:IsVisible() and Gem(K, spare) == nil and spare.LevelSquare:GetAlpha() == 1, label .. ": a card Blizzard sets up while off keeps its level square and gets no gem")
 	switch.on(K)
 	W.Settle(env)
-	ReadsOnGems(K, cards, label .. ", switched back on with the reward track open")
+	ReadsOnGems(K, frame, cards, label .. ", switched back on with the reward track open")
 	Drawn(frame, label .. ", switched back on with the reward track open")
 	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
 
@@ -627,7 +673,7 @@ do
 	SelectPage(env, frame, frame.ChallengesPage)
 	local spare = HandSpare(env, frame)
 	Check(spare:IsVisible(), "legacy: the pool's new card shows on the reward track")
-	ReadsOnGems(K, { spare }, "legacy: a card the pool hands the track after the skin applied")
+	ReadsOnGems(K, frame, { spare }, "legacy: a card the pool hands the track after the skin applied")
 	Check(#env._errors == 0, tostring(env._errors[1]))
 end
 
@@ -867,7 +913,7 @@ for _, screen in ipairs({ { 1920, 1080 }, { 3840, 2160 } }) do
 			end
 			Check(ratio >= base * 0.97, label .. ": the " .. card.level .. " milestone's gem is " .. string.format("%.2f", ratio) .. " times its number's size, " .. string.format("%.2f", base) .. " at the default size")
 		end
-		ReadsOnGems(K, cards, label)
+		ReadsOnGems(K, frame, cards, label)
 	end
 	for _, sizes in ipairs({ { LARGE_TEXT, "larger", true }, { SMALL_TEXT, "smaller", false } }) do
 		local env, K, frame = Open("frames", { screen = screen })
