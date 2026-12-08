@@ -69,7 +69,7 @@ function Preview.Sample(parent)
 	return frame
 end
 
-local function ScreenBoxes(section)
+local function ScreenBoxes()
 	local layout = K.Layout
 	if not (layout and layout.RootSize and layout.Rect) then
 		return nil
@@ -80,16 +80,26 @@ local function ScreenBoxes(section)
 		local l, b, w, h = layout.Rect(el.key)
 		local s = layout.Get(el.key)
 		if l and s.shown ~= "never" and not el.opts.window and el.opts.plate ~= false then
-			local current = section ~= nil and ns.Pages.ModuleLabel(el.module or "Other") == section
-			boxes[#boxes + 1] = { left = l, bottom = b, width = w, height = h, alpha = s.alphaIdle, current = current }
+			boxes[#boxes + 1] = { left = l, bottom = b, width = w, height = h, alpha = s.alphaIdle, section = ns.Pages.ModuleLabel(el.module or "Other") }
 		end
 	end
 	return rw, rh, boxes
 end
 
-local function MeasureScreen(section)
-	local rw, rh, boxes = ScreenBoxes(section)
+local function MeasureScreen()
+	local rw, rh, boxes = ScreenBoxes()
 	return rw and { width = rw, height = rh, boxes = boxes } or nil
+end
+
+local function MarkScreen(measured, section)
+	if not measured then
+		return nil
+	end
+	local boxes = {}
+	for i, box in ipairs(measured.boxes) do
+		boxes[i] = { left = box.left, bottom = box.bottom, width = box.width, height = box.height, alpha = box.alpha, current = section ~= nil and box.section == section }
+	end
+	return { width = measured.width, height = measured.height, boxes = boxes }
 end
 
 local function ScreenModel(screen)
@@ -122,11 +132,15 @@ local function DrawBoxes(frame)
 	frame.drawnAt = Widgets.StyleStamp(frame)
 end
 
-local function DrawScreen(frame, screen)
+local function SizeScreen(frame, rootWidth, rootHeight)
 	local width = Widgets.Snap(frame, SCREEN_WIDTH)
+	Widgets.Size(frame, width, Widgets.Snap(frame, rootHeight * width / rootWidth))
+end
+
+local function DrawScreen(frame, screen)
 	frame.screen = screen
-	Widgets.Size(frame, width, Widgets.Snap(frame, screen.height * width / screen.width))
-	K.Callbacks.Settle(frame, DrawBoxes)
+	SizeScreen(frame, screen.width, screen.height)
+	K.Callbacks.Settle(frame, DrawBoxes, "draw")
 end
 
 function Preview.Screen(parent)
@@ -135,10 +149,13 @@ function Preview.Screen(parent)
 	frame.boxes = {}
 	frame.Model = function(_, fresh)
 		local section, layout = parent:GetParent().section, K.Layout
-		local at = tostring(layout and layout.Revision and layout.Revision()) .. ":" .. tostring(section)
-		if fresh or frame.measuredAt ~= at then
-			local screen = MeasureScreen(section)
-			frame.measuredAt, frame.measured, frame.model = at, screen, ScreenModel(screen)
+		local revision = tostring(layout and layout.Revision and layout.Revision())
+		if fresh or frame.measuredAt ~= revision then
+			frame.measuredAt, frame.geometry, frame.marked = revision, MeasureScreen(), false
+		end
+		if not frame.marked or frame.markedFor ~= section then
+			local screen = MarkScreen(frame.geometry, section)
+			frame.marked, frame.markedFor, frame.measured, frame.model = true, section, screen, ScreenModel(screen)
 		end
 		return frame.model, frame.measured
 	end
@@ -154,7 +171,10 @@ function Preview.Screen(parent)
 	end
 	frame:HookScript("OnShow", function(self) Widgets.Reanchor(self) end)
 	Widgets.Track(frame)
-	frame:Refresh()
+	local layout = K.Layout
+	if layout and layout.RootSize then
+		SizeScreen(frame, layout.RootSize())
+	end
 	return frame
 end
 
@@ -794,7 +814,7 @@ local function Request(pane, need, module)
 	pane.want = want
 	want[need] = true
 	want.own = want.own or module ~= nil and module == pane.module
-	K.Callbacks.Settle(pane, Flush)
+	K.Callbacks.Settle(pane, Flush, "preview")
 end
 
 function Preview.Refresh(pane)

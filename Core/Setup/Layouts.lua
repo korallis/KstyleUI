@@ -1453,7 +1453,7 @@ do
 		onBar = onBar == true
 		if onBar == barClock then return end
 		barClock = onBar
-		ns.Callbacks.Settle(Announce, Announce)
+		ns.Callbacks.Settle(Announce, Announce, "state")
 	end
 end
 
@@ -1488,7 +1488,7 @@ function Layouts.SetDockHang(units)
 	end
 	dockHang = units
 	if rehang then
-		ns.Callbacks.SettleFirst(Rehang, Rehang)
+		ns.Callbacks.Settle(Rehang, Rehang, "layout")
 	end
 end
 

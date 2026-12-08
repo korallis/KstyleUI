@@ -877,7 +877,7 @@ local function Applied(el)
 		return
 	end
 	revision = revision + 1
-	ns.Callbacks.Settle(SECTION, AnnounceApplied)
+	ns.Callbacks.Settle(SECTION, AnnounceApplied, "state")
 end
 
 local function PlaceGeometry(el, quiet)

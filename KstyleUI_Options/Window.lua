@@ -261,7 +261,7 @@ function Window.Refresh()
 end
 
 function ns.Changed()
-	K.Callbacks.SettleFirst(Window, Window.Refresh)
+	K.Callbacks.Settle(Window, Window.Refresh, "window")
 end
 
 local function RunAndRefresh(fn, ...)
@@ -273,7 +273,7 @@ function ns.Commit(fn, ...)
 	K.Callbacks.Change(RunAndRefresh, fn, ...)
 end
 
-local function Select(id)
+local function ShowPage(id)
 	local page = Pages.Find(state.pages, id) or Pages.Find(state.pages, "General") or state.pages[1]
 	if not page then
 		return
@@ -289,6 +289,10 @@ local function Select(id)
 	Preview.Show(preview, page)
 	Relayout()
 	Render(false, true, changed)
+end
+
+local function Select(id)
+	K.Callbacks.Change(ShowPage, id)
 end
 
 local function Light(row, alpha)
@@ -667,9 +671,11 @@ local function Build()
 		end
 		ns.Changed()
 	end)
-	K.Callbacks.Register("ModuleChanged", OWNER, function()
+	local function RefreshShown()
 		if win:IsShown() then ns.Changed() end
-	end)
+	end
+	K.Callbacks.Register("ModuleChanged", OWNER, RefreshShown)
+	K.Callbacks.Register("BarClockChanged", OWNER, RefreshShown)
 	K.Callbacks.Register("ScaleChanged", OWNER, Stale)
 	K.Callbacks.Register("LayoutApplied", OWNER, function()
 		if win:IsShown() then Preview.Update(preview) end
