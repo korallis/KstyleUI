@@ -1367,19 +1367,22 @@ local function ElementSize(kind)
 	return placed.width or element.width, placed.height or element.height
 end
 
-local function Configured(kind, test)
+function CastBars.Configured(kind)
 	if not Settings.Value(kind, "castbar") then
-		return false
+		return nil
 	end
 	local onTheFrame, element = Settings.CastOnFrame(kind), Settings.CAST_ELEMENTS[kind] ~= nil
-	if Picked(kind, element or nil, onTheFrame) and test(true, element or nil) then
-		return true
+	if Picked(kind, element or nil, onTheFrame) then
+		return true, element or nil
 	end
 	if element and Picked(kind, nil, onTheFrame) then
-		local width, height = ElementSize(kind)
-		return test(false, nil, width, height)
+		return false, nil, ElementSize(kind)
 	end
-	return false
+end
+
+local function Configured(kind, test)
+	local attached, inlined, width, height = CastBars.Configured(kind)
+	return attached ~= nil and test(attached, inlined, width, height)
 end
 
 function CastBars.Lined(kind)
