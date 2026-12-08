@@ -1,4 +1,4 @@
--- Range.lua: how far away the target is, as a band of yards ("30-35", "30+" or "30") in a Layout element, green while the longest of your spells that answers for the target reaches it and orange past it, and whether it is out of reach for the crosshair's colour. The band comes from C_Spell.IsSpellInRange on one known spell for each range, read from the spellbook when spells or talents change, learned spells only, harmful spells for an enemy and helpful ones otherwise, with Attack for melee; a spell with a minimum range answers false on both sides of its band, so its false counts only once the target is known to be past that minimum; it is read again on a target change and every POLL seconds while there is a target and a reader is on. A secret or missing answer counts as unknown and leaves the last reading of the same target.
+-- Range.lua: how far away the target is, as a band of yards ("30-35", "30+" or "30") in a Layout element, green while the longest of your spells that answers for the target reaches it and orange past it, and whether it is out of reach for the crosshair's colour. The band comes from C_Spell.IsSpellInRange on one known spell for each range, read from the spellbook when spells or talents change, learned spells only, harmful spells for an enemy and helpful ones otherwise, with Attack for melee; a spell with a minimum range answers false on both sides of its band, so its false counts only once the target is known to be past that minimum; it is read again on a target change and every POLL seconds while there is a target and a reader is on. A secret or missing answer counts as unknown and leaves the last reading of the same target; with no reading the text is hidden, so it draws nothing.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -90,6 +90,7 @@ local function Show(value, past)
 	holder.value, holder.past = value, past
 	holder.text:SetText(value)
 	holder.text:SetTextColor(ns.RangeColor(past))
+	holder.text:SetShown(value ~= "")
 end
 
 local function Update()

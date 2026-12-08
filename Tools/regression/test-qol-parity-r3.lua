@@ -357,15 +357,17 @@ do
 	env._range[FIREBALL] = false
 	env.RunTickers()
 	reads("5+", green, "inside a spell's minimum range is short of your reach")
+	assert(text:IsShown(), "a reading shows")
 	env._target = false
 	env.FireEvent("PLAYER_TARGET_CHANGED")
-	assert(text:GetText() == "" and env.LiveTickers() == 0, "no target: blank and the poll stops")
+	assert(text:GetText() == "" and not text:IsShown() and env.LiveTickers() == 0, "no target: blank, hidden so it draws nothing, and the poll stops")
 	env._target, env._hostile, env._range[INTELLECT] = true, false, nil
 	env.FireEvent("PLAYER_TARGET_CHANGED")
-	assert(text:GetText() == "", "a new target with no answer yet keeps nothing of the last one")
+	assert(text:GetText() == "" and not text:IsShown(), "a new target with no answer yet keeps nothing of the last one")
 	env._range[INTELLECT] = false
 	env.RunTickers()
 	reads("30+", orange, "a friend past your helpful spells")
+	assert(text:IsShown(), "the first reading of a new target shows")
 	Q.Write(env, K, "rangeText", false)
 	assert(watched(env, "PLAYER_TARGET_CHANGED") == 0 and watched(env, "PLAYER_TALENT_UPDATE") == 0 and env.LiveTickers() == 0, "switched off: no events, no poll")
 	Q.Write(env, K, "rangeText", true)
