@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, a texture whose file was cleared, or a status bar the addon made with no bar texture or at its minimum, and certifies the same rows once they draw.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, a texture whose file was cleared, a status bar the addon made with no bar texture or at its minimum, or the fill state of a bar whose fill does not draw, and certifies the same rows once they draw.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -261,7 +261,30 @@ local function Bar(value, width)
 		bar:SetValue(value == "secret" and env.Secret(0) or value)
 	end
 end
+-- Faded(value, alpha, width, backed) dresses a holder with a status bar the addon made, width wide, holding value of 0
+-- to 1 with a fill at alpha, and, when backed, a visible backing laid over the bar: the fill's state counts only while
+-- the fill draws, and the backing draws whatever the fill does.
+local function Faded(value, alpha, width, backed)
+	return function(env, holder)
+		local bar = AddonMade(Wrapped(env), "StatusBar", nil, holder)
+		bar:SetPoint("CENTER", holder, "CENTER")
+		bar:SetSize(width, 6)
+		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+		bar:GetStatusBarTexture():SetAlpha(alpha)
+		bar:SetMinMaxValues(0, 1)
+		bar:SetValue(value)
+		if backed then
+			local backing = bar:CreateTexture(nil, "BACKGROUND")
+			backing:SetAllPoints(bar)
+			backing:SetColorTexture(0.1, 0.1, 0.1, 1)
+		end
+	end
+end
 local PAIRS = {
+	{ "a backed bar with an opaque fill, its value changed", Faded(0.8, 1, 40, true), Faded(0.5, 1, 40, true), true },
+	{ "a backed bar with a transparent fill, its value changed", Faded(0.8, 0, 40, true), Faded(0.5, 0, 40, true), false },
+	{ "a half-full bar with a transparent fill, resized", Faded(0.5, 0, 40), Faded(0.5, 0, 20), false },
+	{ "a half-full bar with an opaque fill, resized", Faded(0.5, 1, 40), Faded(0.5, 1, 20), true },
 	{ "a status bar at its minimum, resized", Bar(0, 40), Bar(0, 20), false },
 	{ "a status bar above its minimum, resized", Bar(0.5, 40), Bar(0.5, 20), true },
 	{ "a status bar of secret value, resized", Bar("secret", 40), Bar("secret", 20), true },
