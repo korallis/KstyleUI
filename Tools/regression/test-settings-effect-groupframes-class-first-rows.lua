@@ -1,4 +1,4 @@
--- test-settings-effect-groupframes-class-first-rows.lua: Sort by class first, Sort by class first in, the class order, Own party class order and the party class order show and take input only where they can change the frames' order, measured by live writes on a party and a raid of ten under every Sort by and scope; Sort by class first greys, in either value, unless Sort by class first in names a kind that would sort, and the scope row shows while that alone greys it, so a player can pick a scope that sorts and then switch class first on (Codex round 2 #9).
+-- test-settings-effect-groupframes-class-first-rows.lua: Sort by class first, Sort by class first in, the class order, Own party class order and the party class order show and take input only where they can change the frames' order, measured by live writes on a party and a raid of ten under every Sort by and scope; Sort by class first greys, in either value, unless Sort by class first in names a kind that would sort, and the scope row shows while that alone greys it, so a player can pick a scope that sorts and then switch class first on (Codex round 2 #9). A Sort by saved as FrameSort while FrameSort is not loaded sorts by its fallback, and the rows follow that fallback (round 4 G1).
 local E = dofile("Tools/regression/groupframes_effect_env.lua")
 local Effect = E.Effect
 
@@ -144,6 +144,36 @@ local function Journey(load, kit, kind, own, other)
 end
 Journey(partyEnv, partyK, "party", { "party.sortBy", "INDEX" }, { "raid.sortBy", "ROLE" })
 Journey(env, K, "raid", { "raid.sortBy", "GROUP" }, { "party.sortBy", "ROLE" })
+
+-- SavedFrameSort(load, kit, kind, setup, change): with FrameSort not loaded, a Sort by saved as FrameSort sorts by its
+-- fallback, the value Settings.Get reads (group order for the party, groups side by side for the raid), so class first
+-- sorts that kind. With the scope naming only this kind and the other kind on Role, Sort by class first shows and
+-- switching it on reorders the kind; then the scope, Class 1 and change's row show and change reorders it (round 4 G1).
+local function SavedFrameSort(load, kit, kind, setup, change)
+	local entries = {}
+	for _, entry in ipairs(Effect.Rows(kit, MODULE)) do entries[entry.row.key] = entry end
+	local function State(key) return Effect.Shown(kit, MODULE, entries[key]) end
+	for _, write in ipairs(setup) do Write(load, kit, write[1], write[2]) end
+	Write(load, kit, "sort.classFirst", false)
+	Write(load, kit, "sort.classFirstIn", kind:upper())
+	Write(load, kit, change.key, change.off)
+	Write(load, kit, kind .. ".sortBy", "FRAMESORT")
+	local context = kind .. " saved as FrameSort without FrameSort: "
+	Expect(State("sort.classFirst") == "shown", context .. "Sort by class first is " .. State("sort.classFirst") .. ", not shown")
+	local before = Order(load)
+	Write(load, kit, "sort.classFirst", true)
+	Expect(Order(load) ~= before, context .. "positive control: class first switched on leaves the order as it was")
+	local acting = { "sort.classFirstIn", "sort.class1" }
+	if change.key ~= acting[2] then acting[3] = change.key end
+	for _, key in ipairs(acting) do
+		Expect(State(key) == "shown", context .. "with class first on, " .. key .. " is " .. State(key) .. ", not shown")
+	end
+	Expect(Changes(load, kit, change), context .. "positive control: " .. change.key .. " leaves the order as it was")
+	Write(load, kit, "sort.classFirst", false)
+	Expect(Order(load) == before, context .. "class first switched off does not restore the order")
+end
+SavedFrameSort(partyEnv, partyK, "party", { { "raid.sortBy", "ROLE" } }, { key = "sort.partyOwn", on = true, off = false })
+SavedFrameSort(env, K, "raid", { { "party.sortBy", "ROLE" }, { "raid.merge", false } }, { key = "sort.class1", on = "DRUID", off = "WARRIOR" })
 local shown = {}
 for i = 1, math.min(#problems, 12) do shown[i] = problems[i] end
 assert(#problems == 0, #problems .. " problems, first " .. #shown .. ":\n  " .. table.concat(shown, "\n  "))
