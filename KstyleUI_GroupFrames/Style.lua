@@ -216,9 +216,14 @@ function Style.MemberWidth(kind)
 	return k.width
 end
 
-function Style.PartyPortraitFits()
+local function PortraitPlace(fits, k)
+	if not fits then return nil end
+	return k.roleRing and "ring" or "portrait"
+end
+
+function Style.PartyPortraitPlace()
 	local k = Settings.current.party
-	return k.portrait == true and Geometry.PortraitFits(Style.MemberWidth("party"), k.height)
+	return PortraitPlace(k.portrait == true and Geometry.PortraitFits(Style.MemberWidth("party"), k.height), k)
 end
 
 local POWER_ROLES = { TANK = "tanks", HEALER = "healers", DAMAGER = "damagers" }
@@ -331,13 +336,14 @@ end
 
 local function LayoutPortrait(f, parts, k)
 	local rect = parts.portrait
-	local shown = rect ~= nil
+	local place = PortraitPlace(rect ~= nil, k)
 	f.showRoleRing = false
 	f.roleText:Hide()
-	if shown and k.roleRing then
+	if place == "ring" then
 		LayoutRoleRing(f, rect)
 		return
 	end
+	local shown = place == "portrait"
 	f.portrait:SetShown(shown)
 	f.ring:SetShown(shown)
 	f.badge:SetShown(shown)

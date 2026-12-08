@@ -353,7 +353,7 @@ function Settings.Schema(includeText)
 		end
 		local p = kind .. "."
 		local function fits()
-			return kind == "party" and ns.Style.PartyPortraitFits()
+			return kind == "party" and ns.Style.PartyPortraitPlace() ~= nil
 		end
 		add({ type = "header", label = label })
 		add(Slider(p .. "width", L["Frame width"], L["How wide each frame is."], 40, 400, 1))
@@ -373,7 +373,7 @@ function Settings.Schema(includeText)
 			add(Toggle(p .. "smallRaid", L["Party frames in small raids"], L["In a raid of under 10 players, shows group 1 as party frames. Not in battlegrounds."]))
 			add(Toggle(p .. "portrait", L["Portraits"], L["Shows each member's portrait beside the bar."]))
 			add(Slider(p .. "portraitZoom", L["Portrait zoom"], L["Crops into each portrait so the face fills more of it."], 0, 0.3, 0.05))
-			schema[#schema].showWhen = fits
+			schema[#schema].showWhen = function() return ns.Style.PartyPortraitPlace() == "portrait" end
 			add(Slider(p .. "portraitRingAlpha", L["Ring opacity"], L["How solid the class ring round each portrait or role ring is."], 0, 1, 0.05))
 			schema[#schema].showWhen = fits
 			add(Toggle(p .. "line", L["Thin-line party frames"], L["Each row shows a medallion disc and the name over a thin health line, like Thin-line frames."]))
