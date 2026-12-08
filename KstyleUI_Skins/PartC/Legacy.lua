@@ -16,7 +16,7 @@ local SEARCH_BOXES = { "ChallengesPage.CategoryList.SearchBox", "TreePage.Legacy
 
 local CARD_ART = { "RewardCardBG", "Highlight", "IconBorder", "LevelSquare" }
 local ICON_CROP = 0.07
-local GEM_UNITS = 22
+local GEM_EMS = 2.2
 local INK_TOLERANCE = 0.004
 
 local pageArt = {}
@@ -126,6 +126,14 @@ local function Own(root, build, ...)
 	end
 end
 
+local function NumberSize(card)
+	local size = card.Level and select(2, card.Level:GetFont())
+	if Plain(size) and size > 0 then
+		return size
+	end
+	return (select(2, Style.Font("number")))
+end
+
 local function PaintCard(card)
 	local state = cards[card]
 	local earned = Parts.IsTexture(card.EarnedCheckmark) and card.EarnedCheckmark:IsShown() == true
@@ -137,7 +145,7 @@ local function PaintCard(card)
 		end
 		K.Widgets.Tint(state.gem, gemColor)
 	end
-	local gemSize = GEM_UNITS * K.Theme.FontScale() * Style.Setting("text", "size")
+	local gemSize = NumberSize(card) * GEM_EMS
 	if state.gemSize ~= gemSize then
 		state.gemSize = gemSize
 		K.Widgets.Size(state.gem, gemSize, gemSize)
