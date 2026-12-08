@@ -3945,7 +3945,7 @@ ns.Locale.Add({
 	["Shows Bash cooling down and ready in a socket on the crest ring in Bear Form."] = "Muestra en forma de oso la reutilizaci\195\179n y disponibilidad de Golpe en un engaste del anillo del emblema.",
 	["Shows Battle Shout and its time left as a medal on the crest's left shoulder."] = "Muestra Grito de batalla y su tiempo restante como medalla en el hombro izquierdo del emblema.",
 	["Shows Bind keys buttons and a dash on unbound actions. Off keeps the usual binding display."] = "Muestra Asignar teclas y un guion en acciones sin tecla. Desactivado conserva la vista habitual.",
-	["Shows Blizzard's art behind the Legacy pages instead of plain glass."] = "Muestra la ilustraci\195\179n de Blizzard tras las p\195\161ginas de Antiguo en lugar de cristal sin m\195\161s.",
+	["Shows Blizzard's art behind the Legacy pages instead of a plain dark panel."] = "Muestra la ilustraci\195\179n de Blizzard tras las p\195\161ginas de Antiguo en lugar de un panel oscuro liso.",
 	["Shows Feral Charge cooling down and ready on the crest's right foot in Bear Form."] = "Muestra en forma de oso la reutilizaci\195\179n y disponibilidad de Carga feral al pie derecho del emblema.",
 	["Shows Growl cooling down and ready on the crest's left foot in Bear Form."] = "Muestra en forma de oso la reutilizaci\195\179n y disponibilidad de Gru\195\177ido al pie izquierdo del emblema.",
 	["Shows Inner Fire's charges as four flames and a halo inside the crest ring."] = "Muestra las cargas de Fuego interno como cuatro llamas y un halo dentro del anillo del emblema.",
