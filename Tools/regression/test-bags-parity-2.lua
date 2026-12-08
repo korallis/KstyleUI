@@ -617,6 +617,24 @@ do
 		assert(look(win4) == want, saved[1] .. ": the grey note that sells for nothing is Other, the fang Junk, got " .. look(win4))
 		clean(viewer, K4)
 	end
+	-- A rule reads a saved item as it read the live one: the scan keeps whether it was bound and its item level, so a
+	-- bound rule takes the soulbound ring and an item level rule the unbound helm, while the unbound sword stays gear.
+	local GEAR = { Item("ring", { bound = true }), Item("helm"), Item("sword") }
+	local RULES = { version = 51, profiles = { Default = { Bags = {
+		enabled = true, compactBags = true, custom1 = { name = "Soulbound", rule = "bound" }, custom2 = { name = "High", rule = "ilvl>50" },
+	} } } }
+	local scanner, scanned = login("Sample", RULES, GEAR)
+	local gearKey = scanned.Store.CharacterKey()
+	clean(scanner, scanned)
+	local viewer, K5, win5 = login("Viewer", C.DeepCopy(scanner.KstyleUIDB), GEAR)
+	local ring = win5.sections[1].groups.custom1
+	assert(ring and #ring.order == 1 and ring.order[1].record.name == "Band of Thorns", "positive control: the live bags put the soulbound ring under Soulbound")
+	assert(win5.picker:SetValue(gearKey), "the picker offers the saved character")
+	viewer.RunTimers()
+	local RING, HELM, SWORD = Item("ring").itemID, Item("helm").itemID, Item("sword").itemID
+	local gear = "SOULBOUND=" .. RING .. " HIGH=" .. HELM .. " EQUIPMENT=" .. SWORD .. " BANK="
+	assert(look(win5) == gear, "the saved view files them as the live bags do, got " .. look(win5))
+	clean(viewer, K5)
 end
 
 -- The bank's list shows its tabs; a tab shows alone; Bank tabs in the list off drops them.
