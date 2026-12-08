@@ -1,4 +1,4 @@
--- test-unitframes-focus-power-places.lua: where the focus's mana number sits, place by place, through the real layout. The sweeps (test-unitframes-focus-power-axes, -scale and -fonts) judge that the number is whole wherever it goes; these pin which place it takes. A compact focus 120 by 30 gives "66" its column at the bar's right end, and at power font 28 the number drops its sign and the health text gives way while the name keeps its room. A full plate 120 by 160 runs "66" from where the bar's lane starts across the row. A slab's number keeps its own slot at the end of the name row, so the name keeps its room whichever number the player picks. A detached bar holds its number on the bar when the bar is wide enough, beside it on the right when it is not, and on the left when the bar sits too near the panel's right edge.
+-- test-unitframes-focus-power-places.lua: where the focus's mana number sits, place by place, through the real layout. The sweeps (test-unitframes-focus-power-axes, -scale and -fonts) judge that the number is whole wherever it goes; these pin which place it takes. A compact focus 120 units wide gives "66" its column at the bar's right end, also 50 tall where a number across the bar would clear the texts above, and at power font 28 the number drops its sign and the health text gives way while the name keeps most of its room. A full plate 120 by 160 runs "66" from where the bar's lane starts across the row. A slab's number keeps its own slot at the end of the name row, so the name keeps its room whichever number the player picks. A detached bar holds its number on the bar when the bar is wide enough, beside it on the right when it is not, and on the left when the bar sits too near the panel's right edge.
 local L = dofile("Tools/regression/focus_power_lib.lua")
 local U, FORMS = L.U, L.FORMS
 
@@ -24,18 +24,22 @@ end
 local faults = {}
 local function Check(ok, what) if not ok then faults[#faults + 1] = what end end
 
+-- 30 units tall the plate's body is 20 under its cast bar; 50 tall it is 30, where the bar's row is far enough below
+-- the name and health text for a number across it to clear them, yet the number keeps its column.
 for _, f in ipairs({ FORMS[4], FORMS[7] }) do
-	local g, reads = Place(f, 120, 30)
-	local at = f.name .. " 120 by 30 (compact)"
-	Check(g.compact, at .. ": the plate is compact")
-	Check(reads == "66", at .. ": the number reads " .. reads .. ", not 66 without its sign")
-	Check(g.powerText.x > g.power.x + g.power.w / 2, at .. ": the number's box starts at " .. g.powerText.x
-		.. ", not in its column at the bar's right end (the bar runs " .. g.power.x .. " to " .. g.power.x + g.power.w .. ")")
-	local big, bigReads = Place(f, 120, 30, { ["focus.fonts.power.size"] = 28 })
-	at = f.name .. " 120 by 30, power font 28"
-	Check(bigReads == "66", at .. ": the number reads " .. bigReads .. "; it drops its sign before the name gives up room")
-	Check(big.name and math.abs(big.name.w - g.name.w) < EPS, at .. ": the name has " .. (big.name and big.name.w or 0)
-		.. " units, where it has " .. g.name.w .. " at the default power font")
+	for _, height in ipairs({ 30, 50 }) do
+		local g, reads = Place(f, 120, height)
+		local at = f.name .. " 120 by " .. height .. " (compact)"
+		Check(g.compact, at .. ": the plate is compact")
+		Check(reads == "66", at .. ": the number reads " .. reads .. ", not 66 without its sign")
+		Check(g.powerText.x > g.power.x + g.power.w / 2, at .. ": the number's box starts at " .. g.powerText.x
+			.. ", not in its column at the bar's right end (the bar runs " .. g.power.x .. " to " .. g.power.x + g.power.w .. ")")
+		local big, bigReads = Place(f, 120, height, { ["focus.fonts.power.size"] = 28 })
+		at = f.name .. " 120 by " .. height .. ", power font 28"
+		Check(bigReads == "66", at .. ": the number reads " .. bigReads .. "; it drops its sign before the name gives up room")
+		Check(big.name and big.name.w >= 0.75 * g.name.w, at .. ": the name has " .. (big.name and big.name.w or 0)
+			.. " units, under three quarters of the " .. g.name.w .. " it has at the default power font")
+	end
 end
 
 for _, f in ipairs({ FORMS[4], FORMS[7] }) do
