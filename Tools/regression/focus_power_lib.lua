@@ -57,13 +57,15 @@ function L.Copy(s)
 	return c
 end
 
--- The focus's settings and text size as the layout hands them to Geometry.Frame, and the number's drawn font, after
--- apply() changes something and the frame lays out at width by height.
+-- The focus's settings and text size as the layout last hands them to Geometry.Frame, and the number's drawn font,
+-- after apply() changes something and the frame lays out at width by height. The call is recorded as it returns, so
+-- a detached bar's inner call for the frame's body does not stand in for it.
 function L.Capture(b, width, height, apply)
 	local ns, K, got = b.ns, b.K, nil
 	ns.Geometry.Frame = function(s, w, h, fs)
-		if s.kind == "focus" and not got then got = { s = L.Copy(s), fs = fs } end
-		return b.raw(s, w, h, fs)
+		local g = b.raw(s, w, h, fs)
+		if s.kind == "focus" then got = { s = L.Copy(s), fs = fs, g = g } end
+		return g
 	end
 	if apply then apply() end
 	K.Layout.Set("unitframes.focus", "width", width + 1)
@@ -165,7 +167,7 @@ L.GRID_H = { 20, 24, 30, 40, 52, 71, 90, 160 }
 -- the client draws the number in: what GetFont reports after the layout.
 function L.Through(b, tally, off, label, apply, undo)
 	local cap = L.Capture(b, 200, 90, apply)
-	if not (cap.s.number and cap.s.number.size == cap.size) then off[#off + 1] = b.form.name .. ", " .. label end
+	if Shows(cap.s) and not (cap.s.number and cap.s.number.size == cap.size) then off[#off + 1] = b.form.name .. ", " .. label end
 	L.Walk(b, cap, label, {}, L.GRID_W, L.GRID_H, tally)
 	if undo then undo() end
 end
