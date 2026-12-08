@@ -102,6 +102,28 @@ do
 		.. ", centred at " .. Mid(g.powerText) .. ") does not end before the current/max on the bar's row")
 end
 
+-- Two places the sweeps reach through the geometry with the settings the layout hands it at 200 by 90: a fitted slab
+-- 120 by 52 whose level shares the name row puts the number on the bar from where the lane starts, without its sign,
+-- not across the whole bar under the medallion's edge; and an unfitted slab 120 by 71 at interface size 0.6 keeps it
+-- on the name row after the name, not below the name where the bar sits too close to it.
+local function Direct(f, apply, width, height)
+	local b = L.Build(f)
+	local cap = L.Capture(b, 200, 90, function() apply(b) end)
+	return b.raw(L.Copy(cap.s), width, height, cap.fs)
+end
+do
+	local g = Direct(FORMS[1], function(b) b.K.Options.Write("UnitFrames", "singleSlabLevel", false) end, 120, 52)
+	Check(g.powerBare and g.powerText.x >= g.lane.x - EPS and Mid(g.powerText) >= g.power.y - EPS and Mid(g.powerText) <= g.power.y + g.power.h + EPS,
+		FORMS[1].name .. " 120 by 52, level on the name row: the number (" .. g.powerText.x .. ", centred at " .. Mid(g.powerText)
+		.. ", bare " .. tostring(g.powerBare) .. ") is not on the bar from the lane's start at " .. g.lane.x .. ", without its sign")
+end
+do
+	local g = Direct(FORMS[2], function(b) b.K.Scale.SetAuto(false); b.K.Scale.SetUserScale(0.6) end, 120, 71)
+	Check(g.powerText.x >= g.name.x + g.name.w - EPS and math.abs(Mid(g.powerText) - Mid(g.name)) < g.name.h / 2,
+		FORMS[2].name .. " 120 by 71 at interface size 0.6, laid out from 200 by 90: the number (" .. g.powerText.x .. ", " .. Mid(g.powerText)
+		.. ") is not on the name row after the name (ending at " .. g.name.x + g.name.w .. ", centred at " .. Mid(g.name) .. ")")
+end
+
 local card = FORMS[9]
 local wide = Place(card, 200, 90, { ["focus.powerDetachWidth"] = 100 })
 Check(wide.powerText.x >= wide.power.x - EPS and wide.powerText.x + wide.powerText.w <= wide.power.x + wide.power.w + EPS,
