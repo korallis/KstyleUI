@@ -50,10 +50,12 @@ do
 		assert(Tray(frame.rows.utility) == live, "the preview's tray follows the HUD style " .. style .. " as the live tray does")
 		Fresh(view, "the HUD style " .. style)
 	end
-	local function Glows()
+	-- Glows(playing) -> whether the ready and proc glows show. The ready glow fades in as it starts and out as it stops,
+	-- so as combat changes it is read by whether it plays, and once the timers have run by whether it shows.
+	local function Glows(playing)
 		local icons = frame.rows.essential.icons
-		local proc = rawget(icons[4], "lumenGlow")
-		return icons[2].readyGlow.holder:IsVisible(), proc ~= nil and proc:IsVisible()
+		local proc, ready = rawget(icons[4], "lumenGlow"), icons[2].readyGlow
+		return playing and ready:IsPlaying() or not playing and ready.holder:IsVisible(), proc ~= nil and proc:IsVisible()
 	end
 	local ready, proc = Glows()
 	assert(not ready and not proc, "out of combat the preview shows no glows")
@@ -78,7 +80,7 @@ do
 		for _, combat in ipairs({ true, false }) do
 			local label = (pass == 1 and "in creation order" or "in reverse order")
 			env.SetCombat(combat)
-			ready, proc = Glows()
+			ready, proc = Glows(true)
 			assert(ready == combat and proc == combat, "the preview's glows " .. (combat and "light as combat starts" or "go as combat ends") .. ", with the live tray's, before any timer, " .. label)
 			view.Settle()
 			ready, proc = Glows()
