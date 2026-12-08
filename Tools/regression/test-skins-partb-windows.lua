@@ -32,7 +32,7 @@ local HOOKED = {
 	SetNormalTexture = true, SetStatusBarColor = true, SetTabSelected = true, Update = true,
 	SetText = true, SetFormattedText = true, SetWidth = true,
 	SetNormalFontObject = true, SetHighlightFontObject = true, SetDisabledFontObject = true,
-	AddButton = true, Layout = true, SetScript = true,
+	AddButton = true, Layout = true, SetScript = true, Enable = true, Disable = true, SetEnabled = true,
 }
 
 local function Fields(object)

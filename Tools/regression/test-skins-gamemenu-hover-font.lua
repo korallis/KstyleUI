@@ -1,4 +1,4 @@
--- test-skins-gamemenu-hover-font.lua: a game menu button's label keeps the skin's face, size and shadow while the pointer is over it, after the pointer leaves, after the menu builds its list again, on a button another addon adds, while the button is disabled, with motion off, after the text size changes and when another addon makes the label's colour secret or the client answers none, each state shows the skin's colour for it (rest, hover, disabled), and the hover still lights the button (DC-20261207-11: a tester saw Exit Game and Return to Game grow under the pointer and stay large, because the template's GameFontHighlightLarge replaced the skin's font on each state change). Turning the skin or the Skins module off gives every button Blizzard's fonts back and stops the skin's work on them; turning it back on puts the skin's fonts back on every button, one first seen while it was off included; a label's font family carries into them; and the stub runs strict, so no method it has not modelled answers silently. Review 3 and the adversary review add cases: switched off, nothing paints a label; switching on adds no second hover and repaints at rest; one replaced state font does not stop the others coming back; a button a later addon hook adds is dressed; switching off under the pointer keeps the hover font; a secret enabled flag is never compared; and in combat the changed hooks make no protected call. Codex round 4 and the adversary review of its fix add cases: a slot set back to Blizzard's font or to a copied skin font is taken back at once; the first open's hover and one still running stop at switch-off; a button added while the menu builds again in place, inside another AddButton, past the menu's own AddButton, or with an addon's own pointer handlers is dressed, in the window's size, with one hover per entry; a replaced label, a font borrowed before the first dress, a resized label and a protected row in combat restore right; a row Core already skinned paints nothing while off; another addon keeping its own font ends in three setter calls; and every secret enabled flag is checked before use. Codex round 5 and the interrogate that followed add cases: switched off, a reopen or a hook a protected row waited on in combat hooks nothing; a script set again as combat ends adds no second hover; a slot another addon keeps shows its font at switch-off, and the skin takes it back once that addon stops; a setter hook that throws is reported once and frees the slot; a skin font of another state borrowed before the first dress restores Blizzard's; the skin owns a row's hover with one hook per pointer script; an appended row leaves the lit row lit; a row added in combat takes the window's text size when combat ends; a label replaced under the pointer gets Blizzard's font and colour back; a disabled row shows its colour and starts no hover, and one whose state the skin never learned gets none; and the stand-in names a button through its SetText.
+-- test-skins-gamemenu-hover-font.lua: a game menu button's label keeps the skin's face, size and shadow while the pointer is over it, after the pointer leaves, after the menu builds its list again, on a button another addon adds, while the button is disabled, with motion off, after the text size changes and when another addon makes the label's colour secret or the client answers none, each state shows the skin's colour for it (rest, hover, disabled), and the hover still lights the button (DC-20261207-11: a tester saw Exit Game and Return to Game grow under the pointer and stay large, because the template's GameFontHighlightLarge replaced the skin's font on each state change). Turning the skin or the Skins module off gives every button Blizzard's fonts back and stops the skin's work on them; turning it back on puts the skin's fonts back on every button, one first seen while it was off included; a label's font family carries into them; and the stub runs strict, so no method it has not modelled answers silently. Review 3 and the adversary review add cases: switched off, nothing paints a label; switching on adds no second hover and repaints at rest; one replaced state font does not stop the others coming back; a button a later addon hook adds is dressed; switching off under the pointer keeps the hover font; a secret enabled flag is never compared; and in combat the changed hooks make no protected call. Codex round 4 and the adversary review of its fix add cases: a slot set back to Blizzard's font or to a copied skin font is taken back at once; the first open's hover and one still running stop at switch-off; a button added while the menu builds again in place, inside another AddButton, past the menu's own AddButton, or with an addon's own pointer handlers is dressed, in the window's size, with one hover per entry; a replaced label, a font borrowed before the first dress, a resized label and a protected row in combat restore right; a row Core already skinned paints nothing while off; another addon keeping its own font ends within five setter calls; and every secret enabled flag is checked before use. Codex round 5 and the interrogate that followed add cases: switched off, a reopen or a hook a protected row waited on in combat hooks nothing; a script set again as combat ends adds no second hover; a slot another addon keeps, answers once or answers each time with a new font shows the font it settled on at switch-off, and the skin takes it back once that addon stops; a setter hook that throws is reported once and frees the slot; a skin font of another state borrowed before the first dress restores Blizzard's; the skin owns a row's hover with one hook per pointer script; an appended row leaves the lit row lit; a row added in combat takes the window's text size when combat ends; a label replaced under the pointer gets Blizzard's font and colour back; a disabled row shows its colour and starts no hover, and one whose state the skin never learned gets none; and the stand-in names a button through its SetText.
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local S = Windows.S
 local W = S.W
@@ -403,6 +403,22 @@ local function NoErrors(e, k)
 	assert(#e._errors == 0 and k.ErrorCount() == 0, tostring(e._errors[1]))
 end
 
+-- EdgeWrites(K, buttons) -> a function that counts the edge colours painted on the buttons' skin frames since.
+local function EdgeWrites(k, buttons)
+	local count = 0
+	for _, button in ipairs(buttons) do
+		local chrome = k.Skin.Parts(button).backdrop.chrome
+		local paint = chrome.SetEdgeRGBA
+		chrome.SetEdgeRGBA = function(...)
+			count = count + 1
+			return paint(...)
+		end
+	end
+	return function()
+		return count
+	end
+end
+
 local CASES = {}
 
 -- Turned off, the skin writes nothing more to a label and starts no hover: not a hover still running when it turns off,
@@ -421,6 +437,10 @@ CASES[#CASES + 1] = { "off paints nothing", function()
 		assert(painted() > 0, off .. ": while the skin is on, a pointer pass paints the label")
 		W.Enter(buttons[2])
 		W.Tick(e, 0.01)
+		local edges = EdgeWrites(k, { buttons[6] })
+		buttons[6]:SetEnabled(false)
+		buttons[6]:SetEnabled(true)
+		assert(edges() > 0, off .. ": positive control: while the skin is on, disabling and enabling a row repaints it")
 		local writes, hovers = LabelWrites(buttons), CountTweens(k, m)
 		Switch(e, k, off, false)
 		W.Leave(buttons[2])
@@ -429,8 +449,10 @@ CASES[#CASES + 1] = { "off paints nothing", function()
 			PassPointer(e, { button })
 			assert(Colour(e, Label(button)) == Colour(e, e.GameFontHighlightLarge), off .. " off: " .. Label(button):GetText() .. " shows Blizzard's colour after the pointer leaves, got " .. Colour(e, Label(button)))
 		end
+		edges = EdgeWrites(k, { buttons[6] })
 		buttons[6]:SetEnabled(false)
 		buttons[6]:SetEnabled(true)
+		assert(edges() == 0, off .. " off: disabling and enabling a row repaints nothing on it, got " .. edges())
 		k.Options.Write("Skins", "text.size", 1.2)
 		e.RunTimers()
 		W.Settle(e)
@@ -981,8 +1003,9 @@ CASES[#CASES + 1] = { "a protected row dressed after combat", function()
 end }
 
 -- An addon that loads first may give its own row Core's button skin before the game menu skin sees it. The skin still
--- dresses it as its neighbours, label included, and switched off a press or an enable paints nothing on its label
--- (adversary review r4).
+-- dresses it as its neighbours, label included, Core's pointer handlers on it yield to the skin's, so one pointer entry
+-- starts one hover, and switched off a press or an enable paints nothing on its label (adversary review r4; Codex
+-- round 5, Major 5).
 CASES[#CASES + 1] = { "a row another addon skinned with Core", function()
 	for _, off in ipairs(SWITCHES) do
 		local e, k, _, m = Open(nil, function(_, gameMenu)
@@ -999,6 +1022,7 @@ CASES[#CASES + 1] = { "a row another addon skinned with Core", function()
 		local row = Buttons(m)[10]
 		assert(Label(row):GetText() == SHARED, "positive control: the shared row is in the list")
 		PointerPasses(e, k, { row }, off .. " on, a row another addon skinned with Core")
+		OnePerEntry(e, { row }, CountTweens(k, m))
 		assert(Font(Label(row)) == Font(Label(Buttons(m)[1])), off .. " on: the shared row rests in its neighbours' size, got " .. Font(Label(row)))
 		Switch(e, k, off, false)
 		local text = Label(row)
@@ -1039,7 +1063,8 @@ end }
 
 -- Another addon that keeps its own font in a slot, with the same kind of setter hook the skin uses, ends the contest in a
 -- few setter calls, with or without a guard of its own, and opening the menu again starts no new one (adversary review
--- r4: the two hooks answered each other until the stack overflowed).
+-- r4: the two hooks answered each other until the stack overflowed). Five calls: the addon's, the skin's, the addon's
+-- answer, the skin's one retry that a one-off write gets, and the addon's answer to it, after which the skin yields.
 CASES[#CASES + 1] = { "another addon that keeps its own font", function()
 	for _, guarded in ipairs({ true, false }) do
 		local e, k, _, m = Open()
@@ -1056,7 +1081,7 @@ CASES[#CASES + 1] = { "another addon that keeps its own font", function()
 		local name = guarded and "a guarded addon" or "an unguarded addon"
 		local ok, err = pcall(options.SetHighlightFontObject, options, mine)
 		assert(ok, name .. ": the contest ends without an error: " .. tostring(err))
-		assert(calls <= 3, name .. ": the contest ends within three setter calls, got " .. calls)
+		assert(calls <= 5, name .. ": the contest ends within five setter calls, got " .. calls)
 		calls = 0
 		Reopen(e, m)
 		assert(calls == 0, name .. ": opening the menu again starts no new contest, got " .. calls .. " setter calls")
@@ -1067,8 +1092,8 @@ end }
 -- A button's enabled flag is secret while its ButtonState aspect is (IsEnabled: SecretReturnsForAspect ButtonState,
 -- SimpleButtonAPIDocumentation.lua:256-268 at Forever 9dc84f0), and no compare may use a secret. Every read of it is
 -- checked with issecretvalue first: switching off with a label in a font no state holds, where only the flag could tell
--- the state, and the repaint of switching back on, through the kit's painter and Core's (round 4, Minor 1; adversary
--- review r4).
+-- the state, and the repaint of switching back on, through Core's material (round 4, Minor 1; adversary review r4). The
+-- kit's painter reads no flag here: a menu row paints from the state its enable calls gave (interrogate r5, V5).
 CASES[#CASES + 1] = { "a secret enabled flag is checked before use", function()
 	for _, off in ipairs(SWITCHES) do
 		local e, k, _, m = Open()
@@ -1079,7 +1104,7 @@ CASES[#CASES + 1] = { "a secret enabled flag is checked before use", function()
 		Switch(e, k, off, false)
 		Switch(e, k, off, true)
 		local reads, checks = Reads()
-		for _, file in ipairs({ "KstyleUI_Skins/Style.lua", "KstyleUI_Skins/PartB/Kit.lua", "Core/Skin.lua" }) do
+		for _, file in ipairs({ "KstyleUI_Skins/Style.lua", "Core/Skin.lua" }) do
 			assert(reads[file], off .. ": positive control: " .. file .. " reads the flag on this path")
 		end
 		for file, n in pairs(reads) do
@@ -1124,9 +1149,10 @@ end }
 
 -- A protected row's pointer script set again in combat waits for combat to end for its hook. Switched off before
 -- combat ends, the row gets no hook then; switched back on, it gets its hover back, one per pointer entry (Codex round 5,
--- Major 1).
+-- Major 1). Only the skin's own setting can turn it off in combat: the Skins module's switch waits for combat to end
+-- (Core/Modules.lua, apply).
 CASES[#CASES + 1] = { "a hook a protected row waited on, switched off", function()
-	for _, off in ipairs(SWITCHES) do
+	for _, off in ipairs({ "gameMenu.enabled" }) do
 		local e, k, _, m = Open()
 		local row = ProtectedRow(e, k, m)
 		Switch(e, k, "gameMenu.enabled", true)
@@ -1143,6 +1169,27 @@ CASES[#CASES + 1] = { "a hook a protected row waited on, switched off", function
 		OnePerEntry(e, { row }, CountTweens(k, m))
 		NoErrors(e, k)
 	end
+end }
+
+-- A protected row's OnLeave set again in combat drops the skin's handler that would dim it, and the hook waits for
+-- combat to end. The row goes dark when that handler goes, so the pointer leaving in combat cannot leave it lit (Codex
+-- round 5, Minor 1: the skin dims a row only on a real loss of hover).
+CASES[#CASES + 1] = { "a lit protected row whose OnLeave is set in combat", function()
+	local e, k, _, m = Open()
+	local row = ProtectedRow(e, k, m)
+	Switch(e, k, "gameMenu.enabled", true)
+	W.Enter(row)
+	W.Settle(e)
+	assert(Lit(k, row) == 1, "positive control: the row lights under the pointer")
+	e.SetCombat(true)
+	row:SetScript("OnLeave", nil)
+	W.Leave(row)
+	W.Settle(e)
+	assert(Lit(k, row) == 0, "the pointer leaving in combat leaves the row dark, got " .. Lit(k, row))
+	e.SetCombat(false)
+	e.RunTimers()
+	OnePerEntry(e, { row }, CountTweens(k, m))
+	NoErrors(e, k)
 end }
 
 -- A protected row's pointer script set again in combat waits for combat to end. When another addon sets that script
@@ -1224,6 +1271,63 @@ CASES[#CASES + 1] = { "a slot another addon stopped keeping", function()
 		options:SetHighlightFontObject(small)
 		local when = off == "none" and "on" or off .. " off and on again"
 		PointerPasses(e, k, { options }, when .. ", after the other addon stopped keeping its font and set it once more")
+		NoErrors(e, k)
+	end
+end }
+
+-- Another addon may answer the skin's write to a slot once with a font of its own, and not again. Its font becomes the
+-- slot's original and the skin writes its own once more: on, the label keeps one size under the pointer; switched off
+-- under the pointer, the slot and the label show that addon's font (Codex round 5, Major 3).
+CASES[#CASES + 1] = { "a one-off answer to the skin's write", function()
+	for _, off in ipairs(SWITCHES) do
+		local e, k, _, m = Open()
+		local options = Buttons(m)[1]
+		local small, answered = Fonts.Make(e, "GameFontNormalSmall"), false
+		e.hooksecurefunc(options, "SetHighlightFontObject", function(self, font)
+			if not answered and font ~= small and font ~= e.GameFontHighlightLarge then
+				answered = true
+				self:SetHighlightFontObject(small)
+			end
+		end)
+		options:SetHighlightFontObject(e.GameFontHighlightLarge)
+		assert(answered, "positive control: the other addon answered the skin's write once")
+		PointerPasses(e, k, { options }, off .. " on, after another addon answered the skin's write once")
+		W.Enter(options)
+		W.Settle(e)
+		Switch(e, k, off, false)
+		assert(options:GetHighlightFontObject() == small, off .. " off: the slot gets the other addon's answer back, got " .. Font(options:GetHighlightFontObject()))
+		assert(Font(Label(options)) == Font(small), off .. " off under the pointer: the label shows that font, got " .. Font(Label(options)))
+		W.Leave(options)
+		W.Settle(e)
+		NoErrors(e, k)
+	end
+end }
+
+-- Another addon may answer every write to a slot with a font it makes anew, so the slot settles on a font other than
+-- the one the skin took as its original. Switched off under the pointer, the label shows the very font the slot settled
+-- on (crew decision, option C point 1).
+CASES[#CASES + 1] = { "a slot another addon answers with a new font each time, switched off under the pointer", function()
+	for _, off in ipairs(SWITCHES) do
+		local e, k, _, m = Open()
+		local options = Buttons(m)[1]
+		local made = {}
+		e.hooksecurefunc(options, "SetHighlightFontObject", function(self, font)
+			if not made[font] then
+				local fresh = e.CreateFont("OtherAddonFont" .. off .. (#made + 1))
+				fresh:SetFontObject(Fonts.Make(e, "GameFontNormalSmall"))
+				made[#made + 1], made[fresh] = fresh, true
+				self:SetHighlightFontObject(fresh)
+			end
+		end)
+		options:SetHighlightFontObject(e.GameFontHighlightLarge)
+		W.Enter(options)
+		W.Settle(e)
+		Switch(e, k, off, false)
+		local held = options:GetHighlightFontObject()
+		assert(made[held] and held ~= made[1], off .. ": positive control: the slot holds a font the other addon made after its first")
+		assert(Label(options):GetFontObject() == held, off .. " off under the pointer: the label shows the font its highlight slot settled on")
+		W.Leave(options)
+		W.Settle(e)
 		NoErrors(e, k)
 	end
 end }

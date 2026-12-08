@@ -25,6 +25,8 @@ local OWNER = {
 	SetNormalTexture = { "Interface\\Icons\\INV_Misc_QuestionMark" },
 	-- A popup coin's setter (UserScaledElementTemplates.lua:53) at an unchanged text size.
 	SetWidth = function(t) return { t:GetWidth() } end,
+	-- A button's own state calls, as an addon makes them; Blizzard's menu sets its rows' state through SetEnabled.
+	Enable = {}, Disable = {},
 }
 
 -- Functions whose owner always passes arguments, so a bare call is no owner call: the fixture must make the owner's own
@@ -76,8 +78,8 @@ local CEILINGS = {
 		why = "the sidebar tabs and the pane toggle restyle after Blizzard lays them out" },
 	["KstyleUI_Skins/Lumen.lua"] = { OnClick = 3, OnEnter = 6, OnLeave = 6, OnShow = 3, SetChecked = 3,
 		why = "the Lumen ring repaints on each check, click, show and hover" },
-	["KstyleUI_Skins/PartB/GameMenu.lua"] = { AddButton = 8, Setup = 19, SetScript = { Button = { HookScript = 1 } },
-		why = "AddButton sets a pooled button's OnEnter and OnLeave again, which drops hooked scripts, so the skin hooks its hover handler back on each (2), and shows the button, which Core's button skin repaints on show (6): 8 buttons a list, the 64 writes a reopen cost before (measured 8 Dec 2026, DC-20261207-11); a button's SetScript for OnEnter or OnLeave gets that one handler back; the title restyles after Blizzard sets it up" },
+	["KstyleUI_Skins/PartB/GameMenu.lua"] = { AddButton = 8, OnEnter = 6, OnLeave = 6, Setup = 19, SetScript = { Button = { HookScript = 1 } },
+		why = "AddButton sets a pooled button's OnEnter and OnLeave again, which drops hooked scripts, so the skin hooks its hover handler back on each (2), and shows the button, which Core's button skin repaints on show (6): 8 buttons a list, the 64 writes a reopen cost before (measured 8 Dec 2026, DC-20261207-11); a button's SetScript for OnEnter or OnLeave gets that one handler back; the skin owns a row's hover in place of Core's (Skin.Button hover = false), so each pointer entry or exit starts one tween whose first step repaints the row (6), as Core's hover did; the title restyles after Blizzard sets it up" },
 	["KstyleUI_Skins/PartB/Kit.lua"] = { SetNormalTexture = 1, SetVertexColor = 1, SetWidth = { EditBox = { SetWidth = 1 }, Frame = { SetWidth = 1 } },
 		why = "kit parts follow the owner's colour, a Send Mail slot crops the item icon Blizzard sets as its normal texture again on each SetNormalTexture, and a widened gold box (an EditBox), its money row (a Frame) and the craft spinner (an EditBox) set their own width once more, the padding's gap on top, after each width Blizzard sets them (a popup's on each text size change); a money box's coin texture, whose SetWidth is hooked to pad again, may write nothing" },
 	["KstyleUI_Skins/PartB/Merchant.lua"] = { MerchantFrame_UpdateMerchantInfo = 57,

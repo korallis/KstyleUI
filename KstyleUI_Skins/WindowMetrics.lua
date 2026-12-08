@@ -11,6 +11,8 @@ ns.WindowMetrics = WindowMetrics
 
 local WEAK = { __mode = "k" }
 local metricWindows = setmetatable({}, WEAK)
+local childrenAfterCombat = setmetatable({}, WEAK)
+local childrenQueued = false
 
 local function IsSecret(value)
 	return issecretvalue ~= nil and issecretvalue(value) == true
@@ -166,9 +168,28 @@ local function PlaceMetrics(state)
 	end
 end
 
+local function MetricChildrenAfterCombat()
+	childrenQueued = false
+	for child, frame in pairs(childrenAfterCombat) do
+		childrenAfterCombat[child] = nil
+		if ns.Style.IsOn(frame) then
+			MetricChildren(child, 2)
+		end
+	end
+end
+
 function WindowMetrics.Child(frame, child)
-	if metricWindows[frame] and not InCombatLockdown() then
+	if not metricWindows[frame] then
+		return
+	end
+	if not InCombatLockdown() then
 		MetricChildren(child, 2)
+		return
+	end
+	childrenAfterCombat[child] = frame
+	if not childrenQueued then
+		childrenQueued = true
+		K.Combat.Queue(MetricChildrenAfterCombat)
 	end
 end
 

@@ -9,17 +9,18 @@ local KEY = "gameMenu"
 local ACTIVE = ns.Skins.StillOn(KEY)
 local TITLE_TOP = 6
 local TITLE_END = 16
+local POINTER_SCRIPTS = { "OnEnter", "OnLeave" }
+local STOCK_FONTS = { normal = "GameFontHighlightLarge", highlight = "GameFontHighlightLarge", disabled = "GameFontDisableLarge" }
 
 local WEAK = { __mode = "k" }
-local dressed = setmetatable({}, WEAK)
+local rows = setmetatable({}, WEAK)
 local tweens = setmetatable({}, WEAK)
-local unhooked = setmetatable({}, WEAK)
 local waiting = false
 
 local function Hover(button, on)
-	local parts = ACTIVE() and K.Skin.Parts(button)
-	if parts then
-		tweens[parts] = K.Widgets.TweenHover(parts, on)
+	local row = ACTIVE() and rows[button]
+	if row and (not on or row.parts.enabledState == "enabled") then
+		tweens[row.parts] = K.Widgets.TweenHover(row.parts, on)
 	end
 end
 
@@ -31,34 +32,35 @@ local function HoverOff(button)
 	Hover(button, false)
 end
 
-local function StartsNothing()
-end
-
 local HOVER_HANDLERS = { OnEnter = HoverOn, OnLeave = HoverOff }
 
-local function HookAfterCombat(button, script)
-	local scripts = unhooked[button]
-	if not scripts then
-		scripts = {}
-		unhooked[button] = scripts
-		K.Combat.Queue(function()
-			unhooked[button] = nil
-			for name in pairs(scripts) do
-				button:HookScript(name, HOVER_HANDLERS[name])
-			end
-		end)
+local HookPointer
+
+local function HookAfterCombat(button, row)
+	if row.waiting then
+		return
 	end
-	scripts[script] = true
+	row.waiting = true
+	K.Combat.Queue(function()
+		row.waiting = false
+		HookPointer(button)
+	end)
 end
 
-local function Rehook(button, script)
-	local handler = HOVER_HANDLERS[script]
-	if not handler then
+function HookPointer(button)
+	local row = rows[button]
+	if not ACTIVE() or row.hooked.OnEnter and row.hooked.OnLeave then
 		return
-	elseif Kit.Locked(button) then
-		HookAfterCombat(button, script)
-	else
-		button:HookScript(script, handler)
+	end
+	if Kit.Locked(button) then
+		HookAfterCombat(button, row)
+		return
+	end
+	for _, script in ipairs(POINTER_SCRIPTS) do
+		if not row.hooked[script] then
+			button:HookScript(script, HOVER_HANDLERS[script])
+			row.hooked[script] = true
+		end
 	end
 end
 
@@ -72,6 +74,42 @@ local function AtRest(parts, repaint)
 		parts.hoverT = 0
 		parts:Paint()
 	end
+end
+
+local function ScriptSet(button, script)
+	local row = rows[button]
+	if row.hooked[script] == nil then
+		return
+	end
+	row.hooked[script] = false
+	AtRest(row.parts)
+	HookPointer(button)
+end
+
+local function KnownState(enabled)
+	if K.Widgets.IsSecret(enabled) then
+		return "unknown"
+	end
+	return enabled and "enabled" or "disabled"
+end
+
+local function Learn(button, enabled)
+	local parts = rows[button].parts
+	local state = KnownState(enabled)
+	if parts.enabledState ~= state then
+		parts.enabledState = state
+		if ACTIVE() then
+			parts:Paint()
+		end
+	end
+end
+
+local function Enabled(button)
+	Learn(button, true)
+end
+
+local function Disabled(button)
+	Learn(button, false)
 end
 
 local function EachButton(menu, fn)
@@ -105,21 +143,23 @@ local function Dress(button, menu)
 		DressAfterCombat(menu)
 		return false
 	end
-	if not Kit.Button(button) then
+	if not Kit.Button(button, { hover = false }) then
 		return false
 	end
-	dressed[button] = true
-	K.Skin.Parts(button).AnimateHover = StartsNothing
-	button:HookScript("OnEnter", HoverOn)
-	button:HookScript("OnLeave", HoverOff)
-	hooksecurefunc(button, "SetScript", Rehook)
+	rows[button] = { parts = K.Skin.Parts(button), hooked = { OnEnter = false, OnLeave = false }, waiting = false }
+	Learn(button, button:IsEnabled())
+	hooksecurefunc(button, "SetScript", ScriptSet)
+	hooksecurefunc(button, "Enable", Enabled)
+	hooksecurefunc(button, "Disable", Disabled)
+	hooksecurefunc(button, "SetEnabled", Learn)
+	HookPointer(button)
 	ns.WindowMetrics.Child(menu, button)
-	ns.Style.KeepButtonFont(button, menu)
+	ns.Style.KeepButtonFont(button, menu, STOCK_FONTS)
 	return true
 end
 
 local function DressNew(button, menu)
-	if not dressed[button] then
+	if not rows[button] then
 		Dress(button, menu)
 	end
 end
@@ -135,10 +175,13 @@ end
 
 function Sweep(menu, repaint)
 	EachButton(menu, function(button)
-		if dressed[button] or Dress(button, menu) then
-			ns.Style.KeepButtonFont(button, menu)
-			local parts = K.Skin.Parts(button)
-			AtRest(parts, FollowLabel(parts, button) or repaint)
+		if rows[button] or Dress(button, menu) then
+			HookPointer(button)
+			ns.Style.KeepButtonFont(button, menu, STOCK_FONTS)
+			local parts = rows[button].parts
+			if FollowLabel(parts, button) or repaint then
+				AtRest(parts, true)
+			end
 		end
 	end)
 end
@@ -200,8 +243,8 @@ end
 
 local function Switch(_, on)
 	if not on then
-		for button in pairs(dressed) do
-			AtRest(K.Skin.Parts(button))
+		for _, row in pairs(rows) do
+			AtRest(row.parts)
 		end
 		ns.Style.RestoreButtonFonts(GameMenuFrame)
 	elseif ACTIVE() then

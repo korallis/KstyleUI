@@ -405,6 +405,31 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- A button whose owner tracks its enabled state (parts.enabledState) paints from that state, not from IsEnabled: a row
+-- known disabled shows the disabled colour whatever the flag reads, and a state the owner never learned paints no label
+-- colour, so the client's state font shows (interrogate r5, V5).
+do
+	local _, K, ns, B, kit = Started()
+	local button = B.frame("Button")
+	B.texture(button)
+	local label = B.text(button)
+	button.GetFontString = function()
+		return label
+	end
+	kit.Button(button, { hover = false })
+	local parts = K.Skin.Parts(button)
+	local dr, dg, db = K.Widgets.Rgba(ns.Style.BUTTON_TEXT_COLORS.disabled)
+	assert(button:IsEnabled() == true, "positive control: the flag reads enabled")
+	parts.enabledState = "disabled"
+	parts:Paint()
+	local r, g, b = label:GetTextColor()
+	assert(Near3(r, g, b, dr, dg, db), "a row known disabled paints the disabled colour")
+	parts.enabledState = "unknown"
+	local painted = #W.Calls(label, "SetTextColor")
+	parts:Paint()
+	assert(#W.Calls(label, "SetTextColor") == painted, "a row whose state its owner never learned gets no label colour")
+end
+
 -- A skill bar skinned after Blizzard drew it starts at Blizzard's progress, not empty.
 do
 	local env, _, _, B, kit = Started()
