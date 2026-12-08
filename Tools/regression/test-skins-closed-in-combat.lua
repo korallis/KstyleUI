@@ -1,4 +1,4 @@
--- test-skins-closed-in-combat.lua: a skinned window opened in combat and closed before combat ends draws its whole skin when it opens again, with no more undrawn textures than a window first opened out of combat, for every stand-in window; and a second loot roll or popup left open, or brought back with the UI after combat, takes its skin and draws it; the registry redraws a window on show only while its skin is on. In game a texture anchored while it is hidden is not drawn, and a skin applied at the end of combat to a closed window left close glyphs, chevrons, dividers, bar glass and Legacy's solid panel and gems undrawn (DC-20261207-19 reviews r1 and r2).
+-- test-skins-closed-in-combat.lua: every stand-in window draws its whole skin however a player opens it: first opened, opened in combat and closed before combat ends then opened again, or its inner frames shown after the window; a second loot roll or popup left open, or brought back with the UI after combat, takes its skin and draws it; and the registry redraws a window on show only while its skin is on. In game a texture anchored while it is hidden is not drawn, and a skin applied to a closed window at the end of combat left close glyphs, chevrons, dividers, bar glass and Legacy's solid panel and gems undrawn (DC-20261207-19 reviews r1 and r2).
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local S = Windows.S
 local W = S.W
@@ -29,10 +29,10 @@ local function Undrawn(B, parts)
 	return into
 end
 
--- Close(parts) hides each window the player closes: a shown frame with no other shown frame above it. Frames inside a
--- window keep their own shown state, as Blizzard leaves them.
-local function Close(parts)
-	local listed = {}
+-- Outer(parts) -> the shown frames with no other shown frame above them (the windows a player opens and closes), and
+-- the frames inside them.
+local function Outer(parts)
+	local listed, outer, inner = {}, {}, {}
 	for _, frame in ipairs(parts.show) do listed[frame] = true end
 	for _, frame in ipairs(parts.show) do
 		local above, inside = frame:GetParent(), false
@@ -40,14 +40,26 @@ local function Close(parts)
 			inside = listed[above] == true
 			above = above:GetParent()
 		end
-		if not inside then frame:Hide() end
+		local into = inside and inner or outer
+		into[#into + 1] = frame
 	end
+	return outer, inner
 end
 
--- Opened(spec, closedInCombat) -> how many of the skin's shown textures have no valid rect once the window shows, the
--- window closed at login and opened as a player opens it; closedInCombat first opens it in combat and closes it before
--- combat ends.
-local function Opened(spec, closedInCombat)
+-- Close(parts) hides each window the player closes. Frames inside a window keep their own shown state, as Blizzard
+-- leaves them.
+local function Close(parts)
+	for _, frame in ipairs((Outer(parts))) do frame:Hide() end
+end
+
+-- The ways a player opens a window, each leaving some of the skin's parts hidden when it applies or anchors them:
+-- open: closed at login, then opened.
+-- closedInCombat: opened in combat and closed before combat ends, so the skin applies to the closed window; then opened.
+-- partsLater: the window's own frame opened first and its inner frames after, as a page, tab or listener shows.
+local SEQUENCES = { "open", "closedInCombat", "partsLater" }
+
+-- Opened(spec, sequence) -> how many of the skin's shown textures have no valid rect once the window shows.
+local function Opened(spec, sequence)
 	local B, parts
 	local env, K, ns = S.New({ before = function(e)
 		B = S.Blizzard(e)
@@ -56,19 +68,26 @@ local function Opened(spec, closedInCombat)
 	end })
 	K.Modules.Enable("Skins")
 	if spec.addon then S.LoadAddOn(env, spec.addon) end
-	local function ShowWindow()
-		for _, frame in ipairs(parts.show) do S.Show(frame) end
+	local function ShowWindow(frames)
+		for _, frame in ipairs(frames) do S.Show(frame) end
 		env.RunTimers()
 		W.Settle(env)
 	end
-	if closedInCombat then
+	if sequence == "closedInCombat" then
 		env.SetCombat(true)
-		ShowWindow()
+		ShowWindow(parts.show)
 		Close(parts)
 		env.SetCombat(false)
 		W.Settle(env)
 	end
-	ShowWindow()
+	if sequence == "partsLater" then
+		local outer, inner = Outer(parts)
+		for _, frame in ipairs(inner) do frame:Hide() end
+		ShowWindow(outer)
+		ShowWindow(inner)
+	else
+		ShowWindow(parts.show)
+	end
 	for _, skin in ipairs(spec.skins) do
 		Check(ns.Skins.IsApplied(skin), spec.key .. ": the " .. skin .. " skin applies when the window opens")
 	end
@@ -120,8 +139,10 @@ for _, spec in ipairs(Windows.LIST) do
 		SiblingStillOpen(spec, SIBLINGS[spec.key], true)
 	end
 	if not arg[1] or arg[1] == spec.key then
-		local outOfCombat, afterCombat = Opened(spec, false), Opened(spec, true)
-		Check(afterCombat <= outOfCombat, spec.key .. ": opened again after combat, " .. afterCombat .. " of the skin's shown textures have no valid rect, more than the " .. outOfCombat .. " on a window opened out of combat")
+		for _, sequence in ipairs(SEQUENCES) do
+			local undrawn = Opened(spec, sequence)
+			Check(undrawn == 0, spec.key .. " (" .. sequence .. "): " .. undrawn .. " of the skin's shown textures have no valid rect")
+		end
 	end
 end
 
@@ -185,4 +206,4 @@ end
 if #failures > 0 then
 	error(#failures .. " closed-in-combat failures:\n" .. table.concat(failures, "\n"))
 end
-print("skins closed in combat ok: every window opened after combat draws its skin as one opened out of combat")
+print("skins closed in combat ok: every window draws its whole skin however it opens")
