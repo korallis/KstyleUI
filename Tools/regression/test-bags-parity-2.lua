@@ -359,6 +359,63 @@ for _, leave in ipairs({ { "layout", "grid" }, { "compactBags", false } }) do
 	clean(env, K)
 end
 
+-- Add category and Empty categories add to a list that names the category sections, so they follow the view a list
+-- shows, not the saved layout. One grid picked in the window's list, or Opens to One grid, offers neither there, and
+-- their rows show only while a list on screen names the categories: the settings preview's, which shows the view the
+-- window opens to, or an open bag or bank window's (Codex round 3 #3).
+do
+	local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+	local env, K, ns, win = new({ enabled = true, compactBags = true, sidebar = true, sidebarEmpty = true },
+		{ bags = { [0] = { size = 6, items = { Item("sword"), Item("potion") } } }, bank = { [6] = { size = 4, items = { Item("helm") } } } })
+	local preview = K.Options.Preview("Bags")(env.CreateFrame("Frame", nil, K.Scale.Root()))
+	local ADD, QUEST = K.L["Add category"], K.L["Quest"]
+	local function row(key)
+		for _, e in ipairs(Effect.Rows(K, "Bags")) do
+			if e.row.key == key then return Effect.Shown(K, "Bags", e) end
+		end
+	end
+	local function previewed(label)
+		preview:Refresh()
+		for _, item in ipairs(preview.list:GetData()) do
+			if item.label == label then return true end
+		end
+		return false
+	end
+	local function rows(state, context)
+		assert(row("sidebarAdd") == state and row("sidebarEmpty") == state, context .. ": both rows are " .. state
+			.. "; Add category entry is " .. row("sidebarAdd") .. ", Empty categories " .. row("sidebarEmpty"))
+	end
+	assert(entry(win, ADD) and entry(win, QUEST) and previewed(ADD) and previewed(QUEST), "positive control: All items in sections offers both, in the window and the preview")
+	rows("shown", "All items in sections")
+	click(env, entry(win, K.L["One grid"]))
+	assert(not entry(win, ADD) and not entry(win, QUEST), "One grid picked in the list names no category, so it offers neither")
+	assert(previewed(ADD) and previewed(QUEST), "the preview still shows the window opening to All items")
+	rows("shown", "One grid picked while the preview shows All items")
+	write(env, K, "sidebarAdd", false)
+	assert(not previewed(ADD), "so Add category entry acts on the preview")
+	write(env, K, "sidebarAdd", true)
+	write(env, K, "openTo", "grid")
+	assert(win.view == "grid" and not entry(win, ADD) and not entry(win, QUEST), "Opens to One grid: the window offers neither")
+	assert(not previewed(ADD) and not previewed(QUEST), "and nor does the preview")
+	rows("hidden", "Opens to One grid")
+	for _, key in ipairs({ "sidebarAdd", "sidebarEmpty" }) do
+		write(env, K, key, false)
+		assert(not entry(win, ADD) and not entry(win, QUEST) and not previewed(ADD) and not previewed(QUEST), key .. " off changes nothing while hidden")
+		write(env, K, key, true)
+	end
+	click(env, entry(win, K.L["All items"]))
+	assert(entry(win, ADD) and entry(win, QUEST), "All items picked in the list brings both back")
+	rows("shown", "All items picked while opening to One grid")
+	ns.Inventory.Close()
+	env.RunTimers()
+	rows("hidden", "the window shut, opening to One grid")
+	env.SetBank(true)
+	env.RunTimers()
+	assert(entry(ns.Bank.window, ADD), "the bank, which has no views, names its categories in sections")
+	rows("shown", "at the bank")
+	clean(env, K)
+end
+
 -- The bank's list shows its tabs; a tab shows alone; Bank tabs in the list off drops them.
 do
 	local env, K, ns = new({ enabled = true, sidebar = true }, { bank = { [6] = { size = 4, items = { Item("helm") } }, [7] = { size = 3, items = { Item("potion") } } } })
