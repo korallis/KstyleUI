@@ -11,8 +11,9 @@ import sys
 WINDOWS = os.name == "nt"
 SLOT_LOCK_BYTES = 1
 GATE_MINIMUM = {"KSTYLEUI_SLOTS": 0, "JOBS": 1, "KSTYLEUI_PY_JOBS": 1}
-GATE_KEY = re.compile(r"(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_])")
-GATE_VALUE = re.compile(r"=([\"']?)([0-9]+)\1(?:\s+#.*)?")
+GATE_KEY = re.compile(r"(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_])")
+GATE_VALUE = re.compile(r"=([\"']?)([0-9]+)\1(?:[ \t]+#.*)?")
+ASCII_DIGITS = re.compile(r"[0-9]+")
 if WINDOWS:
     import msvcrt
 else:
@@ -79,8 +80,8 @@ def hosted():
 
 
 class GateConfigError(Exception):
-    """A count a run uses cannot be trusted: the gate config cannot be read, a line in it for that count cannot be used,
-    or the environment sets that count to something that is not a whole number."""
+    """A count a run uses cannot be trusted: the gate config cannot be read, or a line in it or the environment sets that
+    count to something other than a whole number in ASCII digits at or above its minimum."""
 
 
 def gate_settings(keys):
@@ -96,9 +97,9 @@ def gate_settings(keys):
         explicit = os.environ.get(key)
         if explicit:
             try:
-                settings[key] = int(explicit)
-            except ValueError:
-                raise GateConfigError("{0} in the environment is not a whole number".format(key)) from None
+                settings[key] = gate_count(key, explicit)
+            except ValueError as reason:
+                raise GateConfigError("{0} in the environment {1}".format(key, reason)) from None
         elif key in values:
             settings[key] = values[key]
     return settings
@@ -107,23 +108,27 @@ def gate_settings(keys):
 def gate_config():
     """Return ({key: number}, {key: problem}) from KSTYLEUI_GATE_CONFIG, or ~/.config/kstyleui/gate.env when it is not
     set. The file is read, never run, and this is its only reader: run-all.sh and gate.sh leave it to the Python they
-    start. A count line is KEY=VALUE, with an optional leading export, a quoted value or a trailing # comment, and the
-    last one for a key wins. The first line for a key that is not such a line is that key's problem. A line for no key is
-    reported on stderr and ignored. Reports name the line by number and reason, never its text, which may hold a value
-    that must not reach a log. A file that cannot be read raises GateConfigError, unless it is the default file and does
-    not exist."""
+    start. Lines end only at a line end and spaces and tabs are the only blanks, as in a shell, and a leading byte order
+    mark, which some Windows editors write, is skipped. A count line is KEY=VALUE, with an optional leading export, a
+    quoted value or a trailing # comment, and the last one for a key wins. The first line for a key that is not such a
+    line is that key's problem. A line for no key is reported on stderr and ignored. Reports name the line by number and
+    reason, never its text, which may hold a value that must not reach a log. A file that cannot be read raises
+    GateConfigError, as does one that is not UTF-8 text, unless it is the default file and nothing, not even a broken
+    link, is there."""
     named = os.environ.get("KSTYLEUI_GATE_CONFIG")
     path = named or os.path.join(os.path.expanduser("~"), ".config", "kstyleui", "gate.env")
     try:
-        with open(path, encoding="utf-8", errors="replace") as config:
-            lines = config.read().splitlines()
+        with open(path, encoding="utf-8-sig") as config:
+            lines = config.read().split("\n")
     except OSError as error:
-        if not named and isinstance(error, FileNotFoundError):
+        if not named and isinstance(error, FileNotFoundError) and not os.path.lexists(path):
             return {}, {}
         raise GateConfigError("gate config {0}: cannot read it ({1})".format(path, error.strerror or error)) from None
+    except UnicodeDecodeError:
+        raise GateConfigError("gate config {0}: cannot read it (it is not UTF-8 text)".format(path)) from None
     values, problems = {}, {}
     for number, line in enumerate(lines, 1):
-        text = line.strip()
+        text = line.strip(" \t")
         if not text or text.startswith("#"):
             continue
         named_key = GATE_KEY.match(text)
@@ -132,26 +137,26 @@ def gate_config():
                 path, number), file=sys.stderr)
             continue
         key = named_key.group(1)
+        assignment = GATE_VALUE.fullmatch(text[named_key.end():])
         try:
-            values[key] = gate_count(key, text[named_key.end():])
+            values[key] = gate_count(key, assignment.group(2) if assignment else "")
         except ValueError as reason:
-            problems.setdefault(key, "gate config {0} line {1}: {2}".format(path, number, reason))
+            problems.setdefault(key, "gate config {0} line {1}: {2} {3}".format(path, number, key, reason))
     return values, problems
 
 
-def gate_count(key, assignment):
-    """Return the number a gate config line sets for key, given the text after the key, or raise ValueError saying why
-    it sets none."""
-    match = GATE_VALUE.fullmatch(assignment)
-    if not match:
-        raise ValueError("{0} is not set to a whole number in ASCII digits".format(key))
+def gate_count(key, value):
+    """Return the count value sets for key, from the environment or a gate config line, or raise ValueError saying why
+    it sets none: a count is a whole number in ASCII digits at or above the key's minimum."""
+    if not ASCII_DIGITS.fullmatch(value):
+        raise ValueError("is not set to a whole number in ASCII digits")
     try:
-        value = int(match.group(2))
+        count = int(value)
     except ValueError:
-        raise ValueError("the value of {0} is too long to be a number".format(key)) from None
-    if value < GATE_MINIMUM[key]:
-        raise ValueError("{0} is under its minimum of {1}".format(key, GATE_MINIMUM[key]))
-    return value
+        raise ValueError("is too long to be a number") from None
+    if count < GATE_MINIMUM[key]:
+        raise ValueError("is under its minimum of {0}".format(GATE_MINIMUM[key]))
+    return count
 
 
 def total_memory_mb(windows=WINDOWS, status_api=None):

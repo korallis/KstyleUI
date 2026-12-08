@@ -160,7 +160,7 @@ class RunTest(unittest.TestCase):
         files = {"test_one.py": "    def test_a(self):\n        self.fail('ran')\n"}
         with tempfile.TemporaryDirectory() as folder:
             for environment, code, shown in (({"KSTYLEUI_GATE_CONFIG": folder}, 2, "FAIL gate config {0}: cannot read it (".format(folder)),
-                                             ({"KSTYLEUI_PY_JOBS": "auto"}, 2, "FAIL KSTYLEUI_PY_JOBS in the environment is not a whole number")):
+                                             ({"KSTYLEUI_PY_JOBS": "auto"}, 2, "FAIL KSTYLEUI_PY_JOBS in the environment is not set to a whole number in ASCII digits")):
                 with self.subTest(environment=environment):
                     result = self.run_suite(files, **environment)
                     self.assertEqual(result.returncode, code, result.stdout + result.stderr)
