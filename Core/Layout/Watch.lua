@@ -111,7 +111,7 @@ end
 
 local function HoverEnter(frame)
 	local el = hoverOwner[frame]
-	if not el or el.settings.shown ~= "mouseover" then
+	if not el or el.parked or el.settings.shown ~= "mouseover" then
 		return
 	end
 	el.over[frame] = true
@@ -137,7 +137,7 @@ local function StillOver(el)
 end
 
 local function PollElement(el)
-	if registry.IsLive(el) then
+	if registry.IsLive(el) and not el.parked then
 		SetHovered(el, StillOver(el))
 	end
 end
@@ -209,7 +209,7 @@ end
 function Watch.Track(el)
 	el.over = setmetatable({}, { __mode = "k" })
 	el.checkHover = function()
-		if el.hovered and registry.IsLive(el) and not StillOver(el) then
+		if el.hovered and registry.IsLive(el) and not el.parked and not StillOver(el) then
 			SetHovered(el, false)
 		end
 	end
@@ -220,12 +220,15 @@ function Watch.ResetHover(el)
 end
 
 function Watch.HookShown(el, frame)
-	if el.settings.shown == "mouseover" then
+	if not el.parked and el.settings.shown == "mouseover" then
 		HookTree(el, frame, 0)
 	end
 end
 
 function Watch.ApplyHover(el)
+	if el.parked then
+		return
+	end
 	local frame = el.frame
 	if el.settings.shown == "mouseover" then
 		HookTree(el, frame, 0)

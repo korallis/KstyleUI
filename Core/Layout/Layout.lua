@@ -985,6 +985,9 @@ local function ApplyVisibility(el)
 end
 
 local function ApplyAlpha(el, instant, duration)
+	if el.parked then
+		return
+	end
 	local s = el.settings
 	local alpha = Watch.Alpha(el)
 	local calm, rest = Layout.Calm, Layout.Rest
@@ -1457,6 +1460,8 @@ function Layout.Park(key, parked)
 	el.parked = parked or nil
 	if parked then
 		el.hidden = false
+		Motion.Stop(el.alphaTween)
+		el.alphaTween, el.alphaTarget = nil, nil
 	end
 	Watch.Update()
 	if not parked then

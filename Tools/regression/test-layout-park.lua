@@ -54,4 +54,58 @@ env.SetTarget(true)
 assert(parked:IsShown(), "and shows it with one")
 assert(Layout.Park("Test.Unknown", true) == false, "an unknown key parks nothing")
 assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
+
+-- Rule 12 (DC-20261208-3, decisions 15:55): a parked element is out of every Watch path, the hover walk and fades included, while a docked one
+-- keeps both. Each is linked to a host, so moving the host re-applies them; each fades in combat to its own opacity at rest.
+do
+	local e, KK = W.New()
+	local L = KK.Layout
+	local host = Element(KK, e, "Test.Host")
+	local function Counted(frame)
+		local walks, alphas = 0, 0
+		local children, alpha = frame.GetChildren, frame.SetAlpha
+		frame.GetChildren = function(self, ...) walks = walks + 1; return children(self, ...) end
+		frame.SetAlpha = function(self, ...) alphas = alphas + 1; return alpha(self, ...) end
+		return function() local w, a = walks, alphas; walks, alphas = 0, 0; return w, a end
+	end
+	local function Move(x)
+		assert(L.Update("Test.Host", { anchor = "CENTER", x = x, y = 0 }))
+		e.RunTimers()
+	end
+	local count = {}
+	for _, key in ipairs({ "Test.ParkedHover", "Test.DockedHover" }) do
+		local frame = Element(KK, e, key)
+		frame.Child = e.CreateFrame("Frame", nil, frame)
+		assert(L.Update(key, { attachTo = "Test.Host", side = "above", offset = 4 }) and L.Set(key, "shown", "mouseover"))
+		count[key] = Counted(frame)
+	end
+	assert(L.SetLive("Test.ParkedHover", false) and L.Park("Test.ParkedHover", true))
+	L.Element("Test.ParkedHover").frame:Hide()
+	assert(L.SetLive("Test.DockedHover", false))
+	count["Test.ParkedHover"](); count["Test.DockedHover"]()
+	Move(40)
+	assert(count["Test.DockedHover"]() > 0, "moving the host re-applies the docked element's hover walk")
+	assert(count["Test.ParkedHover"]() == 0, "and never walks the parked element's tree")
+
+	for _, key in ipairs({ "Test.ParkedFade", "Test.DockedFade" }) do
+		Element(KK, e, key)
+		assert(L.Set(key, "alphaIdle", 0.25))
+		count[key] = Counted(L.Element(key).frame)
+	end
+	W.Settle(e)
+	assert(L.SetLive("Test.DockedFade", false))
+	e.SetCombat(true)
+	W.Tick(e, 0.01)
+	assert(select(2, count["Test.ParkedFade"]()) > 0 and select(2, count["Test.DockedFade"]()) > 0, "entering combat starts both fades")
+	assert(L.SetLive("Test.ParkedFade", false) and L.Park("Test.ParkedFade", true))
+	L.Element("Test.ParkedFade").frame:Hide()
+	count["Test.ParkedFade"](); count["Test.DockedFade"]()
+	for _ = 1, 3 do W.Tick(e, 0.01) end
+	assert(select(2, count["Test.ParkedFade"]()) == 0, "parking stops the running fade: no opacity writes after it")
+	assert(select(2, count["Test.DockedFade"]()) > 0, "while the docked element's fade runs on")
+	e.SetCombat(false)
+	W.Tick(e, 0.01)
+	assert(select(2, count["Test.ParkedFade"]()) == 0, "and leaving combat starts none for the parked one")
+	assert(#e._errors == 0 and KK.ErrorCount() == 0, tostring(e._errors[1]))
+end
 print("layout park ok")
