@@ -78,8 +78,11 @@ local function remove(list, entry)
 end
 
 local function OwnerName(owner)
-	local ok, name = pcall(tostring, owner)
-	return ok and type(name) == "string" and name or type(owner)
+	local kind = type(owner)
+	if kind == "string" or kind == "number" or getmetatable(owner) == nil then
+		return tostring(owner)
+	end
+	return kind
 end
 
 local function NextOwner()

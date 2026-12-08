@@ -169,7 +169,10 @@ function Preview.Screen(parent)
 	frame.Restyle = function(self)
 		if self.screen and self:IsVisible() and self.drawnAt ~= Widgets.StyleStamp(self) then DrawScreen(self, self.screen) end
 	end
-	frame:HookScript("OnShow", function(self) Widgets.Reanchor(self) end)
+	frame:HookScript("OnShow", function(self)
+		Widgets.Reanchor(self)
+		parent:ModelChanged()
+	end)
 	Widgets.Track(frame)
 	local layout = K.Layout
 	if layout and layout.RootSize then
@@ -708,9 +711,9 @@ function Preview.Show(pane, page, section)
 	end
 	pane.current = frame
 	pane.module = page and page.module
-	local measured
+	local model, measured
 	pane.drawn = nil
-	if frame and frame.Model then pane.drawn, measured = frame:Model(true) end
+	if frame and frame.Model then model, measured = frame:Model(true) end
 	pane.refit = nil
 	pane:SetShown(frame ~= nil)
 	if frame and Unchanged(pane, frame) then
@@ -723,6 +726,7 @@ function Preview.Show(pane, page, section)
 		end
 		if frame.Refresh then
 			K.Call(frame.Refresh, frame, measured)
+			pane.drawn = model
 		end
 		if offset then
 			MovePreview(frame, offset)

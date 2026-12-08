@@ -322,7 +322,7 @@ local function Same(item, target)
 	return target.labelTarget ~= nil and item.label == target.labelTarget
 end
 
-function Window.Jump(target)
+local function JumpToTarget(target)
 	Select(target.page)
 	local index
 	if picker:IsShown() and picker.item.module == target.module and picker.item.key == target.key then
@@ -341,6 +341,10 @@ function Window.Jump(target)
 		K.Motion.Tween(content, Flash, FLASH_ALPHA, 0, K.Motion.Moment("highlight"))
 	end
 	return index ~= nil or nil
+end
+
+function Window.Jump(target)
+	return K.Callbacks.Change(JumpToTarget, target)
 end
 
 function Window.Taking(item)
