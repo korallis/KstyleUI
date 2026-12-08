@@ -117,6 +117,7 @@ end
 
 local function Build(hub)
 	local frame = CreateFrame("Frame", nil, hub)
+	frame:Hide()
 	frame:SetAllPoints(hub)
 	frame:SetFrameLevel(hub:GetFrameLevel() + 3)
 	for _, readout in ipairs(READOUTS[ns.class] or {}) do
@@ -128,9 +129,14 @@ local function Build(hub)
 			K.DevTest.Log("ActionBars", "GetComboPoints is missing; the Light crest shows no combo points")
 		end
 	end
-	frame:Hide()
 	frame:HookScript("OnShow", Widgets.Reanchor)
-	state.frame, state.hub = frame, hub
+	state.frame = frame
+end
+
+local function Fail(err)
+	state.failed = true
+	state.texts, state.combos, state.containers = {}, {}, {}
+	K.DevTest.Log("ActionBars", "the Light crest's readouts are unavailable: " .. tostring(err))
 end
 
 local function Size()
@@ -217,26 +223,38 @@ local function Hide()
 	end
 end
 
+function Light.Relisten()
+	if not state.shown then
+		return
+	end
+	Listen(#state.combos > 0 and ns.Slab.CrestVisible())
+	if state.listening then
+		Points()
+	end
+end
+
 function Light.Update()
 	local slab = ns.Slab
 	local on = state.enabled and ns.running == true and slab.hub ~= nil and slab.HubShown() and slab.Flat() and READOUTS[ns.class] ~= nil
-	if not on then
-		Hide()
-		return
-	end
-	if not state.frame then
+	if not (state.frame or state.failed) and on then
 		if Medals.Locked() then
 			Wait(true)
 			return
 		end
-		Build(slab.hub)
+		local ok, err = pcall(Build, slab.hub)
+		if not ok then
+			Fail(err)
+		end
+	end
+	if not on or state.failed then
+		Hide()
+		return
 	end
 	state.shown = true
 	Size()
 	state.frame:Show()
 	Wait(not Feed(true))
-	Listen(#state.combos > 0)
-	Points()
+	Light.Relisten()
 end
 
 function Light.SetEnabled(on)

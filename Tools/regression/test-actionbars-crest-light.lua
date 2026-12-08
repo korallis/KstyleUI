@@ -194,9 +194,12 @@ do
 	-- The positive control for the proc check below: at Full a slot's proc claims the hub for its burst.
 	K.Options.Write("Medallions", "motion", "full")
 	ns.Button.SetProc(ns.bars.bar1.buttons[1], true)
-	assert(K.Effects.Holder("hub") ~= nil, "at Full a slot's proc claims the hub for its burst")
+	assert(K.Effects.Holder("hub") ~= nil and K.Effects.LiveModels() > 0, "at Full a slot's proc claims the hub for its burst and plays its model")
+	-- A burst still playing when Light is picked stops with its claim and its model.
+	Look(env, K, "light")
+	assert(K.Effects.Holder("hub") == nil and K.Effects.LiveModels() == 0, "picking Light stops the Full crest's burst, its claim and its model")
 	ns.Button.SetProc(ns.bars.bar1.buttons[1], false)
-	env.RunTimers()
+	Look(env, K, "full")
 	local stored = {}
 	for _, key in ipairs(ns.CREST_PIECES) do stored[key] = ns.Stored(key) end
 	local bar1, bar2 = ns.bars.bar1, ns.bars.bar2
@@ -215,7 +218,8 @@ do
 	end
 	assert(ns.SlabPower.state.text:IsVisible(), "the centre number shows even with the crest's power readout switched off")
 
-	-- The page keeps the choice, its placement and power options, and drops the pieces' rows with a note why.
+	-- The page keeps the choice, its placement and the number's format, and drops the pieces' rows and Power readout
+	-- shows (Light always draws the number inside its outline) with a note why.
 	local function Rows()
 		local rows = {}
 		for _, row in ipairs(K.Options.Get("Crest")) do
@@ -224,7 +228,8 @@ do
 		return rows
 	end
 	local rows = Rows()
-	assert(rows.look and rows.placement and rows.powerShows, "Light keeps the choice, the placement and the number's options")
+	assert(rows.look and rows.placement and rows.powerNumber, "Light keeps the choice, the placement and the number's format")
+	assert(not rows.powerShows, "Light drops Power readout shows")
 	assert(not rows.rail and not rows.centrepiece and not rows["show.crestRail"] and not rows["show.crestLeaves"], "Light drops the rail, centrepiece and per-piece rules")
 	assert(rows[K.L["Light shows only your power and your class's main procs and stacks. Choose Full for every piece."]], "Light says why the pieces' rows are gone")
 
@@ -353,6 +358,94 @@ for _, class in ipairs(CLASSES) do
 	env.SetCombat(false)
 	env.SetTarget(false)
 	Clear(env)
+	R.Clean(env, K)
+end
+
+-- A profile switched in combat takes its own look once combat ends, pieces included, with no timed piece rule to
+-- recompute them.
+do
+	local env, K, ns = Boot("DRUID")
+	local hub, light = ns.Slab.hub, K.Store.ProfileName()
+	assert(K.Store.CopyProfile(light, "Plain") and K.Store.SetProfile("Plain"))
+	env.RunTimers()
+	assert(K.Store.SetProfile(light))
+	Look(env, K, "light")
+	env.SetCombat(true)
+	assert(K.Store.SetProfile("Plain"))
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(K.Store.Module("Crest").look == "full", "the other profile is Full")
+	assert(hub.glow:IsShown() and not ns.crestHidden.crestLeaves and ns.Config("crestLeaves") == true, "a Full profile picked in combat brings the crest's art and pieces back after combat")
+	env.SetCombat(true)
+	assert(K.Store.SetProfile(light))
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(not hub.glow:IsShown() and ns.crestHidden.crestLeaves, "a Light profile picked in combat flattens the crest after combat")
+	Flat(env, ns, "a Light profile picked in combat")
+	R.Clean(env, K)
+end
+
+-- Light always draws the centre number inside a static outline in the class colour; a saved Power readout shows of
+-- Line stays for Full.
+do
+	local env, K, ns = Boot("DRUID")
+	local power = ns.SlabPower.state
+	K.Options.Write("ActionBars", "crestPower", true)
+	K.Options.Write("Crest", "powerShows", "line")
+	env.RunTimers()
+	assert(power.bar:IsVisible() and not power.text:IsVisible(), "Full with Line shows the line and no number")
+	Look(env, K, "light")
+	assert(power.text:IsVisible() and not power.bar:IsVisible(), "Light shows the number and no power line, whatever Power readout shows says")
+	assert(power.edge:IsVisible(), "Light draws its outline")
+	local r, g, b = power.edge:GetVertexColor()
+	local cr, cg, cb = ns.Slab.ClassRGB()
+	assert(math.abs(r - cr) + math.abs(g - cg) + math.abs(b - cb) < 0.01, "Light's outline is the class colour")
+	Look(env, K, "full")
+	assert(K.Store.Module("Crest").powerShows == "line" and power.bar:IsVisible() and not power.text:IsVisible(), "Full keeps Line")
+	R.Clean(env, K)
+end
+
+-- A hidden free crest handles no combo point events, and shows the current points when it shows again.
+do
+	local env, K, ns = Boot("ROGUE")
+	Look(env, K, "light")
+	K.Options.Write("Crest", "placement", "free")
+	env.RunTimers()
+	assert(#Listening(env, "ActionBars.SlabLight") > 0, "the shown Light crest listens for combo points")
+	K.Layout.Set("actionbars.crest", "shown", "never")
+	env.RunTimers()
+	assert(#Listening(env, "ActionBars.SlabLight") == 0, "a hidden crest listens to nothing: " .. table.concat(Listening(env, "ActionBars.SlabLight"), ", "))
+	env._points = 3
+	env.SetTarget(true)
+	K.Layout.Set("actionbars.crest", "shown", "always")
+	env.RunTimers()
+	assert(Readouts(env, ns).left == "3", "the crest shown again draws the points it missed, got " .. tostring(Readouts(env, ns).left))
+	env.SetTarget(false)
+	R.Clean(env, K)
+end
+
+-- A readout that fails to build is reported and left out: the crest stays flat with its number, and later shows build
+-- nothing more.
+do
+	local env, K, ns = Boot("MAGE")
+	local feed, fed = ns.SlabMedals.Feed, 0
+	ns.SlabMedals.Feed = function(...)
+		if debug.getinfo(2, "S").source:find("SlabLight.lua", 1, true) then
+			fed = fed + 1
+			if fed == 2 then error("injected readout failure") end
+		end
+		return feed(...)
+	end
+	Look(env, K, "light")
+	assert(fed == 2 and ns.SlabLight.state.failed and ns.SlabLight.state.frame == nil, "the failed build stops at the second readout")
+	assert(K.Store.Data().devlog[#K.Store.Data().devlog].message:find("injected readout failure", 1, true), "the failure is reported")
+	assert(#Listening(env, "ActionBars.SlabLight") == 0, "a failed build listens to nothing")
+	Flat(env, ns, "Light after a failed readout")
+	assert(ns.SlabPower.state.text:IsVisible(), "the power number still shows")
+	Look(env, K, "full")
+	Look(env, K, "light")
+	assert(fed == 2, "later shows build no readout again")
+	ns.SlabMedals.Feed = feed
 	R.Clean(env, K)
 end
 

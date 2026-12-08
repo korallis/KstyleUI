@@ -370,6 +370,7 @@ local function Relisten()
 	ns.SlabOrb.Relisten()
 	ns.SlabPower.Relisten()
 	ns.SlabEnergy.Relisten()
+	ns.SlabLight.Relisten()
 end
 
 local function Reveal(frame, on)

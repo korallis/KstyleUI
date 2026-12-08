@@ -779,8 +779,16 @@ end
 local function Flatten(hub)
 	local flat = Slab.Flat()
 	hub.art = hub.art or { hub.glow, hub.ring, hub.glyphs, hub.runes, hub.socket, hub.crest, hub.bloom, hub.flash, hub.shock, hub.wave, hub.burst, hub.caption }
+	local revealed = false
 	for _, region in ipairs(hub.art) do
+		revealed = revealed or not (flat or region:IsShown())
 		region:SetShown(not flat)
+	end
+	if flat then
+		K.Effects.Stop("hub")
+		K.Effects.StopModels("hub")
+	elseif revealed and hub:IsVisible() then
+		Widgets.Reanchor(hub)
 	end
 end
 

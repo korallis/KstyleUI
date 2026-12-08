@@ -223,6 +223,7 @@ end
 local function OnProfile()
 	Reconcile()
 	Update()
+	K.Combat.Queue(Reflatten)
 end
 
 local function Placed(saved, kept)
@@ -326,7 +327,7 @@ local function Pieces()
 end
 
 local function Reading()
-	return Light() or K.Store.Module("ActionBars").crestPower ~= false
+	return Pieces() and K.Store.Module("ActionBars").crestPower ~= false
 end
 
 local WHEN = {
@@ -365,10 +366,10 @@ K.Options.Register(SECTION, function()
 		if row.key == "crestPower" then
 			schema[#schema + 1] = { type = "dropdown", key = "powerShows", label = L["Power readout shows"], help = L["Shows the number in the crest's middle, the line round its bezel, or both."],
 				options = { { value = "both", label = L["Number and line"] }, { value = "number", label = L["Number"] }, { value = "line", label = L["Line"] } },
-				showWhen = function() return Shown() and Reading() end, disableWhen = Off }
+				showWhen = Reading, disableWhen = Off }
 			schema[#schema + 1] = { type = "dropdown", key = "powerNumber", label = L["Power number"], help = L["Automatic shows mana as a percentage and rage, energy or focus as a value."],
 				options = { { value = "auto", label = L["Automatic"] }, { value = "value", label = L["Value"] }, { value = "percent", label = L["Percentage"] } },
-				showWhen = function() return Shown() and Reading() and K.Store.Module(SECTION).powerShows ~= "line" end, disableWhen = Off }
+				showWhen = function() return Light() or Reading() and K.Store.Module(SECTION).powerShows ~= "line" end, disableWhen = Off }
 		end
 	end
 	return schema

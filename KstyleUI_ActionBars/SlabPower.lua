@@ -301,7 +301,7 @@ function Power.Lay()
 	if flat and not state.flat then
 		BuildFlat(hub)
 	end
-	local shows, number = Shows(), Number()
+	local shows, number = flat and "number" or Shows(), Number()
 	local gauge = state.fill ~= nil
 	state.line = gauge and shows ~= "number"
 	state.number = shows ~= "line" or not gauge
@@ -316,7 +316,6 @@ function Power.Lay()
 	if state.flat then
 		state.flat:SetFrameLevel(hub:GetFrameLevel())
 		state.flat:SetShown(flat)
-		state.edge:SetShown(not state.line)
 	end
 	Hang()
 end
