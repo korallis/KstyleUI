@@ -1176,11 +1176,18 @@ Store.migrations[51] = function(data)
 	end
 end
 
-local COMBAT_TEXT_FRAMES = {
-	size = 18, critScale = 1.6, duration = 1.2, maxPerFrame = 4,
-	damageColor = { r = 1, g = 1, b = 1 },
-	critTint = { r = 0xe8 / 255, g = 0xc1 / 255, b = 0x4f / 255 },
-}
+local COMBAT_TEXT_FRAMES = { size = 18, critScale = 1.6, duration = 1.2, maxPerFrame = 4 }
+local COMBAT_TEXT_FRAMES_TOKENS = { damageColor = "white", critTint = "neutral" }
+
+local function CombatTextFrames()
+	local frames = {}
+	for key, value in pairs(COMBAT_TEXT_FRAMES) do frames[key] = value end
+	for key, token in pairs(COMBAT_TEXT_FRAMES_TOKENS) do
+		local r, g, b = ns.Tokens.Color(token)
+		frames[key] = { r = r, g = g, b = b }
+	end
+	return frames
+end
 
 local function SameValue(a, b)
 	if type(a) == "table" and type(b) == "table" then
@@ -1197,10 +1204,11 @@ local function CopyValue(value)
 end
 
 Store.migrations[52] = function(data)
+	local defaults = CombatTextFrames()
 	for _, profile in pairs(data.profiles) do
 		local text = type(profile) == "table" and profile.CombatText
 		if type(text) == "table" then
-			for key, frames in pairs(COMBAT_TEXT_FRAMES) do
+			for key, frames in pairs(defaults) do
 				local value, styled = text[key], key .. "Medallions"
 				if value ~= nil and text[styled] == nil and not SameValue(value, frames) then
 					text[styled] = CopyValue(value)
