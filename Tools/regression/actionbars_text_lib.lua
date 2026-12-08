@@ -1,6 +1,19 @@
--- test-settings-effect-actionbars-text.lua: the bar text rows show exactly where they act. Readable countdowns sizes and outlines every countdown on the slab's bars itself, and Medallions their key labels (Slab.Fixes). The consumables bar has no slab text rule, so it draws its countdowns and key labels at the sizes the player sets, outlined by the slab or by its compact form: the size rows show while it draws that text, and the outline rows follow the slab alone (Codex round 2 #7, #8). The settings preview of the consumables bar draws nothing while that bar is off, so there the hidden size rows change nothing in it either (round 4 A2). The count text's font is the sibling that shows a text change is seen in every context; Bar to edit, which changes only the preview, shows the preview is on screen.
+-- actionbars_text_lib.lua: the scene the test-settings-effect-actionbars-text-*.lua files share, split by HUD style and
+-- Readable countdowns so each file stays inside the CPU budget. The bar text rows show exactly where they act. Readable
+-- countdowns sizes and outlines every countdown on the slab's bars itself, and Medallions their key labels (Slab.Fixes).
+-- The consumables bar has no slab text rule, so it draws its countdowns and key labels at the sizes the player sets,
+-- outlined by the slab or by its compact form: the size rows show while it draws that text, and the outline rows follow
+-- the slab alone (Codex round 2 #7, #8). The settings preview of the consumables bar draws nothing while that bar is
+-- off, so there the hidden size rows change nothing in it either (round 4 A2). The count text's font is the sibling that
+-- shows a text change is seen in every context; Bar to edit, which changes only the preview, shows the preview is on
+-- screen.
+--
+--   local Text = dofile("Tools/regression/actionbars_text_lib.lua")
+--   Text.Assert(Text.Judge("frames", false), { "text.cooldown.size", ... })   -- the keys these contexts show and act on
 local R = dofile("Tools/regression/ranged_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+
+local Text = {}
 
 local MODULE = "ActionBars"
 local KEYS = { "text.cooldown.size", "text.cooldown.outline", "text.hotkey.size", "text.hotkey.outline" }
@@ -61,18 +74,20 @@ local function Values(row, original, key)
 	return Effect.Values(row, original, key)
 end
 
-local results = {}
-for _, style in ipairs({ "medallions", "frames" }) do
-	for _, readable in ipairs({ true, false }) do
-		for _, consumables in ipairs(CONSUMABLES) do
-			for _, result in ipairs(Effect.Exact({
-				module = MODULE, resolved = true, boot = Boot, show = Show, control = "text.count.font", keys = KEYS, values = Values,
-				label = "Bar text under " .. style .. ", Readable countdowns " .. (readable and "on" or "off") .. ", consumables " .. consumables[1],
-				profile = { HudStyle = { style = style }, ActionBars = { readableCountdown = readable, consumables = consumables[2] } },
-			})) do results[#results + 1] = result end
-		end
+-- Judge(style, readable) -> results: Effect.Exact for the bar text rows under that HUD style and Readable countdowns,
+-- once for each of the consumables bar's forms.
+function Text.Judge(style, readable)
+	local results = {}
+	for _, consumables in ipairs(CONSUMABLES) do
+		for _, result in ipairs(Effect.Exact({
+			module = MODULE, resolved = true, boot = Boot, show = Show, control = "text.count.font", keys = KEYS, values = Values,
+			label = "Bar text under " .. style .. ", Readable countdowns " .. (readable and "on" or "off") .. ", consumables " .. consumables[1],
+			profile = { HudStyle = { style = style }, ActionBars = { readableCountdown = readable, consumables = consumables[2] } },
+		})) do results[#results + 1] = result end
 	end
+	return results
 end
+
 -- The settings window's preview reads the same text rows for the bar being edited. With the consumables bar off the game
 -- draws none of it, so the preview draws nothing for it either, and the hidden size rows stay inert there too (round 4
 -- A2: Cooldown text size still resized the preview's consumable countdown). Bar to edit changes only the preview, so
@@ -92,12 +107,21 @@ local function ShowWithPreview(env, K)
 	preview:Refresh()
 end
 
-for _, result in ipairs(Effect.Exact({
-	module = MODULE, resolved = true, boot = Boot, show = ShowWithPreview, control = "editBar", keys = KEYS, values = Values,
-	label = "Bar text in the settings preview of the consumables bar, off, under medallions, Readable countdowns on",
-	profile = { HudStyle = { style = "medallions" }, ActionBars = { readableCountdown = true, editBar = "consumables",
-		consumables = { enabled = false, cooldown = true, hotkey = true, size = 38 } } },
-})) do results[#results + 1] = result end
-Effect.Print(results)
-Effect.Assert(results, Effect.Covered(results, KEYS))
-print("test-settings-effect-actionbars-text: ok")
+-- Preview() -> results: Effect.Exact for the bar text rows in the preview of the consumables bar while it is off, under
+-- Medallions with Readable countdowns on.
+function Text.Preview()
+	return Effect.Exact({
+		module = MODULE, resolved = true, boot = Boot, show = ShowWithPreview, control = "editBar", keys = KEYS, values = Values,
+		label = "Bar text in the settings preview of the consumables bar, off, under medallions, Readable countdowns on",
+		profile = { HudStyle = { style = "medallions" }, ActionBars = { readableCountdown = true, editBar = "consumables",
+			consumables = { enabled = false, cooldown = true, hotkey = true, size = 38 } } },
+	})
+end
+
+-- Assert(results, covered) fails on every problem, and on each covered key that no context showed and judged acting.
+function Text.Assert(results, covered)
+	Effect.Print(results)
+	Effect.Assert(results, Effect.Covered(results, covered))
+end
+
+return Text
