@@ -761,10 +761,12 @@ for _, material in ipairs({ "Glass", "Flat", "Slate", "ForgedTicks", "ForgedBrac
 	end
 end
 
--- The milestone numbers grow with the Skins and interface text sizes, and each gem grows with its number, at once and
--- in a window opened at those sizes, so a number keeps its gem behind it as at the default size (Codex, interrogate
--- r4: at Skins text size 1.5 an earned 15 spilled off its 22-unit gem, and its dark ink read 1:1 on the panel).
+-- The milestone numbers follow the Skins and interface text sizes, and each gem follows its number, at once and in a
+-- window opened at those sizes, so a number keeps its gem behind it as at the default size (Codex, interrogate r4: at
+-- Skins text size 1.5 an earned 15 spilled off its 22-unit gem, and its dark ink read 1:1 on the panel). At the
+-- smallest sizes the number stops at the readable text floor while the sizes shrink on, and its gem stops with it.
 local LARGE_TEXT = { { "Skins", "text.size", 1.5 }, { "Appearance", "fontScale", 1.3 } }
+local SMALL_TEXT = { { "Skins", "text.size", 0.8 }, { "Appearance", "fontScale", 0.8 } }
 
 local function GemPerSize(K, card)
 	local gem = Gem(K, card)
@@ -775,23 +777,27 @@ end
 do
 	local _, dK, defaults = Open("frames")
 	local base, baseSize = GemPerSize(dK, defaults.RewardTrackPage.LegacyRewardProgressFrame:GetElements()[1])
-	local function Grown(K, frame, label)
+	local function Fits(K, frame, label, grew)
 		local cards = frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()
 		for _, card in ipairs(cards) do
 			local ratio, size = GemPerSize(K, card)
-			Check(size > baseSize * 1.5, label .. ": the " .. card.level .. " milestone's number grew from " .. baseSize .. " to " .. size)
+			if grew then
+				Check(size > baseSize * 1.5, label .. ": the " .. card.level .. " milestone's number grew from " .. baseSize .. " to " .. size)
+			end
 			Check(ratio >= base * 0.97, label .. ": the " .. card.level .. " milestone's gem is " .. string.format("%.2f", ratio) .. " times its number's size, " .. string.format("%.2f", base) .. " at the default size")
 		end
 		ReadsOnGems(K, cards, label)
 	end
-	local env, K, frame = Open("frames")
-	for _, setting in ipairs(LARGE_TEXT) do K.Options.Write(setting[1], setting[2], setting[3]) end
-	W.Settle(env)
-	Grown(K, frame, "legacy with larger text set while the reward track shows")
-	Check(#env._errors == 0, tostring(env._errors[1]))
-	env, K, frame = Open("frames", { settings = LARGE_TEXT })
-	Grown(K, frame, "legacy opened with larger text")
-	Check(#env._errors == 0, tostring(env._errors[1]))
+	for _, sizes in ipairs({ { LARGE_TEXT, "larger", true }, { SMALL_TEXT, "smaller", false } }) do
+		local env, K, frame = Open("frames")
+		for _, setting in ipairs(sizes[1]) do K.Options.Write(setting[1], setting[2], setting[3]) end
+		W.Settle(env)
+		Fits(K, frame, "legacy with " .. sizes[2] .. " text set while the reward track shows", sizes[3])
+		Check(#env._errors == 0, tostring(env._errors[1]))
+		env, K, frame = Open("frames", { settings = sizes[1] })
+		Fits(K, frame, "legacy opened with " .. sizes[2] .. " text", sizes[3])
+		Check(#env._errors == 0, tostring(env._errors[1]))
+	end
 end
 
 -- A HUD style change repaints each gem at once while the reward track shows, as the rest of the skin restyles, and so
