@@ -1,7 +1,7 @@
 -- test-qol-parity-r3.lua: the EllesmereUI parity round 3a QoL options (the movement alert, target distance, the crosshair's out-of-range colour and the potion ready alert): a v0.2.8 profile keeps today's behaviour, each option works switched on and follows the events that change it, nothing depends on a switch it does not name, secret and missing answers take the safe path, and turning an option off puts back exactly what it changed.
 local Q = dofile("Tools/regression/qol_env.lua")
 
-local SPRINT2, SPRINT3, FIREBALL, INTELLECT, ATTACK, POTION, PYROBLAST = 8696, 11305, 133, 1459, 6603, 858, 11366
+local SPRINT2, SPRINT3, FIREBALL, INTELLECT, ATTACK, POTION, PYROBLAST, FIREBLAST = 8696, 11305, 133, 1459, 6603, 858, 11366, 2136
 
 local function recorder(env, name, result)
 	return function(...)
@@ -433,6 +433,47 @@ do
 	env.SetCombat(true)
 	assert(not text:IsVisible(), "switched off while hidden: entering combat shows no text")
 	env.SetCombat(false)
+	clean(env, K)
+end
+
+-- Review round 2 (DC-20261208-3), the premise test: missing information never moves the display. (a) Fireball answered for this target, then
+-- gives no answer while Attack still says out of reach: 5-35 stays green. (b) Fire Blast's 20 yards turn secret while Fireball still reaches: 20-35
+-- stays, rather than widening to 5-35. Both change only when every range up to the band's upper end (every range, for orange) answers again.
+do
+	local env, K = boot()
+	local text = K.Layout.Element("qol.range").frame.text
+	local green, orange = tinted(K, 1, "friendly"), tinted(K, 3, "legendary")
+	env._target, env._range[ATTACK], env._range[FIREBALL] = true, false, true
+	env.FireEvent("PLAYER_TARGET_CHANGED")
+	assert(text:GetText() == "5-35" and same(color(text), green), "Fireball reaches: 5-35, green")
+	env._range[FIREBALL] = nil
+	env.RunTickers()
+	assert(text:GetText() == "5-35" and same(color(text), green), "(a) Fireball, which answered for this target, gives no answer: 5-35 stays green, got " .. tostring(text:GetText()))
+	env._range[FIREBALL] = false
+	env.RunTickers()
+	assert(text:GetText() == "35+" and same(color(text), orange), "every range answers again, out of reach: 35+, orange")
+	env._target, env._range[FIREBALL] = true, nil
+	env.FireEvent("PLAYER_TARGET_CHANGED")
+	assert(text:GetText() == "5+" and same(color(text), orange), "a new target: Fireball has never answered for it, so it is left out and Attack's answer stands")
+	clean(env, K)
+end
+do
+	local env, K = boot({ enabled = true, rangeText = false })
+	local book = { FIREBALL, FIREBLAST, INTELLECT, 99 }
+	env.C_SpellBook.GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #book } end
+	env.C_SpellBook.GetSpellBookItemInfo = function(i) return book[i] and { spellID = book[i], itemType = 1, isPassive = book[i] == 99 } end
+	env.C_Spell.GetSpellInfo = function(id) return ({ [FIREBALL] = { minRange = 0, maxRange = 35 }, [FIREBLAST] = { minRange = 0, maxRange = 20 }, [INTELLECT] = { minRange = 0, maxRange = 30 } })[id] end
+	env.C_Spell.IsSpellHarmful = function(id) return id == FIREBALL or id == FIREBLAST end
+	env._target, env._range[ATTACK], env._range[FIREBLAST], env._range[FIREBALL] = true, false, false, true
+	Q.Write(env, K, "rangeText", true)
+	local text = K.Layout.Element("qol.range").frame.text
+	assert(text:GetText() == "20-35", "past Fire Blast, inside Fireball: 20-35")
+	env._range[FIREBLAST] = env.Secret(false)
+	env.RunTickers()
+	assert(text:GetText() == "20-35", "(b) Fire Blast turns secret while Fireball still reaches: 20-35 stays, got " .. tostring(text:GetText()))
+	env._range[FIREBLAST] = true
+	env.RunTickers()
+	assert(text:GetText() == "5-20", "every range up to the upper end answers again: 5-20")
 	clean(env, K)
 end
 

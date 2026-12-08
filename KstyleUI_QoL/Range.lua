@@ -1,4 +1,4 @@
--- Range.lua: how far away the target is, as a band of yards ("30-35", "30+" or "30") in a Layout element, green while the longest of your spells that answers for the target reaches it and orange past it, and whether it is out of reach for the crosshair's colour. The band comes from C_Spell.IsSpellInRange on one known spell for each range, read from the spellbook when spells or talents change, learned spells only, harmful spells for an enemy and helpful ones otherwise, with Attack for melee; a spell with a minimum range answers false on both sides of its band, so its false counts only once the target is known to be past that minimum; it is read again on a target change and every POLL seconds while there is a target and a reader is on. Spells of one range are asked in turn, the smallest minimum range first, until one answers for the target; a secret answer counts as unknown, and while an unknown range lies past what the others settle, or no answer comes at all, the last reading of the same target stays. The reading is kept and cleared whether or not a Layout rule shows the readout, and switching it off clears it; with no reading the text is hidden, so it draws nothing.
+-- Range.lua: how far away the target is, as a band of yards ("30-35", "30+" or "30") in a Layout element, green while the longest of your spells that answers for the target reaches it and orange past it, and whether it is out of reach for the crosshair's colour. The band comes from C_Spell.IsSpellInRange on one known spell for each range, read from the spellbook when spells or talents change, learned spells only, harmful spells for an enemy and helpful ones otherwise, with Attack for melee; a spell with a minimum range answers false on both sides of its band, so its false counts only once the target is known to be past that minimum; it is read again on a target change and every POLL seconds while there is a target and a reader is on. Spells of one range are asked in turn, the smallest minimum range first, until one answers for the target. A range is unknown while it answers secret, or nil after answering this target before; one that never answered this target is left out; a new reading shows only when no range it rests on is unknown (every range, for orange), and a target change forgets them all. The reading follows the target whether or not a Layout rule shows the readout; switched off, it is cleared; with no reading the text is hidden, so it draws nothing.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -10,6 +10,7 @@ local FORMATS = { range = "%d-%d", plus = "%d+", min = "%d" }
 
 local holder, ticker, scanned
 local lists = { harm = {}, help = {} }
+local answered = { harm = {}, help = {} }
 local low, high, reach, unknown
 ns.rangeOut = false
 
@@ -64,26 +65,25 @@ end
 
 local function Band()
 	local inRange = C_Spell and C_Spell.IsSpellInRange
-	low, high, reach, unknown = nil, nil, nil, nil
+	low, high, reach, unknown = nil, nil, nil, false
 	if ns.Ask(UnitExists, "target") ~= true or type(inRange) ~= "function" then return nil end
-	local list = ns.Ask(UnitCanAttack, "player", "target") == true and lists.harm or lists.help
+	local kind = ns.Ask(UnitCanAttack, "player", "target") == true and "harm" or "help"
+	local list, before = lists[kind], answered[kind]
 	for _, band in ipairs(list) do
+		local range = band[1]
 		local answer, near, secret = Answer(inRange, band[2])
+		if answer ~= nil then before[range] = true end
 		if answer == true then
-			high = band[1]
+			high = range
 			break
 		elseif answer == false then
-			reach = band[1]
-			if near <= (low or 0) then low = band[1] end
-		elseif secret then
-			unknown = band[1]
+			reach = range
+			if near <= (low or 0) then low = range end
+		elseif secret or before[range] then
+			unknown = true
 		end
 	end
 	return (low or high) and list
-end
-
-local function Decided()
-	return high ~= nil or unknown == nil or unknown <= (low or 0)
 end
 
 function ns.RangeText(near, far)
@@ -111,12 +111,19 @@ local function Wanted()
 	return ns.running and (ns.Get("rangeText") or ns.Get("crosshairRange") and ns.Get("crosshair") ~= "none")
 end
 
-local function Show(value, past)
+local function Paint()
+	local value = holder.read and ns.RangeText(holder.near, holder.far) or ""
+	local past = holder.read and holder.beyond or false
 	if value == holder.value and past == holder.past then return end
 	holder.value, holder.past = value, past
 	holder.text:SetText(value)
 	holder.text:SetTextColor(ns.RangeColor(past))
 	holder.text:SetShown(value ~= "")
+end
+
+local function Read(near, far, beyond)
+	holder.read, holder.near, holder.far, holder.beyond = near ~= nil or far ~= nil, near, far, beyond
+	Paint()
 end
 
 local function Showing()
@@ -126,10 +133,10 @@ end
 local function Update()
 	local list = Wanted() and Band()
 	if Showing() then
-		if list and Decided() then
-			Show(ns.RangeText(low, high), high == nil and low == reach)
-		elseif ns.Ask(UnitExists, "target") ~= true then
-			Show("", false)
+		if ns.Ask(UnitExists, "target") ~= true then
+			Read(nil, nil, false)
+		elseif list and not unknown then
+			Read(low, high, high == nil and low == reach)
 		end
 	end
 	local cutoff = list and (ns.Get("crosshairMelee") and MELEE or list[#list][1]) or nil
@@ -152,12 +159,13 @@ local function Target()
 	Update()
 end
 
-local function Clear()
-	if holder then Show("", false) end
+local function Forget()
+	answered.harm, answered.help = {}, {}
+	if holder then Read(nil, nil, false) end
 end
 
 local function NewTarget()
-	Clear()
+	Forget()
 	Target()
 end
 
@@ -183,10 +191,16 @@ local function Sync()
 		Widgets.Place(holder, KEY, { anchor = "CENTER", x = -90, y = 0 }, { label = L["Target distance"], module = ns.MODULE, scalable = true })
 	end
 	if holder then
-		if K.Layout and K.Layout.SetLive then K.Layout.SetLive(KEY, shown) end
-		holder:SetShown(shown)
-		if shown then holder:Restyle() end
-		Clear()
+		K.Layout.SetLive(KEY, shown)
+		if shown then
+			holder:Show()
+			holder:Restyle()
+			holder.value = nil
+			Paint()
+		else
+			holder:Hide()
+			Forget()
+		end
 	end
 	if on and not scanned then Scan() end
 	scanned = on and scanned
