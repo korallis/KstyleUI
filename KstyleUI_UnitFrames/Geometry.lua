@@ -334,6 +334,7 @@ local function Compact(out, s, scale, left, right, height)
 	local healthW = min(Column(s, s.healthText, Size(s, "health", scale), iw), span)
 	if powerH > 0 then
 		out.power = Rect(ix, top + healthH + GAP, iw, powerH)
+		if s.name then healthW = min(healthW, max(0, span - NAME_SHOWN_EM * DrawnSize(s, "name", scale) - GAP)) end
 		if BarNumber(s) then
 			local healthCost = healthW > 0 and healthW + GAP or 0
 			local nameCost = s.name and min(span - healthCost, NAME_SHOWN_EM * DrawnSize(s, "name", scale)) + GAP or 0
@@ -961,7 +962,14 @@ local function ClearOfTexts(out, s, scale, height, box)
 	return box
 end
 
-local function PowerLane(out, s, scale, height, beside)
+local function InsideFrame(s, box, left, right)
+	if PERCENT_FORMATS[s.powerText] then return box end
+	local x0, x1 = max(box.x, left), min(box.x + box.w, right)
+	box.x, box.w = x0, max(0, x1 - x0)
+	return box
+end
+
+local function PowerLane(out, s, scale, width, height, beside)
 	local spot, power = out.numberSpot, out.power
 	out.numberSpot = nil
 	if out.form == "line" or not (power and BarNumber(s)) then return end
@@ -974,7 +982,7 @@ local function PowerLane(out, s, scale, height, beside)
 		end
 		spot, out.powerBare = NumberSpot(s, scale, places, { x = panel.x, w = panel.w })
 	end
-	out.powerText = ClearOfTexts(out, s, scale, height, NumberBox(out, s, scale, spot))
+	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, NumberBox(out, s, scale, spot), min(0, power.x), max(width, power.x + power.w)))
 end
 
 local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "caption", "trackLine" }
@@ -1015,7 +1023,7 @@ local function Detached(s, width, height, scale)
 	local w = s.powerDetachWidth > 0 and s.powerDetachWidth or panel.w
 	if h > 0 then
 		out.power = Rect(panel.x + (panel.w - w) / 2 + s.powerDetachX, (top and 0 or height - h) - s.powerDetachY, w, h)
-		PowerLane(out, s, scale, height, true)
+		PowerLane(out, s, scale, width, height, true)
 	end
 	return out
 end
@@ -1045,13 +1053,13 @@ function Geometry.Frame(s, width, height, fontScale)
 		out.panel = Rect(0, 0, width, height)
 		lumen(out, s, width, height, scale)
 		PowerAbove(out, s)
-		PowerLane(out, s, scale, height)
+		PowerLane(out, s, scale, width, height)
 		Marker(out, s)
 		return out
 	end
 	local out = Plate(s, width, height, scale, height < FULL_MIN_HEIGHT) or Plate(s, width, height, scale, true)
 	PowerAbove(out, s)
-	PowerLane(out, s, scale, height)
+	PowerLane(out, s, scale, width, height)
 	Marker(out, s)
 	return out
 end
