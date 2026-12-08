@@ -1,4 +1,4 @@
--- test-options-preview-minimap-clock.lua: the Minimap preview's clock follows the Data bar's hold on the clock while the preview shows, from the bar's own BarClockChanged (DC-20261207-9: Codex r5 Major 2, crew 00:40). With the bar's Shown rule on Target, selecting and clearing a target hands the clock over; the preview matches a fresh open as each handoff returns, before any timer. A handoff made while the whole UI or the window is hidden (Alt+Z) shows in the preview as it returns, because the preview reads the clock again each time it shows. A profile switch between two profiles that both keep the clock on a bar publishes no in-between value, so neither the live minimap nor the preview shows the clock for a moment. The preview's own clock switch redraws it even when another module's request merges into the same change. With the window closed a handoff does no preview work.
+-- test-options-preview-minimap-clock.lua: the Minimap preview's clock follows the Data bar's hold on the clock while the preview shows, from the bar's own BarClockChanged (DC-20261207-9: Codex r5 Major 2, crew 00:40). With the bar's Shown rule on Target, selecting and clearing a target hands the clock over; the preview matches a fresh open as each handoff returns, before any timer. A handoff made while the whole UI or the window is hidden (Alt+Z) shows in the preview as it returns, because the preview reads the clock again each time it shows. A profile switch between two profiles that both keep the clock on a bar publishes no in-between value, so neither the live minimap nor the preview shows the clock for a moment. Letting go of the clock and taking it back inside one change never shows it, even to a redraw in between. The preview's own clock switch redraws it even when another module's request merges into the same change. With the window closed a handoff does no preview work.
 local Lib = dofile("Tools/regression/preview_follow_lib.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local Mini = dofile("Tools/regression/minimap_env.lua")
@@ -101,6 +101,24 @@ do
 		assert(not live:IsShown(), "a switch to " .. name .. ": the live minimap keeps its clock hidden")
 	end
 	K.Callbacks.Unregister("BarClockChanged", "test")
+end
+
+-- The bar lets go of the clock and takes it back inside one change, with the minimap redrawn in between, as leaving
+-- Birg for another layout does: anything that reads the clock during the change sees the value last announced, so the
+-- minimap never draws its clock and no announcement is needed to take it down again.
+do
+	local view = Open()
+	local K = view.K
+	local map = view.env._addons.KstyleUI_Minimap.Map
+	assert(K.Setup.Layouts.BarClock() and not map.face.clock:IsShown(), "positive control: the bar holds the clock")
+	Current(view, "the bar let go of the clock and took it back in one change", function()
+		K.Callbacks.Change(function()
+			K.Setup.Layouts.SetBarClock(false)
+			map.Refresh()
+			K.Setup.Layouts.SetBarClock(true)
+		end)
+	end, false)
+	assert(not map.face.clock:IsShown(), "the minimap keeps its clock hidden")
 end
 
 -- The preview's own clock switch and a request from another module merged into the same change: the window asks the
