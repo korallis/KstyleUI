@@ -674,7 +674,9 @@ local function StyleDefault(el)
 		el.presetLink = over.attachTo and not (saved and saved.anchor) and not PresetLoops(el.key, over.attachTo, style, layouts) or nil
 		if el.presetLink then
 			d.attachTo, d.side, d.offset = over.attachTo, over.side, over.offset
-			el.presetPoint = over.link and CHECK.link(el, over.link) or nil
+			local own = Entry(el.key)
+			local linked = own and (own.attachTo ~= nil or own.side ~= nil or own.offset ~= nil or own.link ~= nil)
+			el.presetPoint = over.link and not linked and CHECK.link(el, over.link) or nil
 			el.clear, el.clearPad, el.clearGap = over.clear, over.clearPad or 0, over.clearGap or 0
 		elseif over.clearLive and not over.attachTo then
 			local own = Entry(style .. ":" .. el.key)

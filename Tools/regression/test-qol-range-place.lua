@@ -151,4 +151,22 @@ do
 	Done(env, K, "an old save")
 end
 
+-- GPT r4 (Major): a player's saved side link wins whole over Birg's preset point. A version-51 save attached Target distance below the player
+-- frame at a 6-unit gap; through load, migration 52 and Birg applied, it stays centred below the player frame at that gap.
+do
+	local saved = {
+		version = 51, characters = {}, account = { setupSeen = true }, devlog = {},
+		profiles = { Default = { QoL = { enabled = true }, HudStyle = { style = "medallions" }, Layout = { preset = "DPS" } } },
+		layouts = { Default = { ["qol.range"] = { attachTo = "unitframes.player", side = "below", offset = 6 } } },
+	}
+	local env, K = Suite.New(saved, 1920, 1080)
+	env.RunTimers()
+	px = K.Scale.Pixel(1)
+	Apply(env, K, "Birg")
+	local s, r, p = K.Layout.Get("qol.range"), Rect(K, "qol.range"), Rect(K, "unitframes.player")
+	assert(s.attachTo == "unitframes.player" and s.side == "below" and s.offset == 6 and s.link == nil, "the saved side link stands, with no preset point")
+	assert(near(r.l + r.w / 2, p.l + p.w / 2) and near(r.t, p.b - 6), string.format("Birg: centred below the player frame at the saved gap, got %.1f, %.1f, wanted %.1f, %.1f", r.l + r.w / 2, r.t, p.l + p.w / 2, p.b - 6))
+	Done(env, K, "a saved side link")
+end
+
 print(string.format("qol range place ok: %d layout places just above the target, %d element pairs apart, an old save kept %d times", placed, apart, upgraded))
