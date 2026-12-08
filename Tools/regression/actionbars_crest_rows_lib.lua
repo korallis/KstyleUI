@@ -75,6 +75,8 @@ end
 -- built. With bars 1 and 2 off, bar 4 shows its empty sockets so Quiet empty sockets has some to dim.
 -- Under Frames the crest trackers' row of medals also uses Expiring ember, but this mage's scene never runs a medal's
 -- timer down, so skip leaves it out there; test-actionbars-crest-hidden.lua's Frames warrior judges it.
+-- The Light crest draws no piece but the power readout (Crest.lua LIGHT_KEEPS), so the rail, jewel and ember rows hide
+-- there as on the Crest page (Slab.Pieces), while Seat the crest and Crest travel clicks still act on the crest itself.
 local CONTEXTS = {
 	{ label = "Medallions, crest on", profile = Medallions(), control = "crestRailSeat1", shows = true },
 	{ label = "Medallions, bar 1 alone", profile = Medallions({ bar2 = { enabled = false } }), boot = Upgraded, control = "crestRailSeat1", shows = true },
@@ -83,6 +85,8 @@ local CONTEXTS = {
 	{ label = "Medallions, bars 1 and 2 off", profile = Medallions({ bar1 = { enabled = false }, bar2 = { enabled = false }, bar4 = { showEmpty = true } }),
 		boot = Upgraded, control = "quietSockets" },
 	{ label = "Frames", profile = { HudStyle = { style = "frames" } }, control = "useTray", skip = { crestEmber = true } },
+	{ label = "Medallions, Light crest", profile = { HudStyle = { style = "medallions" }, Crest = { look = "light" } }, control = "quietSockets",
+		acting = { seatedCrest = true, crestTravel = true } },
 }
 local HIDDEN = { "crestRailSeat1", "crestRailSeat2", "crestRailSeat3", "crestRailSeat4" }
 for _, key in ipairs(KEYS) do HIDDEN[#HIDDEN + 1] = key end
@@ -95,21 +99,22 @@ local function Without(keys, skip)
 	return out
 end
 
--- Judge(shows) -> results: Effect.Exact for each context where the crest's rows show (true) or hide (false). Exact also
--- writes every value of each row a context hides and fails on any change on screen.
+-- Judge(shows) -> results: Effect.Exact for each context where the crest's rows show (true) or hide (false); a hiding
+-- context's acting rows must show and act there. Exact also writes every value of each row a context hides and fails
+-- on any change on screen.
 function Rows.Judge(shows)
 	local results = {}
 	for _, c in ipairs(CONTEXTS) do
 		if (c.shows == true) == shows then
-			local want = c.shows and "shown" or "hidden"
+			local function Want(key) return (c.shows or c.acting and c.acting[key]) and "shown" or "hidden" end
 			for _, result in ipairs(Effect.Exact({
 				module = MODULE, resolved = true, label = c.label, boot = c.boot or Boot, profile = c.profile, control = c.control,
 					show = function(env, K) Expire(env); if c.shows and K.Store.Module(MODULE).crestEmber ~= false then Lit(env) end end,
 				keys = Without(c.shows and ACTING or HIDDEN, c.skip),
 			})) do
 				for _, verdict in ipairs(result.rows) do
-					if verdict.shown ~= want then
-						result.problems[#result.problems + 1] = c.label .. ": " .. verdict.key .. " is " .. verdict.shown .. ", not " .. want
+					if verdict.shown ~= Want(verdict.key) then
+						result.problems[#result.problems + 1] = c.label .. ": " .. verdict.key .. " is " .. verdict.shown .. ", not " .. Want(verdict.key)
 					end
 				end
 				results[#results + 1] = result
@@ -132,6 +137,7 @@ local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "
 -- Jewels() asserts the jewel rows show for exactly the classes whose crest can hold jewels. Each class boots with the
 -- crest built in the state where its jewels show (a druid in cat form, a paladin's holy power with Vengeance jewels off),
 -- and Crest resource jewels must change the crest's jewel count there (Codex round 1 #21; Jewels showed for every class).
+-- The Light crest draws no jewels, so there the rows hide for every class and the switch changes nothing.
 function Rows.Jewels()
 	local jewelProblems, jeweled, plain = {}, 0, 0
 	for _, class in ipairs(CLASSES) do
@@ -170,6 +176,21 @@ function Rows.Jewels()
 			local expected = 0
 			for _ in pairs(keys) do expected = expected + 1 end
 			assert(found == expected, "positive control: " .. module .. " has " .. found .. " of the " .. expected .. " jewel rows")
+		end
+		K.Options.Write("Crest", "look", "light")
+		env.RunTimers()
+		local light = jewels.count
+		K.Options.Write(MODULE, "crestJewels", false)
+		env.RunTimers()
+		if light ~= jewels.count then jewelProblems[#jewelProblems + 1] = class .. ": Crest resource jewels changes the Light crest" end
+		K.Options.Write(MODULE, "crestJewels", true)
+		env.RunTimers()
+		for module, keys in pairs(wants) do
+			for _, entry in ipairs(Effect.Rows(K, module)) do
+				if keys[entry.row.key] ~= nil and Effect.Shown(K, module, entry) ~= "hidden" then
+					jewelProblems[#jewelProblems + 1] = class .. ": " .. entry.row.key .. " is " .. Effect.Shown(K, module, entry) .. " under the Light crest, which draws no jewels"
+				end
+			end
 		end
 		assert(#env._errors == 0 and K.ErrorCount() == 0, class .. ": " .. tostring(env._errors[1]))
 	end
