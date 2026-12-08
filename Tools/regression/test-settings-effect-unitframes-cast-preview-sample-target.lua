@@ -1,0 +1,2 @@
+-- test-settings-effect-unitframes-cast-preview-sample-target.lua: on the target, with Unit Frames off, the settings preview draws a sample cast bar in every style and its cast rows change it exactly where they show, as test-settings-effect-unitframes-cast-preview-sample.lua checks on the player.
+assert(loadfile("Tools/regression/test-settings-effect-unitframes-cast-preview-sample.lua"))("target")
