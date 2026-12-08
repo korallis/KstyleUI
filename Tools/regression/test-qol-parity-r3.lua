@@ -312,7 +312,7 @@ end
 -- for an enemy in combat tells "just past" from "far past", so far reads orange too and red never shows. It follows the poll, the target, combat, a
 -- spellbook or talent change, and a secret or missing answer leaves the last number and colour.
 do
-	local env, K, ns = boot()
+	local env, K = boot()
 	local text = K.Layout.Element("qol.range").frame.text
 	local function tint(index, token) local r, g, b = K.ColorVision.Color(index, K.Tokens.Color(token)); return { r = r, g = g, b = b } end
 	local green, orange, red = tint(1, "friendly"), tint(3, "legendary"), tint(2, "hostile")
