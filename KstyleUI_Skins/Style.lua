@@ -441,9 +441,7 @@ local function MoveLabel(held, text)
 	local old = held.text
 	held.retired[old] = StateOf(held, old:GetFontObject()) or held.shown or "normal"
 	held.retired[text] = nil
-	if stateFonts[text] == nil then
-		roles[text], sizes[text] = roles[old], sizes[old]
-	end
+	roles[text], sizes[text] = roles[old], sizes[old]
 	held.text, held.source = text, nil
 	stateFonts[text] = held
 end
@@ -842,7 +840,7 @@ local function PaintSwept(text, entry)
 		Log("a swept text could not take the skin face: " .. tostring(err))
 	end
 	entry.busy = false
-	K.Call(FitButtonFont, text)
+	FitButtonFont(text)
 end
 
 local function RecolorSwept(text, entry, r, g, b)
