@@ -21,6 +21,9 @@
 --
 -- The control row is judged first in every context. If it changes nothing, the show never reached the family and
 -- the context fails as unreached, never as dead (the positive-control rule, AGENTS.md #1140).
+--
+-- Effect.Inert(spec) is the reverse: with the same spec, each of keys must be hidden or greyed in the context, and no
+-- value written to it may change the screen. A row that hides where its value still acts fails it, not Judge.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 
 local Effect = {}
@@ -122,7 +125,9 @@ end
 --     a holder a layout keeps shown and emptied for its next use (its ID, stacking and clipping kept), reads as the
 --     nothing it draws. A plain Frame's own setters only place, stack, clip or flag it; any other type, such as a
 --     cooldown, also draws from state beyond its alpha. Lines name an anchor by its path, not its place, so moving
---     such a frame alone is not seen.
+--     such a frame alone is not seen;
+--   numbers: a cooldown's countdown font string (GetCountdownFontString) is left out while the cooldown hides its
+--     numbers (SetHideCountdownNumbers(true)): the game draws no numbers then, whatever their font.
 local drawn = setmetatable({}, { __mode = "k" })
 local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
 local DRAWN_TEXT = {}
@@ -164,6 +169,11 @@ local function Children(env)
 		end
 	end
 	return children
+end
+
+local function Numberless(frame, region)
+	local hide = rawget(frame, "_countdown") == region and frame._state.HideCountdownNumbers
+	return hide ~= nil and hide ~= false and hide[1] == true
 end
 
 local function Unseen(object)
@@ -242,7 +252,7 @@ function Effect.Snapshot(env, observe)
 				add(Line(env, frame, labels))
 			end
 			for _, region in ipairs(frame._regions) do
-				if region._shown and not (resolved and Unseen(region)) then add(Line(env, region, labels)) end
+				if region._shown and not (resolved and (Unseen(region) or Numberless(frame, region))) then add(Line(env, region, labels)) end
 			end
 		end
 	end
@@ -586,6 +596,99 @@ function Effect.Judge(spec)
 	return result
 end
 
+-- Inert(spec) -> result: the reverse of Judge. Judge skips a row its context hides or greys, so a row that hides
+-- where it still acts passes it. Inert takes Judge's spec, with keys the rows that must be hidden or greyed in this
+-- context; Judge boots the context and proves with the control, a shown sibling that acts, that the show reaches the
+-- screen. Then each row must not show here, and each value Values and extra offer, written through K.Options.Write as
+-- a value saved in another context or an earlier version loads, must change nothing on screen. A greyed row counts: the
+-- player sees its value but cannot change it, so the value must not act either.
+function Effect.Inert(spec)
+	local scene = {}
+	for field, value in pairs(spec) do scene[field] = value end
+	scene.keys, scene.match, scene.extra, scene.reload, scene.combat = nil, nil, nil, false, nil
+	local result = Effect.Judge(scene)
+	if not result.control or result.unreached then return result end
+	local env, K, errors = result.env, result.K, #result.env._errors
+	local byKey = {}
+	for _, entry in ipairs(Effect.Rows(K, spec.module)) do byKey[entry.row.key] = entry end
+	local function problem(text) result.problems[#result.problems + 1] = spec.label .. ": " .. text end
+	for _, key in ipairs(spec.keys) do
+		local entry = byKey[key]
+		local shown = entry and Effect.Shown(K, spec.module, entry) or "missing"
+		local verdict = { key = key, context = spec.label, shown = shown, values = {}, inert = true }
+		result.rows[#result.rows + 1], result.keys[key] = verdict, verdict
+		if shown == "missing" then
+			problem(key .. " has no settings row")
+		elseif shown == "shown" then
+			problem(key .. " shows in this context, so it cannot be judged inert here")
+		else
+			local original = K.Options.Copy(K.Options.Read(spec.module, key))
+			local base = Look(env, scene)
+			local values = (spec.values or Effect.Values)(entry.row, original, key)
+			for _, value in ipairs(spec.extra and spec.extra(key, entry.row, original) or {}) do values[#values + 1] = value end
+			if #values == 0 then problem(key .. " offers no value other than its current one to try") end
+			for _, value in ipairs(values) do
+				K.Options.Write(spec.module, key, value)
+				Settle(env, K, scene)
+				local changes, count = Effect.Mismatch(base, Look(env, scene), 4, { "before:", "after:" })
+				verdict.values[#verdict.values + 1] = { value = ValueText(value), changed = count, sample = changes[1] }
+				if count > 0 then
+					verdict.inert = false
+					problem(key .. " is " .. shown .. " but writing " .. ValueText(value) .. " changed " .. count .. " lines on screen: "
+						.. concat(changes, " || "))
+				end
+				K.Options.Write(spec.module, key, original)
+				Settle(env, K, scene)
+			end
+		end
+	end
+	if #env._errors > errors then problem("raised: " .. tostring(env._errors[errors + 1])) end
+	return result
+end
+
+-- Exact(spec) -> results: Judge, then Inert on each row the context hides or greys, so the family's rows show exactly
+-- where they act. The test names no row as hidden: a rule that hides an acting row fails Inert, and one that shows a
+-- dead row fails Judge. Both loads are dropped from the results.
+function Effect.Exact(spec)
+	local judged = Effect.Judge(spec)
+	local results, hidden = { judged }, {}
+	for _, verdict in ipairs(judged.rows) do
+		if verdict.shown ~= "shown" then hidden[#hidden + 1] = verdict.key end
+	end
+	judged.env, judged.K = nil, nil
+	if hidden[1] and not judged.unreached then
+		local scene = {}
+		for field, value in pairs(spec) do scene[field] = value end
+		scene.keys, scene.match = hidden, nil
+		local inert = Effect.Inert(scene)
+		inert.env, inert.K = nil, nil
+		results[2] = inert
+	end
+	collectgarbage()
+	return results
+end
+
+-- Jumps(K) -> problems: from now on, each settings jump to a row (K.Options.Open with a target that names a key) adds
+-- a problem when that row is not shown as the jump is made, then jumps: the window cannot land on a hidden or greyed
+-- row, and opens Elements when the row is not listed (KstyleUI_Options/Window.lua Show). Read the list after the
+-- player's clicks; a test that wants the jump made counts the calls of the Open it stubs first.
+function Effect.Jumps(K)
+	local problems, open = {}, K.Options.Open
+	K.Options.Open = function(target, ...)
+		if type(target) == "table" and target.key then
+			local shown = "missing"
+			for _, entry in ipairs(Effect.Rows(K, target.module)) do
+				if entry.row.key == target.key then shown = Effect.Shown(K, target.module, entry) end
+			end
+			if shown ~= "shown" then
+				problems[#problems + 1] = "a jump to " .. tostring(target.module) .. " " .. target.key .. " lands on a row that is " .. shown
+			end
+		end
+		return open(target, ...)
+	end
+	return problems
+end
+
 -- Covered(results, keys) -> problems for each key that no context judged while its row showed.
 function Effect.Covered(results, keys)
 	local problems = {}
@@ -627,7 +730,8 @@ function Effect.Report(results)
 			local tried = {}
 			for i, v in ipairs(verdict.values) do tried[i] = v.value .. ":" .. v.changed end
 			out[#out + 1] = format("%s | %s | %s | %s", verdict.key, result.label,
-				verdict.shown ~= "shown" and verdict.shown or (verdict.acts and "acts" or "dead"), concat(tried, " "))
+				verdict.shown ~= "shown" and verdict.shown .. (verdict.inert == false and ", acts" or verdict.inert and ", inert" or "")
+					or (verdict.acts and "acts" or "dead"), concat(tried, " "))
 		end
 	end
 	return out

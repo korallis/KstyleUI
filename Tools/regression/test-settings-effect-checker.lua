@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -99,11 +99,24 @@ local function Tile(alpha)
 		if alpha then tile:SetAlpha(alpha) end
 	end
 end
+-- Countdown(hide, size) dresses a holder with a cooling cooldown whose countdown numbers, in a font of size, it hides or
+-- shows: the game draws hidden numbers in no font.
+local function Countdown(hide, size)
+	return function(env, holder)
+		local timer = env.CreateFrame("Cooldown", nil, holder)
+		timer:SetAllPoints(holder)
+		timer:SetCooldown(0, 10)
+		timer:SetHideCountdownNumbers(hide)
+		timer:GetCountdownFontString():SetFont("Fonts\\FRIZQT__.TTF", size, "OUTLINE")
+	end
+end
 local PAIRS = {
 	{ "a tile set back to alpha 1", Tile(1), Tile(nil), false },
 	{ "a tile at alpha 0.5", Tile(0.5), Tile(nil), true },
 	{ "a text set back to width 0", Text(0), Text(nil), false },
 	{ "a text 50 wide", Text(50), Text(nil), true },
+	{ "hidden countdown numbers in a larger font", Countdown(true, 20), Countdown(true, 12), false },
+	{ "shown countdown numbers in a larger font", Countdown(false, 20), Countdown(false, 12), true },
 }
 for _, pair in ipairs(PAIRS) do
 	local label, one, other, differs = pair[1], pair[2], pair[3], pair[4]
