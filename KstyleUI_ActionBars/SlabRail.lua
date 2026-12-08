@@ -540,6 +540,11 @@ local function Dress(seat)
 		end
 	end
 	seat.hover = icon
+	for _, part in ipairs({ seat, seat.face or false, seat.burn or false, seat.ghost or false }) do
+		if part and part:IsVisible() then
+			Widgets.Reanchor(part)
+		end
+	end
 end
 
 local function Hover(seat)

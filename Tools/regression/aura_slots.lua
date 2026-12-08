@@ -24,7 +24,7 @@
 -- the client rebuilds at its next update. SetAuraSlotCandidateFilters(key, filters) replaces its candidate
 -- filters and reads the unit's auras again only at the container's next update, so the slot keeps the aura it has
 -- until then (Blizzard_CustomAuraContainer.lua:470-478, a full rebuild marked dirty and run on the next visible
--- update, Blizzard_ManagedAuraContainer.lua:63-65, 98-105); W.Tick runs that update. SetIcon, SetDurationCooldown, SetApplicationCount and SetDurationBar take regions the button owns and show the aura's icon, its stacks above one and its
+-- update, Blizzard_ManagedAuraContainer.lua:63-65, 98-105); W.Tick runs that update. SetIcon, SetDurationCooldown, SetApplicationCount, SetDurationText and SetDurationBar take regions the button owns and show the aura's icon, its stacks above one (every count through the formatter an options table gives, Blizzard_CustomAuraButton.lua:434-451), its seconds left (through options.textFormatter) and its
 -- { start, finish } duration (an aura's start and duration, seconds); AddItemEnchantment's button shows the enchant
 -- Slots.Enchant gives its slot, as Blizzard_CustomAuraContainer.lua:488-507 does. A slot or group sorted by
 -- AuraInstanceIDOnly, Reverse takes the newest matching aura first (the last in the unit's list); AddAuraGroup makes
@@ -177,7 +177,17 @@ function Slots.Show(env, c, slot, aura)
 			b._icon:SetTexture(aura.icon)
 		end
 		if b._countText then
-			b._countText:SetText(aura and (aura.count or 0) > 1 and tostring(aura.count) or "")
+			local formatter, count = b._countTextOptions and b._countTextOptions.formatter, aura and aura.count or 0
+			if formatter then
+				b._countText:SetText(aura and formatter:FormatNumber(count) or "")
+			else
+				b._countText:SetText(aura and count > 1 and tostring(count) or "")
+			end
+		end
+		if b._durationText then
+			local left = timed and math.max(0, timed.finish - (env._now or 0))
+			local formatter = b._durationTextOptions.textFormatter
+			b._durationText:SetText(left and (formatter and formatter:FormatNumber(left) or tostring(math.ceil(left))) or "")
 		end
 		if b._cooldown then
 			if timed then b._cooldown:SetCooldownFromDurationObject(timed) else b._cooldown:Clear() end
@@ -263,11 +273,11 @@ local function Button(env, c, button)
 			end
 		end
 	end
-	for method, field in pairs({ SetIcon = "_icon", SetDurationCooldown = "_cooldown", SetApplicationCount = "_countText" }) do
-		button[method] = function(_, region)
+	for method, field in pairs({ SetIcon = "_icon", SetDurationCooldown = "_cooldown", SetApplicationCount = "_countText", SetDurationText = "_durationText" }) do
+		button[method] = function(_, region, options)
 			Restricted(env)
 			assert(Owns(button, region), "bad object in function call (must be the owner or a direct or indirect descendant of owner)")
-			button[field] = region
+			button[field], button[field .. "Options"] = region, options or {}
 			Slots.Feed(env, c)
 		end
 	end
