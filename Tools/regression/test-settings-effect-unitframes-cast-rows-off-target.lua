@@ -1,0 +1,2 @@
+-- test-settings-effect-unitframes-cast-rows-off-target.lua: on the target, the cast bar rows that follow the cast bar's layout show the same with Unit Frames off as on and agree with the settings preview, as test-settings-effect-unitframes-cast-rows-off.lua checks on the player, the target's Frames Plate bar set to 6 x 40 included.
+assert(loadfile("Tools/regression/test-settings-effect-unitframes-cast-rows-off.lua"))("target")

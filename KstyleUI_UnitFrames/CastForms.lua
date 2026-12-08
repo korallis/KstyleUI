@@ -87,13 +87,22 @@ local function Inline(out, bar, tall, timer, size, em)
 	out.text = TextRect(x, w - (timer and timerW + TEXT_PAD or 0), bar.y, bar.h, size)
 end
 
+local function GenericIcon(width, height, own)
+	local tall = height > width
+	local thick = tall and width or height
+	return (own or 0) > 0 and math.min(own, thick) or thick, thick, tall
+end
+
+local function MedalRoom(inline, height)
+	return inline == true and (type(height) ~= "number" or height > 2 * MEDAL_INSET)
+end
+
 function CastForms.Geometry(width, height, icon, timer, size, em, right, iconSize)
 	em = em or TIMER_COLUMN
-	local out = { tall = height > width }
-	local thick = out.tall and width or height
+	local side, thick, tall = GenericIcon(width, height, iconSize)
+	local out = { tall = tall }
 	local offset = 0
 	if icon then
-		local side = (iconSize or 0) > 0 and math.min(iconSize, thick) or thick
 		local across = (thick - side) / 2
 		out.icon = Rect(out.tall and across or right and width - side or 0, out.tall and 0 or across, side, side)
 		offset = side + math.max(GAP_MIN, math.floor(side * GAP_SHARE + 0.5))
@@ -305,7 +314,7 @@ function CastForms.IconRoom(kind, attached, inline, width, height, scaled)
 		return false
 	end
 	if medal then
-		return inline == true and "fixed"
+		return MedalRoom(inline, height) and "fixed"
 	end
 	if not width then
 		return "free", true, true
@@ -314,7 +323,8 @@ function CastForms.IconRoom(kind, attached, inline, width, height, scaled)
 		local room, _, _, _, sized = CaptionRoom(kind, mode, width, height, scaled)
 		return room, sized, room ~= false
 	end
-	return "free", Widgets.Snap(scaled, Settings.CAST_ICON_STEP) < Widgets.Snap(scaled, math.min(width, height)), height <= width
+	local _, thick, tall = GenericIcon(width, height)
+	return "free", Widgets.Snap(scaled, Settings.CAST_ICON_STEP) < Widgets.Snap(scaled, thick), not tall
 end
 
 local function LayoutCaption(cb, width, height)
@@ -434,7 +444,7 @@ local function LayoutMedal(cb, width, height, column)
 	local clear = fit and cb.inline == true and medal and math.max(0, medal.w * RING_CLEAR - edge) or 0
 	local medalLeft = clear > 0 and spec.side == "LEFT"
 	local barW, barH = math.max(0, width - 2 * edge - clear), math.max(0, height - 2 * MEDAL_INSET)
-	local icon = cb.inline == true and Settings.Value(cb.kind, "castbarIcon") == true and barH > 0
+	local icon = Settings.Value(cb.kind, "castbarIcon") == true and MedalRoom(cb.inline, height)
 	local right = icon and spec.side == "LEFT"
 	if icon then
 		barW = math.max(0, barW - barH - MEDAL_INSET)

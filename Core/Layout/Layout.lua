@@ -496,11 +496,17 @@ function Layout.CanAttach(key, target)
 	return true
 end
 
-local function LinkTarget(el)
-	local key = el.settings.attachTo
-	local target = key ~= "" and elements[key]
-	if target and Layout.Live(key) and target.settings.shown ~= "never" and Layout.CanAttach(el.key, key) then
+local function Registered(key)
+	local target = elements[key]
+	if target and IsLive(target) and target.settings.shown ~= "never" then
 		return target
+	end
+end
+
+local function LinkTarget(el, find)
+	local key = el.settings.attachTo
+	if key ~= "" and Layout.CanAttach(el.key, key) then
+		return (find or Registered)(key)
 	end
 end
 
@@ -571,22 +577,22 @@ local function LinkedRect(el, w, h, offset)
 end
 
 local MATCH = { width = "matchWidth", height = "matchHeight" }
-local function MatchTarget(el, field)
+local function MatchTarget(el, field, find)
 	local s = el.settings
 	if not s[MATCH[field]] then return end
 	local key = s.link and s.link[field]
-	local target = key and elements[key]
-	if target and target ~= el and Layout.Live(key) and target.settings.shown ~= "never" then return target end
-	return LinkTarget(el)
+	local target = key and (find or Registered)(key)
+	if target and target.key ~= el.key then return target end
+	return LinkTarget(el, find)
 end
 
-local function SizeSource(el, field)
-	local target = MatchTarget(el, field)
+local function SizeSource(el, field, find)
+	local target = MatchTarget(el, field, find)
 	local at = target
 	for _ = 1, 32 do
 		if at == el then return end
 		if not at then return target end
-		at = MatchTarget(at, field)
+		at = MatchTarget(at, field, find)
 	end
 	return target
 end
@@ -889,18 +895,35 @@ local function Applied(el)
 	ns.Callbacks.Settle(SECTION, AnnounceApplied, "state")
 end
 
-local function DrawnSize(el, f, pixel)
+local DrawnSize
+local EXTRA = { width = "extraWidth", height = "extraHeight" }
+local LIMIT = { width = { "minWidth", "maxWidth" }, height = { "minHeight", "maxHeight" } }
+
+local function SourceSize(target, field, pixel, find)
+	if not find or elements[target.key] == target and ModuleRunning(target) then
+		local _, _, w, h = Layout.Rect(target.key)
+		return field == "width" and w or h
+	end
+	local f = target.frame and Factor(target.frame) or target.opts.scalable and target.settings.scale or 1
+	local w, h = target.settings.width, target.settings.height
+	if target.opts.resizable then
+		w, h = DrawnSize(target, f, pixel, find)
+	end
+	return (field == "width" and w or h) * f
+end
+
+local function Matched(el, field, f, pixel, find)
+	local source = el.settings[MATCH[field]] and SizeSource(el, field, find)
+	if source then
+		local limits = LIMIT[field]
+		return Clamp((SourceSize(source, field, pixel, find) + el.settings[EXTRA[field]]) / f, el.limits[limits[1]], el.limits[limits[2]])
+	end
+end
+
+DrawnSize = function(el, f, pixel, find)
 	local s = el.settings
-	local width, height = s.width, s.height
-	local wide, tall = s.matchWidth and SizeSource(el, "width"), s.matchHeight and SizeSource(el, "height")
-	if wide then
-		local _, _, tw = Layout.Rect(wide.key)
-		width = Clamp((tw + s.extraWidth) / f, el.limits.minWidth, el.limits.maxWidth)
-	end
-	if tall then
-		local _, _, _, th = Layout.Rect(tall.key)
-		height = Clamp((th + s.extraHeight) / f, el.limits.minHeight, el.limits.maxHeight)
-	end
+	local wide, tall = Matched(el, "width", f, pixel, find), Matched(el, "height", f, pixel, find)
+	local width, height = wide or s.width, tall or s.height
 	if el.aspect and (wide or tall) then width, height = AspectFit(el, wide and width or height * el.aspect) end
 	return G.SnapSize(width, f, pixel), G.SnapSize(height, f, pixel)
 end
@@ -1458,23 +1481,69 @@ function Layout.Register(frame, key, defaultPosition, opts)
 	end
 end
 
-function Layout.Resolved(key, defaultPosition, opts, width, height)
+local function Unregistered(key, position, opts, width, height)
+	local el = { key = key, settings = {}, opts = Copy(opts or {}) }
+	el.base = Defaults(el, nil, position, el.opts, width, height)
+	Resolve(el)
+	return el
+end
+
+local function Configured(el, specs)
+	local found, missing = { [el.key] = el }, nil
+	local function find(key)
+		if found[key] ~= nil then return found[key] or nil end
+		local position, opts, width, height, live
+		if specs then position, opts, width, height, live = specs(key) end
+		if position == nil then
+			if not elements[key] then
+				missing = missing or key
+				return nil
+			end
+			found[key] = Registered(key) or false
+		elseif live and not CheckSpec(key, position, opts) then
+			local target = elements[key] or Unregistered(key, position, opts, width, height)
+			found[key] = target.settings.shown ~= "never" and target or false
+		else
+			found[key] = false
+		end
+		return found[key] or nil
+	end
+	local function missed()
+		local key = missing
+		missing = nil
+		return key
+	end
+	return find, missed
+end
+
+function Layout.Resolved(key, defaultPosition, opts, width, height, specs)
 	local el = elements[key]
 	if not el then
 		local problem = CheckSpec(key, defaultPosition, opts)
 		if problem then
 			error("KstyleUI.Layout.Resolved: " .. problem, 2)
 		end
-		opts = opts or {}
-		el = { key = key, settings = {}, opts = Copy(opts) }
-		el.base = Defaults(el, nil, defaultPosition, opts, width, height)
-		Resolve(el)
+		el = Unregistered(key, defaultPosition, opts, width, height)
 	end
 	local w, h = el.settings.width, el.settings.height
+	local unresolved
 	if el.opts.resizable then
-		w, h = DrawnSize(el, el.frame and Factor(el.frame) or 1, Scale.Pixel(1))
+		local f, pixel = el.frame and Factor(el.frame) or 1, Scale.Pixel(1)
+		local find, missed
+		if not (elements[key] == el and ModuleRunning(el)) then
+			find, missed = Configured(el, specs)
+		end
+		local wide, tall
+		if find then
+			Matched(el, "width", f, pixel, find)
+			wide = missed()
+			Matched(el, "height", f, pixel, find)
+			tall = missed()
+		end
+		w, h = DrawnSize(el, f, pixel, find)
+		w, h, unresolved = not wide and w or nil, not tall and h or nil, wide or tall
 	end
-	return Copy(el.settings), Copy(el.default), w, h
+	return Copy(el.settings), Copy(el.default), w, h, unresolved
 end
 
 function Layout.Elements()

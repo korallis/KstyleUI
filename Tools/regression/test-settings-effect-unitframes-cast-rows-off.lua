@@ -1,9 +1,9 @@
--- test-settings-effect-unitframes-cast-rows-off.lua: on the player and target, or on the frame kinds given, the cast bar rows that follow the cast bar's layout (Spell icon, Spell icon size, Icon on the right, the icon's X and Y, and Spell target place) show the same with Unit Frames off as on, in every style each frame offers under both HUD styles, on the frame and, under Medallions, off it, on the player's cast bar narrowed in Edit Mode, and on the player's Medallions slab bar moved in Edit Mode, whose preview sample agrees too: they follow the frame's configured cast bar, not a running one. With Unit Frames off, the settings window's live preview, the only cast bar then drawn, changes with each icon row that shows and with none that hides. test-settings-effect-unitframes-cast-rows-off-others.lua runs it on the focus and boss, and -rows-off-pet.lua on the pet.
+-- test-settings-effect-unitframes-cast-rows-off.lua: on the player, or on the frame kinds given, the cast bar rows that follow the cast bar's layout (Spell icon, Spell icon size, Icon on the right, the icon's X and Y, and Spell target place) show the same with Unit Frames off as on, in every style each frame offers under both HUD styles, on the frame and, under Medallions, off it, on the player's cast bar narrowed in Edit Mode, on the player's Medallions slab bar moved in Edit Mode, whose preview sample agrees too, on the player's Frames Column bar saved 6 x 40 but matching the player frame's width and on the target's Frames Plate bar set to 6 x 40, whose previews draw the icon each shown row changes: they follow the frame's configured cast bar, not a running one. With Unit Frames off, the settings window's live preview, the only cast bar then drawn, changes with each icon row that shows and with none that hides. test-settings-effect-unitframes-cast-rows-off-target.lua runs it on the target, -rows-off-others.lua on the focus and boss, and -rows-off-pet.lua on the pet.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
 local KINDS = { ... }
-if #KINDS == 0 then KINDS = { "player", "target" } end
+if #KINDS == 0 then KINDS = { "player" } end
 local ICON_ROWS = { "castbarIcon", "castbarIconSize", "castbarIconRight", "castbarIconX", "castbarIconY" }
 local ROWS = { "castbarIcon", "castbarIconSize", "castbarIconRight", "castbarIconX", "castbarIconY", "castbarTargetPlace" }
 -- The icon is saved at 8 units, below every cast bar's height here, so both ends of the size slider change it.
@@ -90,9 +90,11 @@ local function SampleIcon(env, kind)
 end
 
 -- With Unit Frames off, each icon row saved before a fresh load of the preview changes its sample icon exactly where it
--- shows. Returns false when the preview draws no icon in this context, so the caller can try the next.
-local function Preview(kind, label, profile)
-	local base, K = U.PreviewBoot(Effect.FreshSaved(profile(false)))
+-- shows. Returns false when the preview draws no icon in this context, so the caller can try the next. layout, when
+-- given, writes the saved Edit Mode entries of each load; values names a value to try for a row instead of its first.
+local function Preview(kind, label, profile, layout, values)
+	layout = layout or function(saved) return saved end
+	local base, K = U.PreviewBoot(layout(Effect.FreshSaved(profile(false))))
 	base.RunTimers()
 	local fresh = SampleIcon(base, kind)
 	if fresh:find("^no ") then return false end
@@ -101,8 +103,9 @@ local function Preview(kind, label, profile)
 	for _, name in ipairs(ICON_ROWS) do
 		local key = kind .. "." .. name
 		local shown = Effect.Shown(K, "UnitFrames", rows[key])
-		local value = Effect.Values(rows[key].row, K.Options.Read("UnitFrames", key), key)[1]
-		local saved = Effect.FreshSaved(profile(false))
+		local value = values and values[name]
+		if value == nil then value = Effect.Values(rows[key].row, K.Options.Read("UnitFrames", key), key)[1] end
+		local saved = layout(Effect.FreshSaved(profile(false)))
 		saved.profiles.Default.UnitFrames[kind][name] = value
 		local moved = U.PreviewBoot(saved)
 		moved.RunTimers()
@@ -152,6 +155,29 @@ for _, kind in ipairs(KINDS) do
 		end
 		if samples[true] ~= samples[false] then
 			problems[#problems + 1] = label .. ": the preview draws its sample differently with Unit Frames off (" .. samples[false] .. ") than on (" .. samples[true] .. ")"
+		end
+	end
+	-- Edit Mode entries Layout draws differently from their saved size: the player's Frames Column bar saved 6 x 40 but
+	-- matching the player frame's width, which Layout draws wide while Unit Frames runs, and the target's Frames Plate
+	-- bar set to 6 x 40, taller than wide. With Unit Frames off they answer as with it on, and the preview draws the
+	-- sample icon each row changes; the Plate's size is tried at 3, as the half-scale pane can draw 5 and 6 alike.
+	local fixtures = {
+		player = { "player, frames column, cast bar saved 6 x 40 matching the player frame's width", "column",
+			{ width = 6, height = 40, matchWidth = true, extraWidth = 0, link = { width = "unitframes.player" } }, 8 },
+		target = { "target, frames plate, cast bar set to 6 x 40", "plate", { width = 6, height = 40 }, 3 },
+	}
+	local fixture = fixtures[kind]
+	if fixture then
+		local function profile(enabled)
+			return { HudStyle = { style = "frames" }, UnitFrames = { enabled = enabled, edit = kind, [kind] = { castbar = true, style = fixture[2], castbarIcon = true } } }
+		end
+		local function layout(saved)
+			saved.layouts.Default = { ["unitframes.castbar." .. kind] = Copy(fixture[3]) }
+			return saved
+		end
+		Compare(kind, fixture[1], profile, layout)
+		if not Preview(kind, fixture[1], profile, layout, { castbarIconSize = fixture[4] }) then
+			problems[#problems + 1] = fixture[1] .. ", Unit Frames off: the preview draws no sample icon, as the bar Layout draws while Unit Frames runs does"
 		end
 	end
 end
