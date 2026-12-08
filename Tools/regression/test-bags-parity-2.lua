@@ -416,6 +416,61 @@ do
 	clean(env, K)
 end
 
+-- Those two rows read which lists are on screen, so the settings window, open on the Bags page, redraws them the
+-- moment a bag window opens, shuts, changes view or starts or stops browsing a saved character, with no settings write
+-- in between.
+do
+	local O = dofile("Tools/regression/options_env.lua")
+	local Load = dofile("Tools/regression/load_files.lua")
+	local env, K, ns, win = new({ enabled = true, compactBags = true, sidebar = true, sidebarEmpty = true, openTo = "grid" }, {
+		bags = { [0] = { size = 6, items = { Item("sword"), Item("potion") } } }, bank = { [6] = { size = 4, items = { Item("helm") } } },
+		setup = function(e)
+			e.C_AddOns = { LoadAddOn = function(name)
+				if name == "KstyleUI_Options" and not e._addons.KstyleUI_Options then Load(O.Files(), e) end
+				return true
+			end }
+		end,
+	})
+	K.Options.Open("Bags")
+	env.RunTimers()
+	local settings = env._addons.KstyleUI_Options.Window
+	local function drawn(key)
+		for _, item in ipairs(settings.State().items) do
+			if item.module == "Bags" and item.key == key then return true end
+		end
+		return false
+	end
+	local function rows(shown, context)
+		assert(drawn("sidebarAdd") == shown and drawn("sidebarEmpty") == shown, context .. ": the settings window draws both rows " .. (shown and "shown" or "hidden")
+			.. "; Add category entry " .. tostring(drawn("sidebarAdd")) .. ", Empty categories " .. tostring(drawn("sidebarEmpty")))
+	end
+	assert(settings.State().page == "Bags" and drawn("sidebar"), "positive control: the settings window draws the Bags page, Category list included")
+	rows(false, "the bag window open in One grid")
+	click(env, entry(win, K.L["All items"]))
+	rows(true, "All items picked in the bag window's list")
+	click(env, entry(win, K.L["One grid"]))
+	rows(false, "One grid picked again")
+	click(env, entry(win, K.L["All items"]))
+	local characters = K.Store.Account().inventory.characters
+	characters["Realm-Ayla"] = { name = "Ayla", realm = "Realm", class = "MAGE", seen = os.time(), bags = {}, bank = {}, items = {}, free = 1, total = 1 }
+	assert(win.picker:SetValue("Realm-Ayla"))
+	env.RunTimers()
+	rows(false, "a saved character browsed, which puts the list away")
+	assert(win.picker:SetValue(K.Store.CharacterKey()))
+	env.RunTimers()
+	rows(true, "this character's bags back in All items")
+	ns.Inventory.Close()
+	env.RunTimers()
+	rows(false, "the bag window shut")
+	env.SetBank(true)
+	env.RunTimers()
+	rows(true, "the bank opened")
+	env.SetBank(false)
+	env.RunTimers()
+	rows(false, "the bank shut")
+	clean(env, K)
+end
+
 -- A saved character's view files their items under the categories in force, and custom categories are in force only
 -- in sections, where their rows show. Outside sections an item a custom category held files under its built-in
 -- category, and renaming the hidden category or clearing its rule changes nothing; in sections the category shows and
