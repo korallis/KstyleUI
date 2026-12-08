@@ -77,13 +77,13 @@ local function GameDefaultsFromBirth(env)
 	end
 end
 
--- Boot(kind, members, opts) -> boot(saved) for Effect.Judge: a fresh load from saved data with the group frames on,
+-- Boot(kind, members, opts) -> boot(saved) for Effect.Judge, returning env, K and the module's ns: a fresh load from saved data with the group frames on,
 -- then the roster joins, as a player who logs in and is invited, and one fight comes and goes. opts.setup adds client
 -- APIs before the addon loads; opts.you is your own unit's member (a hunter by default).
 function E.Boot(kind, members, opts)
 	opts = opts or {}
 	return function(saved)
-		local env, K = G.New({ saved = saved, setup = function(e)
+		local env, K, ns = G.New({ saved = saved, setup = function(e)
 			e.SetCallLog(false)
 			GameDefaultsFromBirth(e)
 			if opts.setup then opts.setup(e) end
@@ -91,7 +91,7 @@ function E.Boot(kind, members, opts)
 		G.SetRoster(env, kind, G.CoreEnv.DeepCopy(members), G.CoreEnv.DeepCopy(opts.you or YOU))
 		FoughtOnce(env, K)
 		env.RunTimers()
-		return env, K
+		return env, K, ns
 	end
 end
 

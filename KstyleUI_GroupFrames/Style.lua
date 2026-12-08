@@ -182,6 +182,16 @@ function Style.PinRoom(f)
 	return parts.pinRoom or parts.health.height
 end
 
+function Style.MostPinRoom()
+	local most
+	ns.Unit.ForEach(function(f)
+		if f.parts and f:IsVisible() then
+			most = math.max(most or 0, Style.PinRoom(f))
+		end
+	end)
+	return most
+end
+
 local function PlaceBar(f, bar, rect)
 	bar.opts.width, bar.opts.height = Widgets.Snap(f, rect.width), Widgets.Snap(f, rect.height)
 	Place(f, bar, rect)

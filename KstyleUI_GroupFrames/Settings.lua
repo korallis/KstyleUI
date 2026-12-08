@@ -294,6 +294,14 @@ function Settings.Schema(includeText)
 		return { type = "slider", key = key, label = label, help = help, min = low, max = high, step = step, showWhen = showWhen }
 	end
 
+	local function PinCapped(row)
+		row.disableWhen = function()
+			local room = ns.Style.MostPinRoom()
+			return room ~= nil and room <= row.min
+		end
+		return row
+	end
+
 	local function Dropdown(key, label, help, options, extra)
 		local row = { type = "dropdown", key = key, label = label, help = help, options = options }
 		for k, v in pairs(extra or {}) do
@@ -486,7 +494,7 @@ function Settings.Schema(includeText)
 		local reminding = IsNot("reminders.place", "NONE")
 		add({ type = "header", label = L["Missing buffs"] })
 		add(Dropdown("reminders.place", L["Missing buffs"], L["Shows a buff you can cast on members who lack it, except while the game hides auras."], PLACES))
-		add(Slider("reminders.size", L["Missing buff size"], L["The missing buff icon's size."], 8, 40, 1, reminding))
+		add(PinCapped(Slider("reminders.size", L["Missing buff size"], L["The missing buff icon's size."], 8, 40, 1, reminding)))
 		for _, buff in ipairs({ { "fortitude", L["Fortitude"] }, { "wild", L["Mark of the Wild"] }, { "intellect", L["Arcane Intellect"] },
 			{ "spirit", L["Divine Spirit"] }, { "thorns", L["Thorns"] }, { "salvation", L["Salvation"] } }) do
 			add(Toggle("reminders." .. buff[1], buff[2], L["Reminds you of this buff; only buffs you know show."], { showWhen = reminding }))
@@ -509,7 +517,7 @@ function Settings.Schema(includeText)
 		Nudge("status.", L["Status text offset across"], L["Status text offset up"], IsNot("status.place", "AUTO"))
 		add({ type = "header", label = L["Dispel type"] })
 		add(Dropdown("dispel.icon", L["Dispel type icon"], L["Shows the type icon of a debuff you can dispel on the health bar. Off shows none."], PLACES))
-		add(Slider("dispel.iconSize", L["Dispel type icon size"], L["The dispel type icon's size."], 8, 40, 1, IsNot("dispel.icon", "NONE")))
+		add(PinCapped(Slider("dispel.iconSize", L["Dispel type icon size"], L["The dispel type icon's size."], 8, 40, 1, IsNot("dispel.icon", "NONE"))))
 		Nudge("dispel.", L["Dispel type icon offset across"], L["Dispel type icon offset up"], IsNot("dispel.icon", "NONE"))
 		add(Toggle("dispel.iconBorder", L["Debuff type border"], L["Outlines each debuff icon in its type's colour. Off keeps the plain border."]))
 		add(Toggle("dispel.custom", L["Own dispel colours"], L["Colours the highlight, the debuff borders and the type icon in the colours below."]))
@@ -713,7 +721,7 @@ function Settings.Schema(includeText)
 		add(Toggle("icons.combat", L["Combat icon"], L["Shows crossed swords on members who are in combat."]))
 		local combat = Is("icons.combat", true)
 		add(Dropdown("icons.combatPlace", L["Combat icon place"], L["Where on the health bar the combat icon sits."], INDICATOR_POSITION, { showWhen = combat }))
-		add(Slider("icons.combatSize", L["Combat icon size"], L["The size of the combat icon."], 8, 40, 1))
+		add(PinCapped(Slider("icons.combatSize", L["Combat icon size"], L["The size of the combat icon."], 8, 40, 1)))
 		schema[#schema].showWhen = combat
 		add(Toggle("icons.combatClass", L["Class-coloured combat icon"], L["Tints the combat icon in the member's class colour."], { showWhen = combat }))
 		add(Toggle("threat.enabled", L["Threat border"], L["Draws a border in the threat colour around members with aggro."]))
