@@ -68,11 +68,11 @@ function Slab.CrestOff()
 end
 
 function Slab.Flanked(cfg)
-	return not ns.gamepad and (cfg.bar1.enabled == true or cfg.bar2.enabled == true)
+	return not ns.gamepad and K.Setup.Layouts.CrestFlanked(cfg)
 end
 
 function Slab.Builds(cfg)
-	return K.HudStyle.Current() == STYLE and cfg.crest ~= false and Slab.Flanked(cfg)
+	return K.HudStyle.Current() == STYLE and not ns.gamepad and K.Setup.Layouts.CrestBuilt(cfg)
 end
 
 function Slab.CrestLive()
