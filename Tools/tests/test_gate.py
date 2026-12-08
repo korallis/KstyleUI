@@ -3,16 +3,11 @@
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import unittest
-from unittest import mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-# Spelled in two pieces: test_run_suite.py reads that whole word in a test file as one that starts processes side by side.
-JOBS_KEY = "JO" + "BS"
-GATE_KEYS = ("KSTYLEUI_SLOTS", JOBS_KEY, "KSTYLEUI_PY_JOBS")
 SUPPRESSIONS = REPO / "scripts" / "check-suppressions.sh"
 GATE = REPO / "scripts" / "gate.sh"
 IGNORE = "luacheck" + ": ignore 211"
@@ -287,9 +282,8 @@ class GateTest(unittest.TestCase):
             git(root, "commit", "-q", "-m", "stand-ins")
             env = {key: value for key, value in os.environ.items()
                    if key not in ("KSTYLEUI_FULL", "KSTYLEUI_RELEASE", "GATE_BASE", "PR_TITLE", "PR_BODY", "PR_BODY_FILE",
-                                  "PR_LABELS", *GATE_KEYS)}
-            env.update(PATH=str(root / "bin") + os.pathsep + env["PATH"],
-                       KSTYLEUI_GATE_CONFIG=str(root / "no-gate.env"))
+                                  "PR_LABELS")}
+            env.update(PATH=str(root / "bin") + os.pathsep + env["PATH"])
             result = subprocess.run(["bash", "scripts/gate.sh", group], cwd=root, env=env, capture_output=True, text=True)
             return result.returncode, result.stdout + result.stderr
 
@@ -304,54 +298,6 @@ class GateTest(unittest.TestCase):
         code, out = self.failing_step_gate("all", python_exit=1)
         self.assertEqual(code, 1, out)
         self.assertIn("gate FAILED: python suite", out)
-
-    def test_gate_sh_and_run_all_sh_load_the_machine_gate_config_when_the_environment_lacks_it(self):
-        # Intent: DC-20261207-18. Bash and Rex shells started before the counts were exported carry none; gate.sh and
-        # run-all.sh read this machine's file, and a variable already set in the environment still wins.
-        with tempfile.TemporaryDirectory() as tmp:
-            config = Path(tmp, "gate.env")
-            config.write_text("# machine\nexport KSTYLEUI_SLOTS=14\nKSTYLEUI_PY_JOBS='8'\n" + JOBS_KEY + "=0\ntouch {0}/ran\n".format(tmp),
-                              encoding="utf-8")
-            show = ('echo "slots=${KSTYLEUI_SLOTS:-unset} jobs=${' + JOBS_KEY + ':-unset} '
-                    'py=${KSTYLEUI_PY_JOBS:-unset}"')
-            base = {key: value for key, value in os.environ.items() if key not in GATE_KEYS}
-            for command in ('source Tools/regression/run-all.sh; ' + show,
-                            'bash -c \'source Tools/regression/run-all.sh; ' + show + '\''):
-                with self.subTest(command=command):
-                    result = subprocess.run(["bash", "--noprofile", "--norc", "-c", command], cwd=REPO,
-                                            env=dict(base, KSTYLEUI_GATE_CONFIG=str(config)), capture_output=True, text=True)
-                    self.assertEqual(result.stdout.strip(), "slots=14 jobs=unset py=8", result.stderr)
-            result = subprocess.run(["bash", "--noprofile", "--norc", "-c", 'source Tools/regression/run-all.sh; ' + show],
-                                    cwd=REPO, env=dict(base, KSTYLEUI_GATE_CONFIG=str(config), KSTYLEUI_SLOTS="3"),
-                                    capture_output=True, text=True)
-            self.assertEqual(result.stdout.strip(), "slots=3 jobs=unset py=8", result.stderr)
-            self.assertFalse(Path(tmp, "ran").exists())
-
-
-    def test_the_bash_and_python_readers_of_the_machine_gate_config_agree_line_by_line(self):
-        # Intent: DC-20261207-18. run-all.sh (bash) and runner_platform.gate_config (Python) read the same file, so a
-        # line one accepts and the other rejects would give a bash gate and a Python run different slot counts.
-        sys.path.insert(0, str(REPO / "Tools" / "regression"))
-        import runner_platform
-        lines = ["export KSTYLEUI_SLOTS=14", "KSTYLEUI_PY_JOBS='8'", JOBS_KEY + "=6", JOBS_KEY + "=0",
-                 "export\tKSTYLEUI_SLOTS=5", "KSTYLEUI_SLOTS=\"14'", "KSTYLEUI_SLOTS='14\"", "  " + JOBS_KEY + "=6  # c",
-                 "export KSTYLEUI_PY_JOBS=7 # x", JOBS_KEY + '=\"6\"', JOBS_KEY + "='6'", "export  " + JOBS_KEY + "=3",
-                 "# " + JOBS_KEY + "=9", JOBS_KEY + "=abc", "OTHER=4", JOBS_KEY + "=6\t# tab comment", "KSTYLEUI_SLOTS=0",
-                 JOBS_KEY + "=+6", JOBS_KEY + "='6", JOBS_KEY + "=6'"]
-        show = 'echo "${KSTYLEUI_SLOTS:-}|${' + JOBS_KEY + ':-}|${KSTYLEUI_PY_JOBS:-}"'
-        base = {key: value for key, value in os.environ.items() if key not in GATE_KEYS}
-        with tempfile.TemporaryDirectory() as tmp:
-            config = Path(tmp, "gate.env")
-            for line in lines:
-                with self.subTest(line=line):
-                    config.write_text(line + "\n", encoding="utf-8")
-                    with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}):
-                        python = runner_platform.gate_config()
-                    result = subprocess.run(["bash", "--noprofile", "--norc", "-c", "source Tools/regression/run-all.sh; " + show],
-                                            cwd=REPO, env=dict(base, KSTYLEUI_GATE_CONFIG=str(config)),
-                                            capture_output=True, text=True)
-                    bash = {key: int(value) for key, value in zip(GATE_KEYS, result.stdout.strip().split("|")) if value}
-                    self.assertEqual(bash, python, result.stderr)
 
 
 if __name__ == "__main__":

@@ -3,9 +3,9 @@
 scripts/gate.sh starts this from the repository root. With BASE, a tool test in TOOL_TESTS runs only when its
 tool, its own file or a suite helper changed against BASE; KSTYLEUI_RELEASE=1 (the release gate) or no BASE runs
 every file. KSTYLEUI_PY_JOBS, from the environment or this machine's gate config (Tools/regression/runner_platform.py),
-sets how many files run at once, half the CPUs by default. A file in WIDE starts several processes of its own, so it
-runs alone, before the others. --skip leaves out a named file; pull request checks leave out the render comparisons,
-which the nightly run keeps.
+sets how many files run at once: by default half the CPUs, or every CPU on a GitHub-hosted runner. A file in WIDE
+starts several processes of its own, so it runs alone, before the others. --skip leaves out a named file; pull request
+checks leave out the render comparisons, which the nightly run keeps.
 """
 
 import argparse
@@ -81,9 +81,10 @@ def run_counted(folder, name):
 
 
 def default_jobs():
-    """Half the CPUs, never under 2: the suite takes no machine-wide worker slots, so the other half stays free for a
-    Lua run, the game and builders."""
-    return max(2, (os.cpu_count() or 2) // 2)
+    """Every CPU on a GitHub-hosted runner, which runs nothing else. Elsewhere half the CPUs, never under 2: the suite
+    takes no machine-wide worker slots, so the other half stays free for a Lua run, the game and builders."""
+    cpus = os.cpu_count() or 2
+    return cpus if runner_platform.hosted() else max(2, cpus // 2)
 
 
 def results(run, jobs, start):

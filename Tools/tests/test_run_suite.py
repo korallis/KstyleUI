@@ -4,6 +4,7 @@ Intent: the approved faster-gate plan. The Python suite runs one process per fil
 the tool changed, and the release gate runs every file.
 """
 
+import ast
 import os
 import re
 import subprocess
@@ -17,6 +18,7 @@ from unittest import mock
 import run_suite
 
 HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
 
 NAMES = ["test_check_pr.py", "test_crlf.py", "test_fonts.py", "test_gate.py"]
 
@@ -34,6 +36,24 @@ class SelectTest(unittest.TestCase):
 
     def test_every_tool_test_and_wide_file_names_a_file_in_the_suite(self):
         self.assertEqual([name for name in (*run_suite.TOOL_TESTS, *run_suite.WIDE) if not (HERE / name).is_file()], [])
+
+    def test_a_tool_test_runs_when_a_tools_module_it_imports_changed(self):
+        # Intent: DC-20261207-18, Codex r1: test_gate.py imported runner_platform.py, so a change to that module alone
+        # skipped a test that read it.
+        modules = {path.stem: path.relative_to(REPO).as_posix() for path in (REPO / "Tools").rglob("*.py")
+                   if "tests" not in path.parts}
+        skipped = []
+        for name in run_suite.TOOL_TESTS:
+            imported = set()
+            for node in ast.walk(ast.parse((HERE / name).read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Import):
+                    imported.update(alias.name.split(".")[0] for alias in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    imported.add(node.module.split(".")[0])
+            for module in sorted(imported & modules.keys()):
+                if not run_suite.select([name], {modules[module]: "M"})[0]:
+                    skipped.append(name + " imports " + modules[module])
+        self.assertEqual(skipped, [])
 
 
 class ScheduleTest(unittest.TestCase):
@@ -83,10 +103,14 @@ class ScheduleTest(unittest.TestCase):
 
         self.assertEqual(len(list(run_suite.results(self.NAMES, 3, start))), 4)
 
-    def test_the_suite_runs_half_the_cpus_at_once_and_never_under_two(self):
+    def test_the_suite_runs_half_the_cpus_at_once_and_every_cpu_on_a_hosted_runner(self):
         # Intent: Lee, 7 Dec 2026, "use whatever resources are available": 9 at once on this 18-CPU Mac, not a fixed 4.
-        for cpus, expected in ((18, 9), (8, 4), (3, 2), (1, 2), (None, 2)):
-            with self.subTest(cpus=cpus), mock.patch.object(run_suite.os, "cpu_count", return_value=cpus):
+        # A GitHub-hosted runner runs nothing else, so its 4 CPUs keep the 4 at once the pull request checks had.
+        hosted = {"CI": "true", "RUNNER_ENVIRONMENT": "github-hosted"}
+        for cpus, environment, expected in ((18, {}, 9), (8, {}, 4), (3, {}, 2), (1, {}, 2), (None, {}, 2), (4, hosted, 4),
+                                            (None, hosted, 2), (4, dict(hosted, RUNNER_ENVIRONMENT="self-hosted"), 2)):
+            with self.subTest(cpus=cpus, environment=environment), mock.patch.dict(os.environ, environment, clear=True), \
+                    mock.patch.object(run_suite.os, "cpu_count", return_value=cpus):
                 self.assertEqual(run_suite.default_jobs(), expected)
 
 

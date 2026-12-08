@@ -4,8 +4,9 @@
 # lint checks every file; both check that luacheck is 1.2.0 and pre-commit is 4.7.0 and, with PR_TITLE set, the pull request's wording
 # (Tools/hooks/check-pr.sh reads PR_TITLE, PR_BODY or PR_BODY_FILE, and PR_LABELS).
 # lua runs Tools/regression/run-all.sh; with no options that is --affected against the base.
-# python runs the Python suite with the venv interpreter, one process per test file, 4 at a time, leaving out a tool's
-# own tests when the tool is unchanged against the base (Tools/tests/run_suite.py). all runs lint, lua and python.
+# python runs the Python suite with the venv interpreter, one process per test file, half the CPUs at a time (every CPU on
+# a GitHub-hosted runner; KSTYLEUI_PY_JOBS sets it), leaving out a tool's own tests when the tool is unchanged against
+# the base (Tools/tests/run_suite.py). all runs lint, lua and python.
 # release is all with every Lua and Python test file and LUA cleared, so run-all.sh picks its usual interpreter; the nightly workflow runs the same.
 # A pass ends "gate passed (<group>) at <commit>" only when the working copy was clean and on that commit from start to end.
 # Environment: GATE_BASE is the base ref (default origin/staging); KSTYLEUI_PYTHON is the interpreter.

@@ -174,11 +174,6 @@ class Slots:
             self.held.pop(token).close()
 
 
-def hosted():
-    """True on a GitHub-hosted runner: a fresh machine that runs nothing else."""
-    return os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
-
-
 class MemoryPool:
     """The memory, in whole MB, this run's test files may hold at once. Each file reserves an estimate of its peak
     (reservation) and starts only while its reservation fits beside the files running, or when none runs. It counts
@@ -385,7 +380,7 @@ def hang_limit(seconds):
 
 
 def cpu_factor(windows=runner_platform.WINDOWS):
-    if sys.platform == "linux" and os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+    if sys.platform == "linux" and runner_platform.hosted():
         return 2.5
     return WINDOWS_CPU_FACTOR if windows else 1.0
 
@@ -528,7 +523,7 @@ def jobs_for(args):
     explicit = runner_platform.gate_setting("JOBS")
     if explicit is not None:
         return explicit
-    if hosted():
+    if runner_platform.hosted():
         return os.cpu_count() or 2
     count = slot_count()
     return count if count > 0 else default_slots()
@@ -583,7 +578,7 @@ def main(argv):
         jobs = min(jobs, slots.count)
     memory = make_pool()
     peaks = load_weights("peaks.json")
-    crowd = Crowd() if hosted() else None
+    crowd = Crowd() if runner_platform.hosted() else None
     print(label)
     print(("budget {0} CPU s and {1:.0f} MB per test file".format(fmt(seconds), megabytes) if measured else
            "not budgeted: CPU requires default PUC Lua 5.1.5 (_VERSION=Lua 5.1, jit=nil); LUA overrides are not budgeted") +

@@ -119,6 +119,7 @@ class PortableRunnerTest(unittest.TestCase):
         config, ran = self.folder / "gate.env", self.folder / "ran"
         config.write_text("# this Mac\n\nexport KSTYLEUI_SLOTS=12\nJOBS='7'  # quoted, with a note\nKSTYLEUI_PY_JOBS=8\n"
                           "KSTYLEUI_PY_JOBS=five\nKSTYLEUI_PY_JOBS=0\nKSTYLEUI_SLOTS = 4\nJOBS 9\nOTHER=3\nexport\n"
+                          "KSTYLEUI_SLOTS=\"4'\nKSTYLEUI_SLOTS='4\nJOBS=+6\nJOBS=6#x\n# JOBS=9\n"
                           "touch {0}\n$(touch {0})\n".format(ran), encoding="utf-8")
         read = self.runner.runner_platform.gate_config
         with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}, clear=True):
@@ -127,6 +128,16 @@ class PortableRunnerTest(unittest.TestCase):
         for unusable in (self.folder / "missing.env", self.folder):
             with self.subTest(path=unusable), mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(unusable)}, clear=True):
                 self.assertEqual(read(), {})
+
+    def test_a_whole_gate_config_keeps_the_last_good_line_for_each_key(self):
+        # Intent: DC-20261207-18, Codex r1. A line too long to be a number, for a key the reader ignores or one it reads,
+        # counts as unset instead of stopping the run; a count is written in ASCII digits, as a shell writes it; Windows
+        # line ends and a last line without one still count.
+        config, huge = self.folder / "gate.env", "9" * 5000
+        config.write_bytes("OTHER={0}\r\nKSTYLEUI_SLOTS=2\r\nKSTYLEUI_SLOTS=5\r\nJOBS=\u0663\r\nJOBS={0}\r\nKSTYLEUI_PY_JOBS=6"
+                           .format(huge).encode("utf-8"))
+        with mock.patch.dict(os.environ, {"KSTYLEUI_GATE_CONFIG": str(config)}, clear=True):
+            self.assertEqual(self.runner.runner_platform.gate_config(), {"KSTYLEUI_SLOTS": 5, "KSTYLEUI_PY_JOBS": 6})
 
     def test_python_picker_exports_the_selected_executable_without_a_cr(self):
         env = dict(os.environ, KSTYLEUI_PYTHON=sys.executable, RUNNER_SCRIPT=(REGRESSION / "run-all.sh").as_posix())
@@ -464,7 +475,7 @@ class RunAllTest(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def run_all(self, *args, lua=sys.executable, **changes):
+    def run_all(self, *args, lua=sys.executable, direct=False, **changes):
         env = {key: value for key, value in os.environ.items() if key not in ("CI", "RUNNER_ENVIRONMENT", "LUA", "TEST_TIME_BUDGET", "TEST_MEMORY_BUDGET")}
         env.update(KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", KSTYLEUI_MEMORY_MB="0",
                    KSTYLEUI_GATE_CONFIG=str(self.tmp / "no-gate.env"))
@@ -475,7 +486,8 @@ class RunAllTest(unittest.TestCase):
                 env.pop(key, None)
             else:
                 env[key] = value
-        return subprocess.run([BASH, str(self.regression / "run-all.sh"), *args], env=env, capture_output=True, text=True)
+        command = [sys.executable, "Tools/regression/run_all.py"] if direct else [BASH, str(self.regression / "run-all.sh")]
+        return subprocess.run([*command, *args], cwd=self.tmp, env=env, capture_output=True, text=True)
 
     def start_all(self, *, stdout=subprocess.PIPE, **changes):
         env = dict(os.environ, LUA=f'"{sys.executable}"', KSTYLEUI_SLOT_DIR=str(self.tmp / "slots"), KSTYLEUI_SLOTS="64", JOBS="4",
@@ -812,6 +824,19 @@ finally:
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("worker slots: 40 for every run on this machine", result.stdout)
         self.assertIn("\n40 at a time; ", result.stdout, "more slots than this machine's CPUs, so not the CPU count")
+
+    def test_run_all_sh_and_run_all_py_take_the_same_counts_from_one_gate_config(self):
+        # Intent: DC-20261207-18, Codex r1: the bash wrapper and the Python runner once read this file apart, so the
+        # same file gave a bash gate 2 slots and a direct run 5, and a long line for another key stopped both.
+        self.timed_tests(1)
+        config = self.tmp / "gate.env"
+        config.write_bytes(b"OTHER=" + b"9" * 5000 + b"\r\nKSTYLEUI_SLOTS=2\nKSTYLEUI_SLOTS=5\n")
+        for direct in (False, True):
+            with self.subTest(direct=direct):
+                result = self.run_all(direct=direct, JOBS=None, KSTYLEUI_SLOTS=None, KSTYLEUI_GATE_CONFIG=str(config))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("worker slots: 5 for every run on this machine", result.stdout)
+                self.assertIn("\n5 at a time; ", result.stdout)
 
     def test_the_memory_pool_runs_files_without_a_peak_one_at_a_time(self):
         self.timed_tests(4)

@@ -11,7 +11,7 @@ import sys
 WINDOWS = os.name == "nt"
 SLOT_LOCK_BYTES = 1
 GATE_MINIMUM = {"KSTYLEUI_SLOTS": 0, "JOBS": 1, "KSTYLEUI_PY_JOBS": 1}
-GATE_LINE = re.compile(r"(?:export\s+)?([A-Z_]+)=([\"']?)(\d+)\2(?:\s+#.*)?")
+GATE_LINE = re.compile(r"(?:export\s+)?([A-Z_]+)=([\"']?)([0-9]+)\2(?:\s+#.*)?")
 if WINDOWS:
     import msvcrt
 else:
@@ -72,6 +72,11 @@ class MemoryStatus(ctypes.Structure):
             "ullAvailExtendedVirtual")]
 
 
+def hosted():
+    """True on a GitHub-hosted runner: a fresh machine that runs nothing else."""
+    return os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+
+
 def gate_setting(key, default=None):
     """Return key as a whole number: from the environment when it is set and not empty, else from this machine's
     gate config, else default."""
@@ -84,9 +89,10 @@ def gate_setting(key, default=None):
 def gate_config():
     """Return {key: number} from KSTYLEUI_GATE_CONFIG, or ~/.config/kstyleui/gate.env when it is not set.
 
-    The file is read, never run. Only KEY=VALUE lines count, with an optional leading export, a quoted value or a
-    trailing # comment; the last good line for a key wins. A key outside GATE_MINIMUM, a value that is not a whole
-    number or is under the key's minimum, and a missing or unreadable file count as unset."""
+    The file is read, never run, and this is its only reader: run-all.sh and gate.sh leave it to the Python they start.
+    Only KEY=VALUE lines count, with an optional leading export, a quoted value or a trailing # comment; the last good
+    line for a key wins. A key outside GATE_MINIMUM, a value that is not a whole number in ASCII digits, is too long to
+    convert or is under the key's minimum, and a missing or unreadable file count as unset."""
     path = os.environ.get("KSTYLEUI_GATE_CONFIG") or os.path.join(os.path.expanduser("~"), ".config", "kstyleui", "gate.env")
     try:
         with open(path, encoding="utf-8", errors="replace") as config:
@@ -96,10 +102,14 @@ def gate_config():
     values = {}
     for line in lines:
         match = GATE_LINE.fullmatch(line.strip())
-        if not match:
+        if not match or match.group(1) not in GATE_MINIMUM:
             continue
-        key, value = match.group(1), int(match.group(3))
-        if key in GATE_MINIMUM and value >= GATE_MINIMUM[key]:
+        key = match.group(1)
+        try:
+            value = int(match.group(3))
+        except ValueError:
+            continue
+        if value >= GATE_MINIMUM[key]:
             values[key] = value
     return values
 
