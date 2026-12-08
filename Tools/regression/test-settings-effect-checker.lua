@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text or a holder that draws nothing, and certifies the same rows once they draw.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that takes the mouse, shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, or the countdown of a cooldown that does not run, and certifies the same rows once they draw.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -131,7 +131,31 @@ local function Hung(x, colour, anchor)
 		text:SetAllPoints(base)
 	end
 end
+-- Idle(start) dresses a holder with a cooldown whose countdown is in a font of size, run by start(env, timer): the game
+-- draws countdown numbers only while the cooldown runs.
+local function Idle(start, size)
+	return function(env, holder)
+		env.GetTime = function() return 100 end
+		local timer = env.CreateFrame("Cooldown", nil, holder)
+		timer:SetAllPoints(holder)
+		start(timer)
+		timer:GetCountdownFontString():SetFont("Fonts\\FRIZQT__.TTF", size, "OUTLINE")
+	end
+end
+local function Never() end
+local function Zero(timer) timer:SetCooldown(90, 0) end
+local function Ended(timer) timer:SetCooldown(50, 30) end
+local function Running(timer) timer:SetCooldown(90, 30) end
+local function Restarted(timer)
+	timer:Clear()
+	timer:SetCooldown(90, 30)
+end
 local PAIRS = {
+	{ "the countdown of a cooldown never set, in a larger font", Idle(Never, 20), Idle(Never, 12), false },
+	{ "the countdown of a cooldown set to duration 0, in a larger font", Idle(Zero, 20), Idle(Zero, 12), false },
+	{ "the countdown of a cooldown that has ended, in a larger font", Idle(Ended, 20), Idle(Ended, 12), false },
+	{ "the countdown of a running cooldown, in a larger font", Idle(Running, 20), Idle(Running, 12), true },
+	{ "the countdown of a cooldown cleared and set again, in a larger font", Idle(Restarted, 20), Idle(Restarted, 12), true },
 	{ "a blank label a shown text hangs from, moved", Hung(20, 1), Hung(0, 1), true },
 	{ "an empty frame a shown text hangs from, moved", Hung(20, 1, "frame"), Hung(0, 1, "frame"), true },
 	{ "a blank label a shown text hangs from, recoloured", Hung(0, 0.5), Hung(0, 1), false },
@@ -155,16 +179,18 @@ end
 -- recolours a box the player sees, so each judgement reaches the screen.
 local PROBE = "EffectProbe"
 
--- Probe(filled) -> a boot(saved) for a module whose blankSize row sizes a label's font and whose holderOffset row moves
--- an unnamed holder; filled gives the label text and the holder a texture.
+-- Probe(filled) -> a boot(saved) for a module whose blankSize row sizes a label's font, whose holderOffset row moves
+-- an unnamed holder and whose countdownSize row sizes a cooldown's countdown numbers; filled gives the label text, the
+-- holder a texture and the cooldown a running cooldown, where the empty probe's was cleared.
 local function Probe(filled)
 	return function(saved)
 		local env, K = W.New({ saved = saved, setup = function(e) e.SetCallLog(false) end })
-		K.Store.RegisterDefaults(PROBE, { tint = 0.2, blankSize = 12, holderOffset = 0 })
+		K.Store.RegisterDefaults(PROBE, { tint = 0.2, blankSize = 12, holderOffset = 0, countdownSize = 12 })
 		K.Options.Register(PROBE, {
 			{ type = "slider", key = "tint", label = "Tint", help = "Box tint.", min = 0, max = 1, step = 0.1 },
 			{ type = "slider", key = "blankSize", label = "Label size", help = "Label font size.", min = 8, max = 30, step = 1 },
 			{ type = "slider", key = "holderOffset", label = "Holder offset", help = "Holder offset.", min = -20, max = 20, step = 1 },
+			{ type = "slider", key = "countdownSize", label = "Countdown size", help = "Countdown size.", min = 8, max = 30, step = 1 },
 		})
 		local box = env.CreateFrame("Frame", nil, K.Scale.Root())
 		box:SetSize(100, 100)
@@ -176,6 +202,10 @@ local function Probe(filled)
 		local holder = env.CreateFrame("Frame", nil, box)
 		holder:SetSize(40, 20)
 		if filled then holder:CreateTexture(nil, "ARTWORK"):SetColorTexture(1, 1, 1, 1) end
+		local timer = env.CreateFrame("Cooldown", nil, box)
+		timer:SetAllPoints(box)
+		timer:SetCooldown(1, 30)
+		if not filled then timer:Clear() end
 		local function Apply()
 			local values = K.Store.Module(PROBE)
 			fill:SetColorTexture(values.tint, values.tint, values.tint, 1)
@@ -183,6 +213,7 @@ local function Probe(filled)
 			label:SetText(filled and "Probe" or "")
 			holder:ClearAllPoints()
 			holder:SetPoint("BOTTOM", box, "BOTTOM", values.holderOffset, 0)
+			timer:GetCountdownFontString():SetFont("Fonts\\FRIZQT__.TTF", values.countdownSize, "OUTLINE")
 		end
 		K.Callbacks.Register("SettingChanged", PROBE, function(_, module) if module == PROBE then Apply() end end)
 		Apply()
@@ -196,12 +227,12 @@ for _, resolved in ipairs({ false, true }) do
 	for _, filled in ipairs({ false, true }) do
 		local label = (filled and "filled" or "empty") .. " probe, resolved=" .. tostring(resolved)
 		local result = Effect.Judge({ module = PROBE, label = label, boot = Probe(filled), resolved = resolved or nil,
-			control = "tint", keys = { "blankSize", "holderOffset" } })
+			control = "tint", keys = { "blankSize", "holderOffset", "countdownSize" } })
 		judged = judged + 1
 		if not (result.control and result.control.acts) then
 			problems[#problems + 1] = label .. ": the visible tint control does not act"
 		end
-		for _, key in ipairs({ "blankSize", "holderOffset" }) do
+		for _, key in ipairs({ "blankSize", "holderOffset", "countdownSize" }) do
 			local verdict = result.keys[key]
 			if not verdict then
 				problems[#problems + 1] = label .. ": " .. key .. " was not judged"
