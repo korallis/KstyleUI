@@ -1104,11 +1104,13 @@ local function OnAgainInsideGiveBack(mode)
 end
 
 -- Another addon's hook on a held button's SetNormalFontObject switches the window's skin back on when the skin gives
--- that slot back, before the rest of the give-back runs: the quest log's Track button, and the character sheet's
--- Equip button, whose skin has no switch handler of its own. The button ends dressed: its normal font the skin's, and
--- its label in one face at rest and under the pointer.
+-- that slot back, before the rest of the give-back runs: the quest log's Track button, the character sheet's Equip
+-- button, whose skin has no switch handler of its own, and the ready check's Ready button, whose label the skin styles
+-- directly, with no sweep hook to repaint it. The button ends dressed: its normal font the skin's, and its label in
+-- one face at rest and under the pointer.
 local function OnAgainInsideSlotWrite(mode)
-	for _, case in ipairs({ { key = "worldmap", skin = "questLog", path = TRACK }, { key = "character", skin = "character" } }) do
+	for _, case in ipairs({ { key = "worldmap", skin = "questLog", path = TRACK }, { key = "character", skin = "character" },
+		{ key = "readycheck", skin = "readyCheck", path = "ReadyCheckListenerFrame.YesButton" } }) do
 		local ctx = Open(case.key, mode, { windowMetrics = false })
 		local entry = case.path and Find(ctx, case.path) or Held(ctx, function(row)
 			return row.highlight ~= nil
@@ -1162,6 +1164,61 @@ local function OnAgainInsideOnlySlotWrite(mode)
 		.. " give-back, then off again: the normal font is " .. tostring(button:GetNormalFontObject():GetName()) .. " and the label draws in "
 		.. Face(button:GetFontString()))
 	Clean(ctx)
+end
+
+-- Another addon gives a character sheet button a new label and moves the old one to UIParent, and the old label's
+-- GetParent hook raises once as the skin goes off and moves its hold. The next sync, another window's switch, gives
+-- the old label Blizzard's font as well as the new one.
+local function HandoffGetterRaisesOnce(mode)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)[1]
+	local new = NewLabel(ctx, entry.button, entry.label:GetText(), entry.row.normal)
+	entry.button:SetFontString(new)
+	entry.label:SetParent(ctx.env.UIParent)
+	entry.label:Show()
+	local raised = false
+	ctx.env.hooksecurefunc(entry.label, "GetParent", function()
+		if not raised then
+			raised = true
+			error("another addon's GetParent hook")
+		end
+	end)
+	local what = "a GetParent hook on the old label that raises once as the hold moves"
+	local ok, err = pcall(Switch, ctx, "character", false)
+	check(ok and raised, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err) .. ", hook raised " .. tostring(raised))
+	Switch(ctx, "friends", false)
+	Switch(ctx, "friends", true)
+	local normal = Fonts.Font(ctx.env, entry.row.normal)
+	check(Face(entry.label) == Face(normal) and not IsSkinFace(entry.label), ctx.label .. "|" .. what .. ", then the next sync: the old label draws in "
+		.. Face(entry.label) .. ", Blizzard's normal font is " .. Face(normal))
+	Draws(ctx, { button = entry.button, label = new, path = entry.path }, what .. ", the new label", Blizzard(ctx, entry))
+end
+
+-- A new character sheet button's GetNormalFontObject hook raises once, before the sweep has taken its label. When the
+-- window opens again, the label takes the skin's face and the button the skin's state fonts.
+local function SweepRetriesUntrackedLabel(mode)
+	local ctx = Open("character", mode, { windowMetrics = false })
+	local button = ctx.env.CreateFrame("Button", nil, ctx.env.CharacterFrame)
+	button:SetFontString(NewLabel(ctx, button, "Extra action"))
+	button:SetNormalFontObject(Fonts.Font(ctx.env, "GameFontNormal"))
+	button:SetHighlightFontObject(Fonts.Font(ctx.env, "GameFontHighlight"))
+	local raised = false
+	ctx.env.hooksecurefunc(button, "GetNormalFontObject", function()
+		if not raised then
+			raised = true
+			error("another addon's font query hook")
+		end
+	end)
+	Hide(ctx)
+	Show(ctx)
+	check(raised and not ctx.ns.Style.IsSwept(button:GetFontString()), ctx.label .. ": the hook raised " .. tostring(raised)
+		.. " before the sweep took the label: " .. tostring(not ctx.ns.Style.IsSwept(button:GetFontString())))
+	Hide(ctx)
+	Show(ctx)
+	check(IsSkinFace(button:GetFontString()) and IsSkinFont(button:GetNormalFontObject()), ctx.label .. ": the window opened again; the label draws in "
+		.. Face(button:GetFontString()) .. " and the normal font is " .. tostring(button:GetNormalFontObject():GetName()))
 end
 
 -- Another addon replaces a character sheet button's label, keeps the old one shown, and hooks the old label's GetParent
@@ -1750,6 +1807,8 @@ for _, mode in ipairs(MODES) do
 	OnAgainInsideGiveBack(mode)
 	OnAgainInsideSlotWrite(mode)
 	OnAgainInsideOnlySlotWrite(mode)
+	HandoffGetterRaisesOnce(mode)
+	SweepRetriesUntrackedLabel(mode)
 	SetterRaisesOnceBeforeWriting(mode)
 	ProfileChangeHookRaises(mode)
 	PointerLeavesMovedLabel(mode)
@@ -1774,4 +1833,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 49 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 51 cases in each of " .. #MODES .. " harness modes")
