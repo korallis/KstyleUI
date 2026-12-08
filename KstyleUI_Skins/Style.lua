@@ -325,15 +325,25 @@ local function HasStateFonts(held)
 	return true
 end
 
-local function GiveBackStateFonts(text, held)
-	local button, blizzard = held.button, held.blizzard
+local function ShownBlizzardFont(text, held)
+	local shown = text:GetFontObject()
 	for _, state in ipairs(BUTTON_STATES) do
-		local font = blizzard[state.key]
-		if font and button[state.get](button) ~= font then
+		if shown == held.fonts[state.key] then
+			return held.blizzard[state.key] or held.blizzard.normal
+		end
+	end
+	return shown
+end
+
+local function GiveBackStateFonts(text, held)
+	local button = held.button
+	local shown = ShownBlizzardFont(text, held)
+	for _, state in ipairs(BUTTON_STATES) do
+		local font = held.blizzard[state.key]
+		if font and button[state.get](button) == held.fonts[state.key] then
 			button[state.set](button, font)
 		end
 	end
-	local shown = button:IsEnabled() == false and blizzard.disabled or blizzard.normal
 	if shown then
 		text:SetFontObject(shown)
 	end
@@ -353,13 +363,13 @@ local function FollowBlizzardFont(held, state, font)
 		return
 	end
 	held.blizzard[state.key] = font
-	if IsOn(held.root) then
+	if IsOn(held.owner) then
 		Install(held, state)
 	end
 end
 
-local function HoldButtonFont(text, button, root)
-	local held = { button = button, root = root, fonts = NewStateFonts(), blizzard = ButtonFonts(button) }
+local function HoldButtonFont(text, button, owner)
+	local held = { button = button, owner = owner, fonts = NewStateFonts(), blizzard = ButtonFonts(button) }
 	stateFonts[text] = held
 	for _, state in ipairs(BUTTON_STATES) do
 		if held.blizzard[state.key] then
@@ -402,18 +412,30 @@ local function FitButtonFont(text)
 	if not button or type(CreateFont) ~= "function" or not TakesStateFonts(button) then
 		return
 	end
-	local root = RootOf(button)
-	if root and IsOn(root) then
+	local owner = RootOf(button)
+	if owner and IsOn(owner) then
 		unowned[text] = nil
-		HoldButtonFont(text, button, root)
+		HoldButtonFont(text, button, owner)
 	else
 		unowned[text] = button
 	end
 end
 
-function Style.Text(text, role, colorName, size)
+local function LabelOff(text)
 	local held = stateFonts[text]
-	if held and not IsOn(held.root) then
+	if held then
+		return not IsOn(held.owner)
+	end
+	local button = ButtonOf(text)
+	if not button or not TakesStateFonts(button) then
+		return false
+	end
+	local owner = RootOf(button)
+	return owner ~= nil and not IsOn(owner)
+end
+
+function Style.Text(text, role, colorName, size)
+	if LabelOff(text) then
 		return text
 	end
 	if role then
@@ -627,8 +649,7 @@ end
 local caps = setmetatable({}, WEAK)
 
 local function PaintSwept(text, entry)
-	local held = stateFonts[text]
-	if entry.busy or held and not IsOn(held.root) then
+	if entry.busy or LabelOff(text) then
 		return
 	end
 	entry.busy = true
@@ -651,7 +672,7 @@ local function PaintSwept(text, entry)
 end
 
 local function RecolorSwept(text, entry, r, g, b)
-	if entry.busy then
+	if entry.busy or LabelOff(text) then
 		return
 	end
 	if r == nil or IsBlizzardYellow(r, g, b) then
@@ -678,7 +699,7 @@ local function OnSweptColor(text, r, g, b)
 end
 
 local function SweepText(text, otherAddon)
-	if swept[text] or roles[text] then
+	if swept[text] or roles[text] or LabelOff(text) then
 		return false
 	end
 	local path, size, flags = text:GetFont()
@@ -732,7 +753,7 @@ end
 
 local function SweepAgainOnShow(frame)
 	local entry = swept[frame]
-	if entry and (not entry.active or entry.active()) then
+	if entry and (owners[frame] == nil or IsOn(frame)) then
 		Style.Sweep(frame, { skip = entry.skip })
 	end
 end
@@ -748,7 +769,7 @@ function Style.Sweep(frame, opts)
 		return 0
 	end
 	if opts.onShow and not Forbidden(frame) and type(frame.HookScript) == "function" and not swept[frame] then
-		swept[frame] = { skip = opts.skip, active = opts.active }
+		swept[frame] = { skip = opts.skip }
 		frame:HookScript("OnShow", SweepAgainOnShow)
 	end
 	if opts.onShow and opts.active and not Forbidden(frame) then
@@ -765,9 +786,10 @@ function Style.Own(frame, active)
 		end
 	end
 	table.insert(owners[frame], active)
-	for text in pairs(unowned) do
-		FitButtonFont(text)
+	for _, held in pairs(stateFonts) do
+		held.owner = RootOf(held.button)
 	end
+	Style.SyncButtonFonts()
 end
 
 function Style.IsSwept(text)
@@ -780,8 +802,7 @@ function Style.KeepPitch(text)
 end
 
 function Style.MetricText(text, title, cap)
-	local held = stateFonts[text]
-	if held and not IsOn(held.root) then
+	if LabelOff(text) then
 		return
 	end
 	local role = roles[text]
@@ -803,7 +824,7 @@ function Style.MetricText(text, title, cap)
 	if type(text.SetSpacing) == "function" then
 		text:SetSpacing(cap and 0 or math.max(0, Widgets.Snap(text, 16 * K.Theme.FontScale()) - Widgets.LineHeight(text)))
 	end
-	held = stateFonts[text]
+	local held = stateFonts[text]
 	if held then
 		MatchStateFonts(text, held)
 	end
@@ -811,7 +832,7 @@ end
 
 function Style.SyncButtonFonts()
 	for text, held in pairs(stateFonts) do
-		local on = IsOn(held.root)
+		local on = IsOn(held.owner)
 		if on and not HasStateFonts(held) then
 			local entry = swept[text]
 			if entry then

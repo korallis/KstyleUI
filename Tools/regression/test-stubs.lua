@@ -492,6 +492,16 @@ do
 	assert(fs:GetNumLines() == 3, "a break and a wrap together")
 end
 
+-- IsEnabled answers a secret while a test gives the button the ButtonState secret aspect, and a plain value otherwise.
+do
+	local e = Stubs.NewEnv()
+	local button = e.CreateFrame("Button", nil, e.UIParent)
+	button:Disable()
+	assert(not e.issecretvalue(button:IsEnabled()) and button:IsEnabled() == false, "IsEnabled is plain without the aspect")
+	button._secretButtonState = true
+	assert(e.issecretvalue(button:IsEnabled()), "IsEnabled is a secret under the ButtonState aspect")
+end
+
 -- A button swaps its label into the font of its state, and by default runs none of the label's Lua hooks on the way
 -- (stateFontHooks true runs them). Each mode's control: the label takes the state font, and the hook count says
 -- which rule ran.

@@ -944,7 +944,14 @@ end
 function Object:Enable() setEnabled(self, true) end
 function Object:Disable() setEnabled(self, false) end
 function Object:SetEnabled(enabled) setEnabled(self, enabled) end
-function Object:IsEnabled() return self._enabled end
+-- Forever answers IsEnabled with a secret while the button has the ButtonState secret aspect
+-- (SimpleButtonAPIDocumentation.lua:259, SecretReturnsForAspect); a test sets button._secretButtonState to model it.
+function Object:IsEnabled()
+	if self._secretButtonState then
+		return newSecret(self._enabled)
+	end
+	return self._enabled
+end
 
 -- LockHighlight holds a button in its highlight state, and its label in the highlight font, until UnlockHighlight.
 -- IsHighlightLocked answers whether it is held.
