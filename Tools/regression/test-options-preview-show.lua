@@ -1,4 +1,4 @@
--- test-options-preview-show.lua: a settings preview catches up as it shows, once and only when it shows (DC-20261207-9, interrogate round 9). The window opened again on another page does no work on the old screen map; a targeted open lands on its row in one measurement and one draw; the Cooldowns preview shows a size or profile change made while the UI was hidden as the UI returns, and opened again on Cooldowns after combat started draws once, while opened on General it draws nothing; a refresh that fails, or a box that fails to paint, is not counted as drawn, so the next comparison draws it; a preview with no model, Action Bars, shows a profile switched while the UI was hidden as it returns; the Cooldowns preview built on a plain frame, as the render gallery does, follows combat without errors.
+-- test-options-preview-show.lua: a settings preview catches up as it shows, once and only when it shows (DC-20261207-9, interrogate round 9). The window opened again on another page does no work on the old screen map; a targeted open lands on its row in one measurement and one draw; the Cooldowns preview shows a size or profile change made while the UI was hidden as the UI returns, and opened again on Cooldowns after combat started draws once, while opened on General it draws nothing; a refresh that fails, in any pass of the fit, or a box that fails to paint, is not counted as drawn, so the next comparison draws it; a preview with no model, Action Bars, shows a profile switched while the UI was hidden as it returns; the Cooldowns preview built on a plain frame, as the render gallery does, follows combat without errors.
 local Lib = dofile("Tools/regression/preview_follow_lib.lua")
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local O = dofile("Tools/regression/options_env.lua")
@@ -115,6 +115,33 @@ do
 	local repaired = Lib.Content(view.pane)
 	view.Fresh()
 	assert(repaired == Lib.Content(view.pane), "the next comparison paints the map a box failed to paint, as a fresh open does")
+end
+
+-- A refresh that fails in the last passes of the fit, after the first pass drew: Bigger previews switched on fits the
+-- preview again, and every snug pass throws. Each failure is reported, and the next comparison draws the preview as a
+-- fresh open does.
+for _, page in ipairs({ "Nameplates", "General", "Elements" }) do
+	local view = Lib.Open(page)
+	local K, frame = view.K, view.pane.current
+	local refresh, drew, failed = frame.Refresh, 0, 0
+	frame.Refresh = function(...)
+		if debug.traceback("", 2):find("in function 'Snug'", 1, true) then
+			failed = failed + 1
+			error("a snug pass that fails for the test", 0)
+		end
+		drew = drew + 1
+		return refresh(...)
+	end
+	K.Options.Write("OptionsPresentation", "preview", not K.Options.Read("OptionsPresentation", "preview"))
+	view.Settle()
+	frame.Refresh = refresh
+	local label = page .. ", the snug passes failed"
+	assert(drew >= 1 and failed >= 1, label .. ": positive control: an earlier pass drew and the snug passes failed, " .. drew .. " drew and " .. failed .. " failed")
+	assert(K.ErrorCount() == failed, label .. ": positive control: each failure is reported once, " .. K.ErrorCount() .. " reports of " .. failed)
+	view.ns.Changed()
+	local repaired = Lib.Content(view.pane) .. "\n" .. Lib.Fit(view.pane)
+	view.Fresh()
+	assert(repaired == Lib.Content(view.pane) .. "\n" .. Lib.Fit(view.pane), label .. ": the next comparison draws and fits the preview as a fresh open does")
 end
 
 -- A preview with no model, Action Bars: a profile switched while the UI is hidden, to one that shows other keybinds,
