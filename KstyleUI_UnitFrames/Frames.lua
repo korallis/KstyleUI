@@ -236,116 +236,160 @@ local function RefreshKind(kind, instant)
 	ns.CastBars.Refresh(kind)
 end
 
-local DRAW_METHODS = { "SetUnit", "Show" }
+local DRAW_METHODS = { "SetOwner", "SetUnit", "Show" }
+local CANNOT_ASK_IS_OWNED = { "GameTooltip:IsOwned", "the GameTooltip type's IsOwned" }
+local CANNOT_TELL_OWNER = { "GameTooltip:IsOwned", "the GameTooltip type's IsOwned", "GameTooltip:GetOwner" }
+local CANNOT_CLOSE = { "GameTooltip:FadeOut", "GameTooltip:Hide", "the GameTooltip type's Hide" }
+local OPENS_NOTHING = "unit frames open no unit tooltip until it is back"
 
 local loggedMissing = {}
-local function LogMissing(names, consequence)
-	if not names then
-		return
+local function LogMissing(name, consequence)
+	if not loggedMissing[name] then
+		loggedMissing[name] = true
+		Log(name .. " is missing; " .. consequence)
 	end
+end
+
+local function LogEachMissing(names, consequence)
 	for _, name in ipairs(names) do
-		if not loggedMissing[name] then
-			loggedMissing[name] = true
-			Log(name .. " is missing; " .. consequence)
-		end
+		LogMissing(name, consequence)
 	end
 end
 
-local function Append(list, item)
-	list = list or {}
-	list[#list + 1] = item
-	return list
+local function Method(tooltip, name)
+	local method = tooltip[name]
+	return type(method) == "function" and method or nil
 end
 
-local function HasMethod(name)
-	return type(GameTooltip[name]) == "function"
+local function TypeMethod(tooltip, name)
+	local meta = getmetatable(tooltip)
+	local methods = type(meta) == "table" and meta.__index
+	local method = type(methods) == "table" and methods[name]
+	return type(method) == "function" and method or nil
+end
+
+local function OwnedBy(tooltip, frame)
+	local isOwned = Method(tooltip, "IsOwned")
+	if isOwned then
+		return isOwned(tooltip, frame)
+	end
+	isOwned = TypeMethod(tooltip, "IsOwned")
+	if isOwned then
+		LogMissing("GameTooltip:IsOwned", "unit frames check the owner through the GameTooltip type's own IsOwned")
+		return isOwned(tooltip, frame)
+	end
+	local getOwner = Method(tooltip, "GetOwner")
+	if getOwner then
+		LogEachMissing(CANNOT_ASK_IS_OWNED, "unit frames check the owner with GetOwner")
+		return getOwner(tooltip) == frame
+	end
+	LogEachMissing(CANNOT_TELL_OWNER, "unit frames leave GameTooltip as it is")
+	return nil
+end
+
+local function Closer(tooltip)
+	return Method(tooltip, "FadeOut") or Method(tooltip, "Hide") or TypeMethod(tooltip, "Hide")
+end
+
+local function CanAnchor()
+	return type(GameTooltip_SetDefaultAnchor) == "function" and type(GameTooltip) == "table"
+		and Method(GameTooltip, "SetOwner") ~= nil
+end
+
+local function CanDraw()
+	return CanAnchor() and Method(GameTooltip, "SetUnit") ~= nil and Method(GameTooltip, "Show") ~= nil
 end
 
 local function MissingToDraw()
-	local missing = nil
+	local missing = {}
 	if type(GameTooltip_SetDefaultAnchor) ~= "function" then
-		missing = Append(missing, "GameTooltip_SetDefaultAnchor")
+		missing[#missing + 1] = "GameTooltip_SetDefaultAnchor"
 	end
 	if type(GameTooltip) ~= "table" then
-		return Append(missing, "GameTooltip")
+		missing[#missing + 1] = "GameTooltip"
+		return missing
 	end
 	for _, method in ipairs(DRAW_METHODS) do
-		if not HasMethod(method) then
-			missing = Append(missing, "GameTooltip:" .. method)
+		if not Method(GameTooltip, method) then
+			missing[#missing + 1] = "GameTooltip:" .. method
 		end
 	end
 	return missing
 end
 
-local function MissingToClose()
+local function MissingToOpen()
+	local missing = MissingToDraw()
 	if type(GameTooltip) ~= "table" then
-		return { "GameTooltip" }
+		return missing
 	end
-	local missing = nil
-	if not (HasMethod("IsOwned") or HasMethod("GetOwner")) then
-		missing = Append(missing, "GameTooltip:IsOwned and GameTooltip:GetOwner")
-	end
-	if not (HasMethod("FadeOut") or HasMethod("Hide")) then
-		missing = Append(missing, "GameTooltip:FadeOut and GameTooltip:Hide")
+	if not Method(GameTooltip, "GetOwner") then
+		missing[#missing + 1] = "GameTooltip:GetOwner"
 	end
 	return missing
 end
 
-local function OwnsTooltip(button)
-	if HasMethod("IsOwned") then
-		return GameTooltip:IsOwned(button)
-	end
-	return GameTooltip:GetOwner() == button
-end
-
-local function CloseTooltip()
-	if HasMethod("FadeOut") then
-		GameTooltip:FadeOut()
-	else
-		LogMissing({ "GameTooltip:FadeOut" }, "unit frame tooltips close without fading")
-		GameTooltip:Hide()
+local function Close(tooltip)
+	Closer(tooltip)(tooltip)
+	if not Method(tooltip, "FadeOut") then
+		LogMissing("GameTooltip:FadeOut", "unit frame tooltips close without fading")
+		if not Method(tooltip, "Hide") then
+			LogMissing("GameTooltip:Hide", "unit frame tooltips close through the GameTooltip type's own Hide")
+		end
 	end
 end
 
+local drawnOn, drawnFor
 local function HideUnitTooltip(button)
 	button.UpdateTooltip = nil
-	local cannotClose = MissingToClose()
-	if cannotClose then
-		LogMissing(cannotClose, "a unit frame tooltip stays until another tooltip replaces it")
-	elseif OwnsTooltip(button) then
-		CloseTooltip()
+	if type(GameTooltip) ~= "table" then
+		LogMissing("GameTooltip", OPENS_NOTHING)
 	end
+	if not drawnOn then
+		return
+	end
+	local owned = OwnedBy(drawnOn, drawnFor)
+	if owned == nil then
+		return
+	end
+	if not owned then
+		drawnOn, drawnFor = nil, nil
+		return
+	end
+	if not Closer(drawnOn) then
+		return LogEachMissing(CANNOT_CLOSE, "a unit frame tooltip stays until another tooltip replaces it")
+	end
+	local tooltip = drawnOn
+	drawnOn, drawnFor = nil, nil
+	Close(tooltip)
 end
 
 local RefreshUnitTooltip
 local function DrawUnitTooltip(button)
 	GameTooltip_SetDefaultAnchor(GameTooltip, button)
-	if GameTooltip:SetUnit(button.unit) then
+	if GameTooltip:SetUnit(button.unit, button.hideStatusOnTooltip) then
 		GameTooltip:Show()
-		button.UpdateTooltip = RefreshUnitTooltip
+		button.UpdateTooltip, drawnOn, drawnFor = RefreshUnitTooltip, GameTooltip, button
 	else
-		button.UpdateTooltip = nil
+		button.UpdateTooltip, drawnOn, drawnFor = nil, nil, nil
 	end
 end
 
 function RefreshUnitTooltip(button)
-	local cannotDraw = MissingToDraw()
-	if not cannotDraw then
+	if CanDraw() then
 		return DrawUnitTooltip(button)
 	end
-	LogMissing(cannotDraw, "unit frame tooltips close instead of refreshing")
-	local cannotClose = MissingToClose()
-	if cannotClose then
-		return LogMissing(cannotClose, "a unit frame tooltip keeps its lines until it can refresh")
+	if not CanAnchor() then
+		return LogEachMissing(MissingToDraw(), "a unit frame tooltip keeps its last lines until it is back")
 	end
-	HideUnitTooltip(button)
+	GameTooltip_SetDefaultAnchor(GameTooltip, button)
+	button.UpdateTooltip, drawnOn, drawnFor = nil, nil, nil
+	LogEachMissing(MissingToDraw(), "a unit frame tooltip closes instead of refreshing")
 end
 
 local function ShowUnitTooltip(button)
-	local cannotDraw, cannotClose = MissingToDraw(), MissingToClose()
-	if cannotDraw or cannotClose then
-		LogMissing(cannotDraw, "unit frames show no tooltip")
-		return LogMissing(cannotClose, "unit frames show no tooltip they could not close")
+	local missing = MissingToOpen()
+	if #missing > 0 then
+		return LogEachMissing(missing, OPENS_NOTHING)
 	end
 	DrawUnitTooltip(button)
 end
@@ -372,13 +416,10 @@ local function OnEnter(button)
 end
 
 local function OnLeave(button)
-	local opened = button.tip
 	hovered, button.tip = nil, nil
 	button.view.hovered = false
 	Frames.Edge(button.view)
-	if opened then
-		HideUnitTooltip(button)
-	end
+	HideUnitTooltip(button)
 end
 
 local function Poll(uf)
