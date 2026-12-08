@@ -1,4 +1,4 @@
--- test-skins-closed-in-combat.lua: every stand-in window draws its whole skin however a player opens it: first opened, opened in combat and closed before combat ends then opened again, or its inner frames shown after the window; a second loot roll or popup left open, or brought back with the UI after combat, takes its skin and draws it; and the registry redraws a window on show only while its skin is on. In game a texture anchored while it is hidden is not drawn, and a skin applied to a closed window at the end of combat left close glyphs, chevrons, dividers, bar glass and Legacy's solid panel and gems undrawn (DC-20261207-19 reviews r1 and r2).
+-- test-skins-closed-in-combat.lua: every stand-in window draws its whole skin however a player opens it: first opened, opened in combat and closed before combat ends then opened again, its inner frames shown after the window, or a page, tab or panel hidden when the skin applied chosen later; a second loot roll or popup left open, or brought back with the UI after combat, takes its skin and draws it; and the registry redraws a window on show only while its skin is on. In game a texture anchored while it is hidden is not drawn, and a skin applied to a closed window at the end of combat left close glyphs, chevrons, dividers, bar glass and Legacy's solid panel and gems undrawn (DC-20261207-19 reviews r1 and r2).
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local S = Windows.S
 local W = S.W
@@ -95,6 +95,54 @@ local function Opened(spec, sequence)
 	return #Undrawn(B, parts)
 end
 
+-- HiddenInside(frames) -> the frames under frames that are hidden while every frame above them shows: the pages, tabs
+-- and panels a player can show inside an open window.
+local function HiddenInside(frames)
+	local hidden = {}
+	local function Collect(frame)
+		for _, child in ipairs({ frame:GetChildren() }) do
+			if child:IsShown() then Collect(child) else hidden[#hidden + 1] = child end
+		end
+	end
+	for _, frame in ipairs(frames) do Collect(frame) end
+	return hidden
+end
+
+-- Path(frame) -> the frame's names up to UIParent, for a failure message.
+local function Path(frame)
+	local names = {}
+	while frame and frame:GetName() ~= "UIParent" do
+		names[#names + 1] = frame:GetName() or frame:GetObjectType()
+		frame = frame:GetParent()
+	end
+	return table.concat(names, " in ")
+end
+
+-- ShownInside(spec) opens the window as a player does, then shows each frame inside it that was hidden when the skin
+-- applied, one at a time, as choosing a page or tab does; each must draw the skin's parts under it.
+local function ShownInside(spec)
+	local B, parts
+	local env, K = S.New({ before = function(e)
+		B = S.Blizzard(e)
+		parts = select(2, Windows.Build(spec.key, e, B))
+		Close(parts)
+	end })
+	K.Modules.Enable("Skins")
+	if spec.addon then S.LoadAddOn(env, spec.addon) end
+	for _, frame in ipairs(parts.show) do S.Show(frame) end
+	env.RunTimers()
+	W.Settle(env)
+	for _, inside in ipairs(HiddenInside(parts.show)) do
+		S.Show(inside)
+		env.RunTimers()
+		W.Settle(env)
+		local undrawn = #Undrawn(B, { show = { inside } })
+		Check(undrawn == 0, spec.key .. ": " .. Path(inside) .. ", shown after the window opened, has " .. undrawn .. " undrawn skin textures")
+		inside:Hide()
+	end
+	Check(#env._errors == 0, spec.key .. " inner frames: " .. tostring(env._errors[1]))
+end
+
 -- Two loot rolls or two popups open in combat and the first closed before combat ends: the skin styles all four of its
 -- frames, Blizzard fills the lowest free one first, so the second still shows. With hideUI the whole UI is hidden when
 -- combat ends (Alt+Z) and shown again after, so the second comes back with the first still closed (DC-20261207-19 r2).
@@ -143,6 +191,7 @@ for _, spec in ipairs(Windows.LIST) do
 			local undrawn = Opened(spec, sequence)
 			Check(undrawn == 0, spec.key .. " (" .. sequence .. "): " .. undrawn .. " of the skin's shown textures have no valid rect")
 		end
+		ShownInside(spec)
 	end
 end
 
