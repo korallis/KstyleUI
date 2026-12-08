@@ -149,6 +149,7 @@ local function PaintCard(card)
 	if state.gemSize ~= gemSize then
 		state.gemSize = gemSize
 		K.Widgets.Size(state.gem, gemSize, gemSize)
+		K.Widgets.Point(state.gem, "CENTER", state.gemAnchor, "CENTER")
 	end
 	if card.Level then
 		Ink(card.Level, earned and "plaqueFill" or "white")
@@ -191,7 +192,7 @@ local function DressCard(card)
 	end
 	state.gem = card:CreateTexture(nil, "ARTWORK")
 	state.gem:SetTexture((Tokens.Texture("diamond")))
-	state.gem:SetPoint("CENTER", Parts.IsTexture(card.LevelSquare) and card.LevelSquare or card, "CENTER")
+	state.gemAnchor = Parts.IsTexture(card.LevelSquare) and card.LevelSquare or card
 	cards[card] = state
 	if type(card.Refresh) == "function" then
 		hooksecurefunc(card, "Refresh", RepaintCard)
