@@ -1360,6 +1360,12 @@ function CastBars.Lined(kind)
 	return lined
 end
 
+function CastBars.IconRoom(kind)
+	local room = false
+	Each(kind, function(cb) room = room or cb.iconRoom == true and Enabled(cb) end)
+	return room
+end
+
 local function Listen(cb)
 	local owner = Owner(cb)
 	K.Events.UnregisterAll(owner)

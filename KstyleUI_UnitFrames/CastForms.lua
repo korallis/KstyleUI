@@ -226,6 +226,7 @@ CastForms.ShowLock = ShowLock
 
 local function LayoutLine(cb, width, height, column)
 	cb.geometry = { line = true }
+	cb.iconRoom = false
 	cb.iconFrame:Hide()
 	cb.chrome:SetShadow(false)
 	cb.chrome:SetShown(false)
@@ -287,7 +288,8 @@ local function LayoutCaption(cb, width, height)
 	local lead = 0
 	local base, own = inside and math.min(CAPTION_BAR.inside, height) or height, Settings.Value(cb.kind, "castbarIconSize")
 	local side = Snap(cb, own > 0 and math.min(own, base) or base)
-	if Settings.Value(cb.kind, "castbarIcon") and side + Snap(cb, CAPTION_ICON_GAP) < width then
+	cb.iconRoom = side + Snap(cb, CAPTION_ICON_GAP) < width
+	if Settings.Value(cb.kind, "castbarIcon") and cb.iconRoom then
 		lead = side + Snap(cb, CAPTION_ICON_GAP)
 		cb.geometry.icon = { x = cb.iconRight and width - side or 0, y = own > 0 and (inside and height - (base + side) / 2 or (base - side) / 2) or inside and height - side or 0, w = side, h = side }
 		Place(cb, cb.iconFrame, cb.geometry.icon, Nudge(cb, "castbarIcon"))
@@ -398,7 +400,8 @@ local function LayoutMedal(cb, width, height, column)
 	local clear = fit and cb.inline == true and medal and math.max(0, medal.w * RING_CLEAR - edge) or 0
 	local medalLeft = clear > 0 and spec.side == "LEFT"
 	local barW, barH = math.max(0, width - 2 * edge - clear), math.max(0, height - 2 * MEDAL_INSET)
-	local icon = cb.inline == true and Settings.Value(cb.kind, "castbarIcon") == true and barH > 0
+	cb.iconRoom = cb.inline == true and barH > 0
+	local icon = cb.iconRoom and Settings.Value(cb.kind, "castbarIcon") == true
 	local right = icon and spec.side == "LEFT"
 	if icon then
 		barW = math.max(0, barW - barH - MEDAL_INSET)
@@ -465,6 +468,7 @@ function CastForms.Layout(cb, width, height)
 	cb.chrome:SetShadow(true)
 	cb.chrome:SetShown(true)
 	cb.bar:SetSparkShown(Settings.Value(cb.kind, "castbarSpark"))
+	cb.iconRoom = true
 	local g = CastForms.Geometry(width, height, Settings.Value(cb.kind, "castbarIcon"), Settings.Value(cb.kind, "castbarTimer"), Settings.FontSize(cb.kind, "cast"), column, cb.iconRight, Settings.Value(cb.kind, "castbarIconSize"))
 	cb.geometry = g
 	if g.icon then

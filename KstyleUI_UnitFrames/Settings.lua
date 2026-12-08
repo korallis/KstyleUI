@@ -1024,7 +1024,7 @@ CastRows = function(schema, kind)
 	schema[#schema + 1] = Row(kind, {
 		type = "toggle", key = "castbarIcon", label = L["Spell icon"],
 		help = L["Shows the spell's icon beside the cast bar."],
-	}, kind == "pet" and function(s) return on(s) and Settings.Form(kind) == "plate" and K.HudStyle.Current() ~= "medallions" end or on)
+	}, function(s) return on(s) and ns.CastBars.IconRoom(kind) end)
 	schema[#schema + 1] = Row(kind, {
 		type = "toggle", key = "castbarText", label = L["Spell name"],
 		help = L["Shows the spell's name on the cast bar."],
