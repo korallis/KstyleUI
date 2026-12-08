@@ -895,37 +895,49 @@ local function Applied(el)
 	ns.Callbacks.Settle(SECTION, AnnounceApplied, "state")
 end
 
-local DrawnSize
+local AxisSize
 local EXTRA = { width = "extraWidth", height = "extraHeight" }
 local LIMIT = { width = { "minWidth", "maxWidth" }, height = { "minHeight", "maxHeight" } }
 
-local function SourceSize(target, field, pixel, find)
+local function SourceSize(target, field, pixel, find, busy)
 	if not find or elements[target.key] == target and ModuleRunning(target) then
 		local _, _, w, h = Layout.Rect(target.key)
 		return field == "width" and w or h
 	end
 	local f = target.frame and Factor(target.frame) or target.opts.scalable and target.settings.scale or 1
-	local w, h = target.settings.width, target.settings.height
-	if target.opts.resizable then
-		w, h = DrawnSize(target, f, pixel, find)
+	if not target.opts.resizable or busy[target] then
+		return target.settings[field] * f
 	end
-	return (field == "width" and w or h) * f
+	busy[target] = true
+	local size = AxisSize(target, field, f, pixel, find, busy)
+	busy[target] = nil
+	return size * f
 end
 
-local function Matched(el, field, f, pixel, find)
+local function Matched(el, field, f, pixel, find, busy)
 	local source = el.settings[MATCH[field]] and SizeSource(el, field, find)
 	if source then
 		local limits = LIMIT[field]
-		return Clamp((SourceSize(source, field, pixel, find) + el.settings[EXTRA[field]]) / f, el.limits[limits[1]], el.limits[limits[2]])
+		return Clamp((SourceSize(source, field, pixel, find, busy) + el.settings[EXTRA[field]]) / f, el.limits[limits[1]], el.limits[limits[2]])
 	end
 end
 
-DrawnSize = function(el, f, pixel, find)
-	local s = el.settings
-	local wide, tall = Matched(el, "width", f, pixel, find), Matched(el, "height", f, pixel, find)
-	local width, height = wide or s.width, tall or s.height
-	if el.aspect and (wide or tall) then width, height = AspectFit(el, wide and width or height * el.aspect) end
-	return G.SnapSize(width, f, pixel), G.SnapSize(height, f, pixel)
+AxisSize = function(el, field, f, pixel, find, busy)
+	local own = Matched(el, field, f, pixel, find, busy)
+	local size = own or el.settings[field]
+	if el.aspect then
+		local wide = field == "width" and own or Matched(el, "width", f, pixel, find, busy)
+		local tall = field == "height" and own or Matched(el, "height", f, pixel, find, busy)
+		if wide or tall then
+			local width, height = AspectFit(el, wide or tall * el.aspect)
+			size = field == "width" and width or height
+		end
+	end
+	return G.SnapSize(size, f, pixel)
+end
+
+local function DrawnSize(el, f, pixel)
+	return AxisSize(el, "width", f, pixel), AxisSize(el, "height", f, pixel)
 end
 
 local function PlaceGeometry(el, quiet)
@@ -1529,19 +1541,17 @@ function Layout.Resolved(key, defaultPosition, opts, width, height, specs)
 	local unresolved
 	if el.opts.resizable then
 		local f, pixel = el.frame and Factor(el.frame) or 1, Scale.Pixel(1)
-		local find, missed
-		if not (elements[key] == el and ModuleRunning(el)) then
-			find, missed = Configured(el, specs)
+		if elements[key] == el and ModuleRunning(el) then
+			w, h = DrawnSize(el, f, pixel)
+		else
+			local find, missed = Configured(el, specs)
+			local busy = { [el] = true }
+			w = AxisSize(el, "width", f, pixel, find, busy)
+			local wide = missed()
+			h = AxisSize(el, "height", f, pixel, find, busy)
+			local tall = missed()
+			w, h, unresolved = not wide and w or nil, not tall and h or nil, wide or tall
 		end
-		local wide, tall
-		if find then
-			Matched(el, "width", f, pixel, find)
-			wide = missed()
-			Matched(el, "height", f, pixel, find)
-			tall = missed()
-		end
-		w, h = DrawnSize(el, f, pixel, find)
-		w, h, unresolved = not wide and w or nil, not tall and h or nil, wide or tall
 	end
 	return Copy(el.settings), Copy(el.default), w, h, unresolved
 end
