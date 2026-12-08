@@ -1,4 +1,4 @@
--- test-unitframes-focus-power-sizes.lua: a druid who Innervates her focus reads its mana at every size the focus takes. On every focus form (the Medallions slab fitted and unfitted, Birg's strip, the Medallions, Birg and Frames plates, the Frames card and the card's power bar detached below and above), from 120 to 200 units wide and 22 to 160 tall, turning on only Power bar shows the bar and, on or beside it, the number 66% or, where only that fits, 66, in a box at least as wide as its widest value (100% or 100) measures in its font and as tall as that font draws, inside the glass on a plate. Codex's review r1 of PR #1163 found a 120-unit slab giving 66% 11 units at 76 tall and none at 104, a full plate 56 to 74 units tall with neither bar nor number, and a 120-unit plate giving 66% 8 units on its bar.
+-- test-unitframes-focus-power-sizes.lua: a druid who Innervates her focus reads its mana at every size the focus takes. On every focus form (the Medallions slab fitted and unfitted, Birg's strip, the Medallions, Birg and Frames plates, the Frames card and the card's power bar detached below and above), from 120 to 200 units wide and 22 to 160 tall, turning on only Power bar shows the bar and, on or beside it, the number 66% or, where only that fits, 66, in a box at least as wide as its widest value (100% or 100) measures in its font and as tall as that font draws, inside the glass on a plate, its glyphs clear of the name's, the health text's and the current/max's. Codex's review r1 of PR #1163 found a 120-unit slab giving 66% 11 units at 76 tall and none at 104, a full plate 56 to 74 units tall with neither bar nor number, and a 120-unit plate giving 66% 8 units on its bar.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local D = dofile("Tools/regression/databars_env.lua")
 local W = U.W
@@ -34,6 +34,19 @@ local function Build(f)
 	return env, K, ns, ns.Frames.Get("focus").views[1]
 end
 
+-- Two texts collide where their boxes overlap across and their glyph boxes overlap down, a glyph box being the
+-- text's centre plus and minus 0.35 of the size it draws, as test-unitframes-geometry measures it. The current/max
+-- beside the number shares its line, so there any overlap across meets the number's glyphs.
+local function Collides(view, a, b)
+	local ra, rb = view.geometry[a], view.geometry[b]
+	local _, sa = view[a]:GetFont()
+	local _, sb = view[b]:GetFont()
+	local across = math.min(ra.x + ra.w, rb.x + rb.w) - math.max(ra.x, rb.x)
+	local ca, cb = ra.y + ra.h / 2, rb.y + rb.h / 2
+	local down = math.min(ca + 0.35 * sa, cb + 0.35 * sb) - math.max(ca - 0.35 * sa, cb - 0.35 * sb)
+	return across > 1e-6 and down > 1e-6
+end
+
 -- The first fault at this size, or nil, and the number shown.
 local function Fault(env, view)
 	local g = view.geometry
@@ -45,6 +58,11 @@ local function Fault(env, view)
 	local need = D.TextWidth(widest, path, size)
 	if box[1] + 1e-6 < need then return "the number's box is " .. box[1] .. " units wide where " .. widest .. " needs " .. need, shown end
 	if box[2] + 1e-6 < size then return "the number's box is " .. box[2] .. " units tall for its " .. size .. "-unit font", shown end
+	for _, other in ipairs({ "name", "healthText", "healthSub" }) do
+		if g[other] and g[other].w > 0 and view[other]:IsVisible() and Collides(view, "powerText", other) then
+			return "the number's glyphs meet the " .. other .. "'s", shown
+		end
+	end
 	local glass, rect = g.glass, g.powerText
 	if g.chrome and (rect.y < glass.y - 1e-6 or rect.y + rect.h > glass.y + glass.h + 1e-6) then
 		return "the number's box " .. rect.y .. " to " .. rect.y + rect.h .. " leaves the glass " .. glass.y .. " to " .. glass.y + glass.h, shown
@@ -52,7 +70,7 @@ local function Fault(env, view)
 	return nil, shown
 end
 
-local faults, checked, bare, compact, heights = {}, 0, 0, 0, {}
+local faults, checked, bare, compact, beside, heights = {}, 0, 0, 0, 0, {}
 for _, f in ipairs(FORMS) do
 	local env, K, ns, view = Build(f)
 	local holder = ns.Frames.Get("focus").holder
@@ -68,6 +86,7 @@ for _, f in ipairs(FORMS) do
 			if view.geometry.compact then compact = compact + 1 end
 			local fault, shown = Fault(env, view)
 			if shown == "66" then bare = bare + 1 end
+			if shown and view.geometry.healthSub and view.healthSub:IsVisible() then beside = beside + 1 end
 			if fault then
 				count = count + 1
 				first = first or (w .. " by " .. h .. " units: " .. fault)
@@ -79,7 +98,9 @@ for _, f in ipairs(FORMS) do
 end
 
 assert(#faults == 0, #faults .. " focus forms fail at some size:\n" .. table.concat(faults, "\n"))
--- The sweep reached the focus's shortest and tallest, compact plates, and sizes where only 66 fits.
-assert(heights[24] and heights[160] and compact > 0 and bare > 0, "the sweep met " .. checked .. " sizes, "
-	.. compact .. " compact plates and " .. bare .. " numbers without their sign, from 24 to 160 units tall")
-print("ok unitframes focus power sizes: " .. checked .. " sizes on " .. #FORMS .. " focus forms show the bar and the whole number, " .. bare .. " of them without its sign")
+-- The sweep reached the focus's shortest and tallest, compact plates, sizes where only 66 fits, and sizes where the
+-- current/max shows beside the number, so the glyph check met the text that shares the number's line.
+assert(heights[24] and heights[160] and compact > 0 and bare > 0 and beside > 0, "the sweep met " .. checked .. " sizes, "
+	.. compact .. " compact plates, " .. bare .. " numbers without their sign and " .. beside .. " with the current/max beside them, from 24 to 160 units tall")
+print("ok unitframes focus power sizes: " .. checked .. " sizes on " .. #FORMS .. " focus forms show the bar and the whole number, " .. bare
+	.. " of them without its sign, " .. beside .. " with the current/max beside it, glyphs apart")

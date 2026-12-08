@@ -209,8 +209,10 @@ end
 -- The order the number takes its room in, step by step, as the crew set it (2026-12-08 02:23): on a 120-unit slab the
 -- name gives way to its 2 ems before the number drops its sign, so "66%" stays in the name row from 24 to 64 units
 -- tall; with the power font at 20, where even "100" outgrows the name row, the number moves onto the power bar,
--- whole, never squeezed into the row or hidden; and a plate shrinks its name before it gives up its full layout of
--- name row, track and mana row for the compact plate, at the Medallions focus plate's default size and at 76 tall.
+-- whole, never squeezed into the row or hidden; a plate shrinks its name before it gives up its full layout of
+-- name row, track and mana row for the compact plate, at the Medallions focus plate's default size and at 76 tall;
+-- and on a 120-unit plate 80 tall, whose bar is too short for "100", the number sits beside the bar on its own, clear
+-- of its fill, before it would run across the bar.
 do
 	local function OnBar(g)
 		local centre = g.powerText.y + g.powerText.h / 2
@@ -223,6 +225,7 @@ do
 			writes = { ["focus.fonts.power.size"] = 20 }, label = "power font 20: onto the bar" },
 		{ forms = { FORMS[4] }, sizes = { false, { 200, 76 } }, full = true, label = "the name shrinks before the plate goes compact" },
 		{ forms = { FORMS[7] }, sizes = { { 120, 76 } }, full = true, label = "the name shrinks before the plate goes compact" },
+		{ forms = { FORMS[4], FORMS[7] }, sizes = { { 120, 80 } }, full = true, beside = true, label = "beside the bar on its own" },
 	}
 	local faults = {}
 	for _, step in ipairs(steps) do
@@ -242,6 +245,9 @@ do
 				if not fault and step.reads and shown ~= step.reads then fault = what .. ": the number reads " .. shown .. ", not " .. step.reads end
 				if not fault and step.bar ~= nil and OnBar(g) ~= step.bar then fault = what .. ": the number is " .. (step.bar and "in the name row, not on the bar" or "on the bar, not in the name row") end
 				if not fault and step.full and g.compact then fault = what .. ": the plate went compact" end
+				if not fault and step.beside and g.powerText.x + 1e-6 < g.power.x + g.power.w then
+					fault = what .. ": the number's box starts at " .. g.powerText.x .. ", on the bar ending at " .. g.power.x + g.power.w
+				end
 				faults[#faults + 1] = fault
 			end
 			NoErrors(env, K, f.name .. ", " .. step.label)
