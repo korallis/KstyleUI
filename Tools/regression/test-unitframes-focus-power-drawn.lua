@@ -1,4 +1,4 @@
--- test-unitframes-focus-power-drawn.lua: what the focus frame draws once its Power bar is on, judged from the FontStrings' own anchors after the real layout rather than from the geometry's rectangles. Emma, a druid, keeps a mage at full mana (4400 of 4400) as her focus. Each case is a finding from Codex's reviews r3 and r4 of PR #1163, the interrogate run after r3 or a drawn grid over sizes, fonts, interface and text sizes and casts, and each judges the whole contract: the bar and the number show; the name shows wherever it shows with the Power bar off at the same size and settings (it may shorten to a letter and an ellipsis); the number's glyph run meets no other shown text's (name, health text, health detail, level, caption, the medallion's level plaque, the slab's inline level, a casting focus's spell name); a mana percentage is drawn whole (its box holds the shown text's measured width and the client does not truncate it); a wider format holds at least its first value's widest text where that fits inside the frame, otherwise runs to the frame's edge for the client to shorten, and is whole where the case asks it to be; and the number's glyphs stay inside the frame, unless a name, power or level font of 28 or more leaves no room beside the name, where they cross its edge away from the name, or the number rides a detached bar the player made wider than the frame. A glyph run is the shown text's measured width placed in the FontString's box by its justification, and its band the box's centre plus and minus 0.35 of the size it draws, as test-unitframes-focus-power-glyphs.lua measures from the geometry.
+-- test-unitframes-focus-power-drawn.lua: what the focus frame draws once its Power bar is on, judged from the FontStrings' own anchors after the real layout rather than from the geometry's rectangles. Emma, a druid, keeps a mage at full mana (4400 of 4400) as her focus. Each case is a finding from Codex's reviews r3 and r4 of PR #1163, the interrogate run after r3 or a drawn grid over sizes, fonts, interface and text sizes and casts, and each judges the whole contract: the bar and the number show; the name shows wherever it shows with the Power bar off at the same size and settings (it may shorten to a letter and an ellipsis); the number's glyph run meets no other shown text's (name, health text, health detail, level, caption, the medallion's level plaque, the slab's inline level, a casting focus's spell name; only the spell name may meet it, and only at a name, health, power or level font of 28 or more, where the frame is too short for every text); its centre line lies inside the frame, top to bottom, under the same exception; a mana percentage is drawn whole (its box holds the shown text's measured width and the client does not truncate it); a wider format holds at least its first value's widest text where that fits inside the frame, otherwise runs to the frame's edge for the client to shorten, and is whole where the case asks it to be; and the number's glyphs stay inside the frame, unless a name, power or level font of 28 or more leaves no room beside the name, where they cross its edge away from the name, or the number rides a detached bar the player made wider than the frame. A glyph run is the shown text's measured width placed in the FontString's box by its justification, and its band the box's centre plus and minus 0.35 of the size it draws, as test-unitframes-focus-power-glyphs.lua measures from the geometry.
 local L = dofile("Tools/regression/focus_power_lib.lua")
 local U, D, FORMS = L.U, L.D, L.FORMS
 
@@ -94,8 +94,9 @@ local function Lay(b, w, h)
 end
 
 -- The faults in what the frame draws now. nameOff: the name shows with the Power bar off; whole: a wide format
--- must be whole here too.
-local function Judge(b, nameOff, whole)
+-- must be whole here too; inside: the number's centre line must lie inside the frame even at a font of 28 or more,
+-- where the frame has a height clear of its own texts.
+local function Judge(b, nameOff, whole, inside)
 	local env, view, faults = b.env, b.view, {}
 	local frame = view.button
 	local fr = Rect(env, frame, frame)
@@ -107,9 +108,12 @@ local function Judge(b, nameOff, whole)
 		faults[#faults + 1] = "the number does not show"
 		return faults
 	end
+	local function Font(element) return b.K.Options.Read("UnitFrames", "focus.fonts." .. element .. ".size") end
+	local large = math.max(Font("name"), Font("power"), Font("level")) >= 28
+	local crowded = large or Font("health") >= 28
 	for _, other in ipairs(Others(view)) do
 		local run = Run(env, other[2], frame)
-		if run and Meet(number, run) then
+		if run and Meet(number, run) and not (crowded and other[1] == "spell name") then
 			faults[#faults + 1] = string.format("%q (x %.2f to %.2f) meets the %s %q (x %.2f to %.2f)", number.text,
 				number.x0, number.x1, other[1], run.text, run.x0, run.x1)
 		end
@@ -129,6 +133,14 @@ local function Judge(b, nameOff, whole)
 			faults[#faults + 1] = string.format("%q's box is %.3f, under the %.3f its first value %q needs", number.text, number.box, least, first)
 		end
 	end
+	-- Its centre line lies between the frame's top and bottom, a cast bar attached under it included. Centred on a bar
+	-- near the frame's edge, a font taller than the bar may still reach past that edge, as the box keeps its font's
+	-- height (Codex r2).
+	local centre = (number.y0 + number.y1) / 2
+	if (inside or not crowded) and (centre > fr.top + EPS or centre < fr.bottom - EPS) then
+		faults[#faults + 1] = string.format("%q's centre line is at %.2f, outside the frame's %.2f to %.2f", number.text,
+			centre - fr.bottom, 0, fr.top - fr.bottom)
+	end
 	-- The number crosses the frame's edge only where a name, power or level font of 28 or more leaves a narrow frame
 	-- no room beside the name's floor (the decisions of 2026-12-08: a smaller font for it is a follow-up), and then only
 	-- on the side away from the name and its level; or where it rides a detached bar the player made wider than the
@@ -138,8 +150,6 @@ local function Judge(b, nameOff, whole)
 		local name = Run(env, view.name, frame)
 		local level = view.slabLevel and Run(env, view.slabLevel, frame)
 		if name and level then name = { x0 = math.min(name.x0, level.x0), x1 = math.max(name.x1, level.x1) } end
-		local function Font(element) return b.K.Options.Read("UnitFrames", "focus.fonts." .. element .. ".size") end
-		local large = math.max(Font("name"), Font("power"), Font("level")) >= 28
 		local away = name and (number.x0 >= name.x1 - EPS or number.x1 <= name.x0 + EPS)
 		local onWideBar = bar and (bar.left < -EPS or bar.right > width + EPS) and number.x0 >= bar.left - EPS and number.x1 <= bar.right + EPS
 		if not ((large and away) or onWideBar) then
@@ -245,7 +255,7 @@ local CASES = {
 		writes = { { "focus.powerDetachWidth", 600 } } },
 	{ id = "R4-2c", form = 9, w = 200, h = 90, setup = Fixed, what = "the bar detached above, 600 units wide, format both",
 		writes = { { "focus.powerDetachWidth", 600 }, { "focus.powerText", "both" } } },
-	{ id = "R4-3", form = 1, w = 120, h = 40, font = "PTSerifRegular", what = "health and level fonts 32, the focus casting Frostbolt",
+	{ id = "R4-3", form = 1, w = 120, h = 40, font = "PTSerifRegular", inside = true, what = "health and level fonts 32, the focus casting Frostbolt",
 		writes = { { "focus.fonts.health.size", 32 }, { "focus.fonts.level.size", 32 } },
 		setup = function(b) local fixed, cast = Fixed(b), Cast(b); return function() cast(); fixed() end end },
 	{ id = "G1", form = 1, w = 120, h = 76, setup = Sized(0.6, 1), what = "format both, interface size 0.6: the name row's place past the frame",
@@ -258,13 +268,14 @@ local CASES = {
 		writes = { { "focus.powerText", "auto" } } },
 	{ id = "G3", form = 7, w = 120, h = 76, setup = Sized(1, 1.3), what = "text size 1.3: compact with the bar on",
 		writes = { { "focus.powerText", "auto" } } },
-	{ id = "A2-8", form = 6, w = 180, h = 55, what = "power font 32, the focus casting Frostbolt",
+	{ id = "A2-8", form = 6, w = 180, h = 55, inside = true, what = "power font 32, the focus casting Frostbolt",
 		writes = { { "focus.fonts.power.size", 32 } }, setup = Cast },
 }
 
 -- A drawn sweep of 480 slab layouts (three slab forms, interface sizes 0.6 to 1, health fonts 20 to 32, level fonts 12
 -- to 32) found these: the geometry left the number clear of the health text by less than the two texts' centres move
--- when each is snapped to the pixel grid, up to three quarters of a pixel apiece, so the drawn glyphs met.
+-- when each is snapped to the pixel grid, up to three quarters of a pixel apiece, so the drawn glyphs met. Each runs
+-- with the cast bar on and off: an attached cast bar's lane moves where the number clears, and so which slack decides.
 local function Scaled(u)
 	return function(b)
 		local auto, user = b.K.Scale.IsAuto(), b.K.Scale.UserScale()
@@ -275,9 +286,11 @@ local function Scaled(u)
 end
 for i, k in ipairs({ { 1, 0.6, 20, 24 }, { 1, 0.6, 24, 12 }, { 1, 0.6, 28, 20 }, { 1, 0.6, 32, 24 }, { 1, 0.7, 28, 12 }, { 1, 0.7, 32, 32 },
 	{ 1, 0.8, 24, 20 }, { 2, 0.7, 20, 24 }, { 2, 1.0, 24, 20 }, { 3, 0.7, 20, 12 }, { 3, 0.8, 20, 24 }, { 3, 0.8, 28, 28 } }) do
-	CASES[#CASES + 1] = { id = "S" .. i, form = k[1], w = 140, h = 46, setup = Scaled(k[2]),
-		what = string.format("interface size %.1f, health font %d, level font %d", k[2], k[3], k[4]),
-		writes = { { "focus.fonts.health.size", k[3] }, { "focus.fonts.level.size", k[4] } } }
+	for _, cast in ipairs({ true, false }) do
+		CASES[#CASES + 1] = { id = "S" .. i .. (cast and "" or "c"), form = k[1], w = 140, h = 46, setup = Scaled(k[2]), inside = true,
+			what = string.format("interface size %.1f, health font %d, level font %d%s", k[2], k[3], k[4], cast and "" or ", cast bar off"),
+			writes = { { "focus.fonts.health.size", k[3] }, { "focus.fonts.level.size", k[4] }, { "focus.castbar", cast } } }
+	end
 end
 
 local function Mage(over)
@@ -313,7 +326,7 @@ local function Check(b, c, h)
 	Lay(b, c.w, h)
 	for _, pool in ipairs(c.pools or { false }) do
 		if pool then Refill(b, pool) end
-		for _, fault in ipairs(Judge(b, nameOff, c.whole)) do
+		for _, fault in ipairs(Judge(b, nameOff, c.whole, c.inside)) do
 			faults[#faults + 1] = (pool and ("pool " .. pool .. ": ") or "") .. fault
 		end
 	end
