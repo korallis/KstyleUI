@@ -119,7 +119,7 @@ def main(argv):
             print("python suite: cannot compare with {0} ({1}); running every test file".format(args.base, error))
     run, skipped = select(names, changes)
     try:
-        jobs = runner_platform.gate_settings(("KSTYLEUI_PY_JOBS",)).get("KSTYLEUI_PY_JOBS", default_jobs())
+        jobs = runner_platform.GateSettings().get("KSTYLEUI_PY_JOBS", default_jobs())
     except runner_platform.GateConfigError as error:
         print("python suite: FAIL {0}".format(error))
         return 2

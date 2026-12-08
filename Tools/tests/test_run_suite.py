@@ -122,7 +122,8 @@ class RunTest(unittest.TestCase):
             git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
             for command in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "tests"]):
                 subprocess.run(git + command, cwd=tmp, check=True, capture_output=True)
-            environment = dict(os.environ, KSTYLEUI_GATE_CONFIG=os.devnull)
+            environment = {key: value for key, value in os.environ.items() if key not in run_suite.runner_platform.GATE_MINIMUM}
+            environment.update(KSTYLEUI_GATE_CONFIG=os.devnull)
             environment.update(env)
             return subprocess.run([sys.executable, str(HERE / "run_suite.py"), *args, "--dir", tmp], cwd=tmp,
                                   env=environment, capture_output=True, text=True)

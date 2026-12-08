@@ -11,7 +11,7 @@ import sys
 WINDOWS = os.name == "nt"
 SLOT_LOCK_BYTES = 1
 GATE_MINIMUM = {"KSTYLEUI_SLOTS": 0, "JOBS": 1, "KSTYLEUI_PY_JOBS": 1}
-GATE_KEY = re.compile(r"(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_])")
+GATE_KEY = re.compile(r"(?:export[ \t]+)?([^ \t=]*)")
 GATE_VALUE = re.compile(r"=([\"']?)([0-9]+)\1(?:[ \t]+#.*)?")
 ASCII_DIGITS = re.compile(r"[0-9]+")
 if WINDOWS:
@@ -80,41 +80,47 @@ def hosted():
 
 
 class GateConfigError(Exception):
-    """A count a run uses cannot be trusted: the gate config cannot be read, or a line in it or the environment sets that
-    count to something other than a whole number in ASCII digits at or above its minimum."""
+    """A count a run reads cannot be trusted: the gate config cannot be read, or the value the run would use, from the
+    environment or the gate config, is not a whole number in ASCII digits at or above the key's minimum."""
 
 
-def gate_settings(keys):
-    """Return {key: whole number} for the counts this run uses, read once: a key set and not empty in the environment
-    wins, else the last line for it in this machine's gate config. A runner calls this once with its own keys and passes
-    the result on, so one run never mixes two versions of the file, and a count only another runner uses never stops
-    it. Raises GateConfigError when any of keys cannot be trusted."""
-    values, problems = gate_config()
-    settings = {}
-    for key in keys:
-        if key in problems:
-            raise GateConfigError(problems[key])
-        explicit = os.environ.get(key)
+class GateSettings:
+    """This run's counts. The environment and the gate config are each read once, as the run starts, so one run never
+    mixes two versions of either. A count is checked only when the run reads it, so a count it does not use in this mode,
+    or one only the other runner uses, never stops it. Raises GateConfigError when the gate config cannot be read."""
+
+    def __init__(self):
+        self.environment = {key: os.environ.get(key) for key in GATE_MINIMUM}
+        self.lines = gate_config()
+
+    def get(self, key, default=None):
+        """Return key's count: the environment's when it is set and not empty, else the one on the gate config's last
+        line for key, as in a shell, else default. Raises GateConfigError when that value is not a count."""
+        explicit = self.environment[key]
         if explicit:
-            try:
-                settings[key] = gate_count(key, explicit)
-            except ValueError as reason:
-                raise GateConfigError("{0} in the environment {1}".format(key, reason)) from None
-        elif key in values:
-            settings[key] = values[key]
-    return settings
+            source, value = "{0} in the environment".format(key), explicit
+        elif key in self.lines:
+            line, assignment = self.lines[key]
+            match = GATE_VALUE.fullmatch(assignment)
+            source, value = "{0}: {1}".format(line, key), (match.group(2) if match else "")
+        else:
+            return default
+        try:
+            return gate_count(key, value)
+        except ValueError as reason:
+            raise GateConfigError("{0} {1}".format(source, reason)) from None
 
 
 def gate_config():
-    """Return ({key: number}, {key: problem}) from KSTYLEUI_GATE_CONFIG, or ~/.config/kstyleui/gate.env when it is not
-    set. The file is read, never run, and this is its only reader: run-all.sh and gate.sh leave it to the Python they
-    start. Lines end only at a line end and spaces and tabs are the only blanks, as in a shell, and a leading byte order
-    mark, which some Windows editors write, is skipped. A count line is KEY=VALUE, with an optional leading export, a
-    quoted value or a trailing # comment, and the last one for a key wins. The first line for a key that is not such a
-    line is that key's problem. A line for no key is reported on stderr and ignored. Reports name the line by number and
-    reason, never its text, which may hold a value that must not reach a log. A file that cannot be read raises
-    GateConfigError, as does one that is not UTF-8 text, unless it is the default file and nothing, not even a broken
-    link, is there."""
+    """Return {key: ("gate config PATH line N", text after the key)} for the last line naming each key in
+    KSTYLEUI_GATE_CONFIG, or ~/.config/kstyleui/gate.env when it is not set. The file is read, never run, and this is
+    its only reader: run-all.sh and gate.sh leave it to the Python they start. Lines end only at a line end and spaces
+    and tabs are the only blanks, as in a shell, and a leading byte order mark, which some Windows editors write, is
+    skipped. A line names a key when it starts with it, after an optional export, up to a blank or =. A line that is not
+    blank or a comment and names none of the three keys is reported on stderr and ignored. A report names the line by
+    number and reason, never its text, which may hold a value that must not reach a log. A file that cannot be read
+    raises GateConfigError, as does one that is not UTF-8 text, unless it is the default file and nothing, not even a
+    broken link, is there."""
     named = os.environ.get("KSTYLEUI_GATE_CONFIG")
     path = named or os.path.join(os.path.expanduser("~"), ".config", "kstyleui", "gate.env")
     try:
@@ -122,32 +128,28 @@ def gate_config():
             lines = config.read().split("\n")
     except OSError as error:
         if not named and isinstance(error, FileNotFoundError) and not os.path.lexists(path):
-            return {}, {}
+            return {}
         raise GateConfigError("gate config {0}: cannot read it ({1})".format(path, error.strerror or error)) from None
     except UnicodeDecodeError:
         raise GateConfigError("gate config {0}: cannot read it (it is not UTF-8 text)".format(path)) from None
-    values, problems = {}, {}
+    named_lines = {}
     for number, line in enumerate(lines, 1):
         text = line.strip(" \t")
         if not text or text.startswith("#"):
             continue
-        named_key = GATE_KEY.match(text)
-        if not named_key or named_key.group(1) not in GATE_MINIMUM:
+        match = GATE_KEY.match(text)
+        key = match.group(1)
+        if key not in GATE_MINIMUM:
             print("gate config {0} line {1}: ignored, it sets none of KSTYLEUI_SLOTS, JOBS or KSTYLEUI_PY_JOBS".format(
                 path, number), file=sys.stderr)
             continue
-        key = named_key.group(1)
-        assignment = GATE_VALUE.fullmatch(text[named_key.end():])
-        try:
-            values[key] = gate_count(key, assignment.group(2) if assignment else "")
-        except ValueError as reason:
-            problems.setdefault(key, "gate config {0} line {1}: {2} {3}".format(path, number, key, reason))
-    return values, problems
+        named_lines[key] = ("gate config {0} line {1}".format(path, number), text[match.end():])
+    return named_lines
 
 
 def gate_count(key, value):
-    """Return the count value sets for key, from the environment or a gate config line, or raise ValueError saying why
-    it sets none: a count is a whole number in ASCII digits at or above the key's minimum."""
+    """Return the count value sets for key, or raise ValueError saying why it sets none: a count is a whole number in
+    ASCII digits at or above the key's minimum."""
     if not ASCII_DIGITS.fullmatch(value):
         raise ValueError("is not set to a whole number in ASCII digits")
     try:

@@ -38,7 +38,6 @@ AFFECTED_LINES = 40
 MARGIN = 0.2
 SLOT_POLL = 0.25
 WORKER_MB = 1536
-GATE_KEYS = ("KSTYLEUI_SLOTS", "JOBS")
 
 LUA51_HELP = "Install Lua 5.1 with bash Tools/dev/install-lua51.sh, or set LUA."
 
@@ -274,7 +273,7 @@ def default_slots():
 
 
 def slot_count(settings):
-    """KSTYLEUI_SLOTS from this run's gate settings, else default_slots(); under 1 turns the worker slots off."""
+    """KSTYLEUI_SLOTS from this run's GateSettings, else default_slots(); 0 turns the worker slots off."""
     return settings.get("KSTYLEUI_SLOTS", default_slots())
 
 
@@ -520,8 +519,9 @@ def locale_check(changes):
 def jobs_for(args, settings):
     if args.margins:
         return 1
-    if "JOBS" in settings:
-        return settings["JOBS"]
+    explicit = settings.get("JOBS")
+    if explicit is not None:
+        return explicit
     if runner_platform.hosted():
         return os.cpu_count() or 2
     count = slot_count(settings)
@@ -552,11 +552,12 @@ def main(argv):
         print("{0} test files selected; no tests run".format(len(tests)))
         return 0
     try:
-        settings = runner_platform.gate_settings(GATE_KEYS)
+        settings = runner_platform.GateSettings()
+        slots, off = make_slots(settings)
+        jobs = jobs_for(args, settings)
     except runner_platform.GateConfigError as error:
         print("FAIL {0}".format(error))
         return 2
-    slots, off = make_slots(settings)
     if (len(tests) > 150 and not args.files and os.environ.get("CI") != "true" and
             os.environ.get("KSTYLEUI_FULL") != "1" and slots and slots.others()):
         print("Beast speed rule: refusing {0} test files while other runs hold shared slots; "
@@ -577,7 +578,6 @@ def main(argv):
     factor = cpu_factor()
     seconds *= factor
     allowances = {name: limit * factor for name, limit in allowances.items()}
-    jobs = jobs_for(args, settings)
     if slots:
         jobs = min(jobs, slots.count)
     memory = make_pool()
