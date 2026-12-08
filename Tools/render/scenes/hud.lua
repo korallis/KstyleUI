@@ -1043,6 +1043,16 @@ function modules.actionbars(opts)
 	env.GetTime = function()
 		return env._time
 	end
+	-- RENDER_TARGET=player holds a level 23 gnome mage as the action bars' target, and RENDER_TARGET=npc the scene's own
+	-- NPC target at its level, a warrior by class to the game, for the crest's Crest shows (RENDER_CREST=face=target).
+	local held = os.getenv("RENDER_TARGET")
+	if held == "player" or held == "npc" then
+		AB.Units(env, {
+			player = { race = os.getenv("RENDER_RACE") or Hud.RACES[class] or "Human", class = class, sex = 2, level = Hud.Player(opts).level },
+			target = held == "player" and { race = "Gnome", class = "MAGE", sex = 2, level = 23 } or { class = "WARRIOR", level = type(opts.target) == "table" and opts.target.level or TARGET.level, player = false },
+		})
+		env.SetTarget(true)
+	end
 	if select(3, Hud.Pips()) then
 		K.Store.Profile().UnitFrames = { resource = { classPips = false } }
 	end
