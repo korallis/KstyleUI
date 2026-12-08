@@ -1666,12 +1666,21 @@ local function checkLook(self, method, ...)
 		end
 	end
 end
+-- copiesUnsetLook(self, ...) -> true for the one nil a loose environment's look getter answers for a look nothing set,
+-- passed on as Set(source:Get()) does; the client's getter answers numbers there, so its setter never refuses that copy.
+local function copiesUnsetLook(self, ...)
+	return not inStrictEnv(self) and select("#", ...) == 1 and (...) == nil
+end
 for _, field in ipairs(FONT_LOOK) do
 	local method = "Set" .. field
 	local store = quietSetter(field)
 	local numbers = LOOK_NUMBERS[method]
 	Object[method] = function(self, ...)
 		if numbers and CHECKS_LOOK[self._type] then
+			if copiesUnsetLook(self, ...) then
+				self._state[field] = nil
+				return
+			end
 			checkLook(self, method, ...)
 		end
 		store(self, ...)
