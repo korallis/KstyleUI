@@ -277,6 +277,8 @@ local CASES = {
 		what = "interface size 0.6, health font 20, level and power fonts 28, the focus casting Frostbolt: clear of the cast bar's label",
 		writes = { { "focus.fonts.health.size", 20 }, { "focus.fonts.level.size", 28 }, { "focus.fonts.power.size", 28 } },
 		setup = function(b) local undo, stop = Sized(0.6, 1)(b), Cast(b); return function() stop(); undo() end end },
+	{ id = "A2-8b", form = 6, w = 120, h = 55, what = "interface size 0.6, the focus casting Frostbolt: clear of the card's cast line",
+		setup = function(b) local undo, stop = Sized(0.6, 1)(b), Cast(b); return function() stop(); undo() end end },
 	{ id = "A2-8", form = 6, w = 180, h = 55, inside = true, what = "power font 32, the focus casting Frostbolt",
 		writes = { { "focus.fonts.power.size", 32 } }, setup = Cast },
 }
