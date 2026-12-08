@@ -1216,9 +1216,12 @@ local function HandoffGetterAlwaysRaises(mode)
 	local what = "a GetParent hook on the old label that always raises as the hold moves"
 	local ok, err = pcall(Switch, ctx, "character", false)
 	check(ok, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err))
+	local before = Writes(new, "SetFontObject") + Writes(new, "SetFont")
 	Switch(ctx, "friends", false)
 	Switch(ctx, "friends", true)
 	armed = false
+	check(Writes(new, "SetFontObject") + Writes(new, "SetFont") == before, ctx.label .. "|" .. what .. ": two more syncs tried the old label again and"
+		.. " wrote " .. Writes(new, "SetFontObject") + Writes(new, "SetFont") - before .. " fonts to the new label, which already drew Blizzard's")
 	local moved = { button = entry.button, label = new, path = entry.path }
 	Slot(ctx, moved, what, "Normal", Fonts.Font(ctx.env, entry.row.normal))
 	Slot(ctx, moved, what, "Highlight", Fonts.Font(ctx.env, entry.row.highlight))
