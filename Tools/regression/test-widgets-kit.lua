@@ -1,4 +1,4 @@
--- test-widgets-kit.lua: the widget kit's shared parts: settings, the restyle registry, text, chrome, Escape, placement, sound and watching hidden frames.
+-- test-widgets-kit.lua: the widget kit's shared parts: settings, the restyle registry, text, chrome, Escape, placement and sound.
 local W = dofile("Tools/regression/widget_env.lua")
 
 -- The kit's settings are registered with Store and Options at load, with the kit's defaults.
@@ -471,46 +471,6 @@ do
 	K.Options.Write("Widgets", "sounds", true)
 	K.Widgets.Sound("IG_MAINMENU_OPEN")
 	K.Widgets.Sound("NOT_A_KIT")
-end
-
--- WatchHidden calls back each frame under the root that was hidden when it was asked, each time that frame shows, so a
--- skin can draw the parts it built inside a page or tab the player opens later. Each callback runs once per show however
--- often it was asked for. Frames that already showed, frames kept out, protected frames and aura containers, whose
--- slots refuse an OnShow hook, are left alone, as Reanchor leaves them.
-do
-	local env, K = W.New()
-	local names = {}
-	local function Make(name, parent, kind)
-		local frame = env.CreateFrame(kind or "Frame", nil, parent)
-		names[frame] = name
-		return frame
-	end
-	local root = Make("root", env.UIParent)
-	local page = Make("page", root)
-	local tab = Make("tab", page)
-	Make("row", page)
-	local open = Make("open", root)
-	local kept = K.Widgets.KeepOut(Make("kept", root))
-	local secure = Make("secure", root)
-	secure.IsProtected = function() return true end
-	local auras = Make("auras", root, "AuraContainer")
-	for _, frame in ipairs({ page, tab, kept, secure, auras }) do frame:Hide() end
-	local calls = {}
-	local function First(frame) calls[#calls + 1] = "first " .. names[frame] end
-	local function Second(frame) calls[#calls + 1] = "second " .. names[frame] end
-	K.Widgets.WatchHidden(root, First)
-	K.Widgets.WatchHidden(root, First)
-	K.Widgets.WatchHidden(root, Second)
-	page:Show()
-	tab:Show()
-	open:Hide()
-	open:Show()
-	for _, frame in ipairs({ kept, secure, auras }) do frame:Show() end
-	page:Hide()
-	page:Show()
-	local got = table.concat(calls, ", ")
-	assert(got == "first page, second page, first tab, second tab, first page, second page, first tab, second tab", "WatchHidden calls back hidden frames as they show: " .. got)
-	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
 print("widgets kit ok")

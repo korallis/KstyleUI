@@ -2182,15 +2182,12 @@ local function ReanchorRegions(...)
 	end
 end
 
-local function Walkable(child)
-	local kind = not keptOut[child] and Open(child) and Kind(child)
-	if not kind or kind == "AuraContainer" then return false end
-	local protected = child:IsProtected()
-	return not IsSecret(protected) and not protected
-end
-
 local function ReanchorChild(child)
-	if Walkable(child) and Shown(child) then Widgets.Reanchor(child) end
+	local kind = not keptOut[child] and Open(child) and Kind(child)
+	if kind and kind ~= "AuraContainer" then
+		local protected = child:IsProtected()
+		if Shown(child) and not IsSecret(protected) and not protected then Widgets.Reanchor(child) end
+	end
 end
 
 local function ReanchorEachChild(...)
@@ -2206,45 +2203,6 @@ end
 function Widgets.Reanchor(frame)
 	ReanchorRegions(frame:GetRegions())
 	ReanchorChildren(frame)
-end
-
-local hiddenWatchers = setmetatable({}, { __mode = "k" })
-
-local function CallWatchers(frame)
-	for _, onShow in ipairs(hiddenWatchers[frame]) do
-		onShow(frame)
-	end
-end
-
-local function WatchShow(frame, onShow)
-	local watchers = hiddenWatchers[frame]
-	if not watchers then
-		watchers = {}
-		hiddenWatchers[frame] = watchers
-		frame:HookScript("OnShow", CallWatchers)
-	end
-	for _, known in ipairs(watchers) do
-		if known == onShow then return end
-	end
-	watchers[#watchers + 1] = onShow
-end
-
-local WatchEachHidden
-
-local function WatchHiddenChild(child, onShow)
-	if not Walkable(child) then return end
-	if not Shown(child) then WatchShow(child, onShow) end
-	WatchEachHidden(onShow, child:GetChildren())
-end
-
-WatchEachHidden = function(onShow, ...)
-	for i = 1, select("#", ...) do
-		WatchHiddenChild((select(i, ...)), onShow)
-	end
-end
-
-function Widgets.WatchHidden(root, onShow)
-	WatchEachHidden(onShow, root:GetChildren())
 end
 
 local reanchorQueued = setmetatable({}, { __mode = "k" })

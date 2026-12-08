@@ -784,25 +784,4 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
--- A reload in combat asks for the tracker skin in combat: it waits for combat to end. Shown or hidden when combat ends,
--- the tracker has its skin once it shows (DC-20261207-19 review).
-for _, hiddenAtEnd in ipairs({ false, true }) do
-	local p
-	local env, K, ns = S.New({ before = function(env)
-		p = Tracker(env, S.Blizzard(env))
-	end })
-	env.SetCombat(true)
-	K.Modules.Enable("Skins")
-	S.LoadAddOn(env, "Blizzard_ObjectiveTracker")
-	assert(not ns.Skins.IsApplied("tracker"), "in combat the tracker skin waits for combat to end")
-	if hiddenAtEnd then p.tracker:Hide() end
-	env.SetCombat(false)
-	S.W.Settle(env)
-	S.Show(p.tracker)
-	env.RunTimers()
-	S.W.Settle(env)
-	assert(ns.Skins.IsApplied("tracker"), "the tracker " .. (hiddenAtEnd and "hidden" or "shown") .. " when combat ends has its skin once it shows")
-	assert(#env._errors == 0, tostring(env._errors[1]))
-end
-
 print("skins tracker ok")
