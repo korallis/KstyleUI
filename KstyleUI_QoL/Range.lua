@@ -1,4 +1,4 @@
--- Range.lua: how far away the target is, as a band of yards ("30-35", "30+" or "30") in a Layout element, and whether it is out of reach for the crosshair's colour. The band comes from C_Spell.IsSpellInRange on one known spell for each range, read from the spellbook when spells change, learned spells only, harmful spells for an enemy and helpful ones otherwise, with Attack for melee; a spell with a minimum range answers false on both sides of its band, so its false counts only once the target is known to be past that minimum; it is read again on a target change and every POLL seconds while there is a target and a reader is on. A secret or missing answer counts as unknown.
+-- Range.lua: how far away the target is, as a band of yards ("30-35", "30+" or "30") in a Layout element, green while the longest of your spells that answers for the target reaches it and orange past it, and whether it is out of reach for the crosshair's colour. The band comes from C_Spell.IsSpellInRange on one known spell for each range, read from the spellbook when spells or talents change, learned spells only, harmful spells for an enemy and helpful ones otherwise, with Attack for melee; a spell with a minimum range answers false on both sides of its band, so its false counts only once the target is known to be past that minimum; it is read again on a target change and every POLL seconds while there is a target and a reader is on. A secret or missing answer counts as unknown and leaves the last reading of the same target.
 local _, ns = ...
 
 local K, L = ns.K, ns.L
@@ -10,7 +10,7 @@ local FORMATS = { range = "%d-%d", plus = "%d+", min = "%d" }
 
 local holder, ticker, scanned
 local lists = { harm = {}, help = {} }
-local low, high
+local low, high, reach
 ns.rangeOut = false
 
 local function Scan()
@@ -44,7 +44,7 @@ end
 
 local function Band()
 	local inRange = C_Spell and C_Spell.IsSpellInRange
-	low, high = nil, nil
+	low, high, reach = nil, nil, nil
 	if ns.Ask(UnitExists, "target") ~= true or type(inRange) ~= "function" then return nil end
 	local list = ns.Ask(UnitCanAttack, "player", "target") == true and lists.harm or lists.help
 	for _, check in ipairs(list) do
@@ -52,8 +52,9 @@ local function Band()
 		if answer == true then
 			high = check[1]
 			break
-		elseif answer == false and check[3] <= (low or 0) then
-			low = check[1]
+		elseif answer == false then
+			reach = check[1]
+			if check[3] <= (low or 0) then low = check[1] end
 		end
 	end
 	return (low or high) and list
@@ -65,9 +66,14 @@ function ns.RangeText(near, far)
 	return string.format(FORMATS[format], near or 0, far or near or 0)
 end
 
-function ns.PaintRange(text, box)
-	Widgets.ApplyFont(text, (Tokens.Font("display")), ns.Get("rangeSize") * K.Theme.FontScale(), "OUTLINE")
-	text:SetTextColor(Tokens.Color("textEmphasis"))
+function ns.RangeColor(past)
+	if past then return K.ColorVision.Color(3, Tokens.Color("legendary")) end
+	return K.ColorVision.Color(1, Tokens.Color("friendly"))
+end
+
+function ns.PaintRange(text, box, past)
+	Widgets.ApplyFont(text, (Tokens.Font("number")), ns.Get("rangeSize") * K.Theme.FontScale(), "OUTLINE")
+	text:SetTextColor(ns.RangeColor(past))
 	local align, h = ns.Get("rangeAlign"), Widgets.LineHeight(text)
 	text:ClearAllPoints()
 	Widgets.Point(text, align, box, align, 0, 0)
@@ -79,13 +85,20 @@ local function Wanted()
 	return ns.running and (ns.Get("rangeText") or ns.Get("crosshairRange") and ns.Get("crosshair") ~= "none")
 end
 
+local function Show(value, past)
+	if value == holder.value and past == holder.past then return end
+	holder.value, holder.past = value, past
+	holder.text:SetText(value)
+	holder.text:SetTextColor(ns.RangeColor(past))
+end
+
 local function Update()
 	local list = Wanted() and Band()
 	if holder and holder:IsShown() then
-		local value = list and ns.RangeText(low, high) or ""
-		if value ~= holder.value then
-			holder.value = value
-			holder.text:SetText(value)
+		if list then
+			Show(ns.RangeText(low, high), high == nil and low == reach)
+		elseif ns.Ask(UnitExists, "target") ~= true then
+			Show("", false)
 		end
 	end
 	local cutoff = list and (ns.Get("crosshairMelee") and MELEE or list[#list][1]) or nil
@@ -108,7 +121,21 @@ local function Target()
 	Update()
 end
 
-local EVENTS = { PLAYER_TARGET_CHANGED = Target, SPELLS_CHANGED = function() Scan(); Update() end }
+local function Clear()
+	if holder and holder:IsShown() then Show("", false) end
+end
+
+local function NewTarget()
+	Clear()
+	Target()
+end
+
+local function Rescan()
+	Scan()
+	Update()
+end
+
+local EVENTS = { PLAYER_TARGET_CHANGED = NewTarget, SPELLS_CHANGED = Rescan, PLAYER_TALENT_UPDATE = Rescan }
 
 local function Sync()
 	local on = Wanted()
@@ -120,15 +147,17 @@ local function Sync()
 		holder = CreateFrame("Frame", nil, K.Scale.Root())
 		holder:SetFrameStrata("BACKGROUND")
 		holder.text = Widgets.FontString(holder, "OVERLAY")
-		holder.Restyle = function(self) ns.PaintRange(self.text, self) end
+		holder.Restyle = function(self) ns.PaintRange(self.text, self, self.past) end
 		Widgets.Track(holder)
 		Widgets.Place(holder, KEY, { anchor = "CENTER", x = -90, y = 0 }, { label = L["Target distance"], module = ns.MODULE, scalable = true })
 	end
 	if holder then
 		if K.Layout and K.Layout.SetLive then K.Layout.SetLive(KEY, shown) end
 		holder:SetShown(shown)
-		holder.value = nil
-		if shown then holder:Restyle() end
+		if shown then
+			holder:Restyle()
+			Clear()
+		end
 	end
 	if on and not scanned then Scan() end
 	scanned = on and scanned

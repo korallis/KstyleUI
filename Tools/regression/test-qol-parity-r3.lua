@@ -115,17 +115,20 @@ end
 
 local function same(a, b) return near(a.r, b.r) and near(a.g, b.g) and near(a.b, b.b) end
 
--- Defaults: a v0.2.8 profile reads every new key as today's behaviour, builds nothing, watches nothing and keeps the crosshair's colour.
+-- Defaults: a v0.2.8 profile reads every new key as today's behaviour, except the target distance, which is on by default (DC-20261208-3); it builds nothing else, polls nothing without a target and keeps the crosshair's colour.
 do
 	local env, K, ns = boot({ enabled = true, crosshair = "normal" })
 	for key, value in pairs({ potionAlert = false, moveAlert = false, moveCombat = false, moveMode = "text", moveDecimal = false, moveBarIcon = true, moveBarText = true,
-		moveClass = false, moveSound = "none", moveVoice = -1, moveVolume = 100, rangeText = false, rangeFormat = "range", rangeAlign = "CENTER", crosshairRange = false,
+		moveClass = false, moveSound = "none", moveVoice = -1, moveVolume = 100, rangeText = true, rangeFormat = "range", rangeAlign = "CENTER", crosshairRange = false,
 		crosshairMelee = false, moveSprint = true, moveTexture = "Flat" }) do
 		assert(ns.Get(key) == value, key .. " keeps today's behaviour by default")
 	end
 	assert(not ns.MoveFrame() and env.LiveTickers() == 0, "no movement alert is built and nothing polls")
-	for _, event in ipairs({ "SPELL_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED", "SPELLS_CHANGED" }) do
+	for _, event in ipairs({ "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED" }) do
 		assert(watched(env, event) == 0, event .. " stays unwatched")
+	end
+	for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "SPELLS_CHANGED", "PLAYER_TALENT_UPDATE" }) do
+		assert(watched(env, event) == 1, event .. " is watched once, by the target distance")
 	end
 	local cross = ns.AidFrames()
 	local r, g, b = K.Tokens.Color("textEmphasis")
@@ -133,6 +136,14 @@ do
 	env._target, env._range[FIREBALL] = true, false
 	env.FireEvent("PLAYER_TARGET_CHANGED")
 	assert(same(painted(cross.h), { r = r, g = g, b = b }), "an out-of-range target does not tint it while the option is off")
+	clean(env, K)
+end
+
+-- A profile that saved the target distance off keeps it off: nothing built, nothing watched.
+do
+	local env, K, ns = boot({ enabled = true, rangeText = false })
+	assert(ns.Get("rangeText") == false and not K.Layout.Element("qol.range"), "a saved off stays off")
+	assert(watched(env, "PLAYER_TARGET_CHANGED") == 0 and watched(env, "PLAYER_TALENT_UPDATE") == 0, "and watches nothing")
 	clean(env, K)
 end
 
@@ -279,7 +290,7 @@ do
 	env._range[FIREBALL] = env.Secret(true)
 	env._range[ATTACK] = env.Secret(false)
 	env.RunTickers()
-	assert(holder.text:GetText() == "", "secret answers count as unknown")
+	assert(holder.text:GetText() == "35+", "secret answers count as unknown and leave the last reading")
 	env._hostile, env._range[INTELLECT] = false, true
 	env.RunTickers()
 	assert(holder.text:GetText() == "0-30", "a friendly target uses helpful spells")
@@ -297,9 +308,76 @@ do
 	clean(env, K)
 end
 
+-- Target distance, coloured by reach (DC-20261208-3): green while your longest spell for the target reaches it, orange past it. No check the client answers
+-- for an enemy in combat tells "just past" from "far past", so far reads orange too and red never shows. It follows the poll, the target, combat, a
+-- spellbook or talent change, and a secret or missing answer leaves the last number and colour.
+do
+	local env, K, ns = boot()
+	local text = K.Layout.Element("qol.range").frame.text
+	local function tint(index, token) local r, g, b = K.ColorVision.Color(index, K.Tokens.Color(token)); return { r = r, g = g, b = b } end
+	local green, orange, red = tint(1, "friendly"), tint(3, "legendary"), tint(2, "hostile")
+	local function reads(want, colour, why)
+		assert(text:GetText() == want, why .. ": reads " .. want .. ", got " .. tostring(text:GetText()))
+		assert(same(color(text), colour), why .. ": the colour")
+		assert(not same(color(text), red), why .. ": never red")
+	end
+	env._target, env._range[ATTACK], env._range[FIREBALL] = true, false, true
+	env.FireEvent("PLAYER_TARGET_CHANGED")
+	reads("5-35", green, "in reach")
+	env._range[FIREBALL] = false
+	env.RunTickers()
+	reads("35+", orange, "just past your reach")
+	env.RunTickers()
+	reads("35+", orange, "far past your reach, which no check tells from just past")
+	env.SetCombat(true)
+	env._range[FIREBALL] = true
+	env.RunTickers()
+	reads("5-35", green, "in combat, in reach")
+	env._range[FIREBALL] = false
+	env.RunTickers()
+	reads("35+", orange, "in combat, past your reach")
+	env._range[FIREBALL], env._range[ATTACK] = env.Secret(true), env.Secret(true)
+	env.RunTickers()
+	reads("35+", orange, "a secret answer leaves the last reading")
+	env._range[FIREBALL], env._range[ATTACK] = nil, nil
+	env.RunTickers()
+	reads("35+", orange, "a missing answer leaves the last reading")
+	env.SetCombat(false)
+	env._range[FIREBALL], env._range[ATTACK] = false, false
+	env.C_Spell.GetSpellInfo = function(id) return ({ [FIREBALL] = { minRange = 0, maxRange = 41 }, [INTELLECT] = { minRange = 0, maxRange = 30 } })[id] end
+	env.FireEvent("SPELLS_CHANGED")
+	env._range[FIREBALL] = true
+	env.RunTickers()
+	reads("5-41", green, "a spellbook change takes your new reach")
+	env.C_Spell.GetSpellInfo = function(id) return ({ [FIREBALL] = { minRange = 0, maxRange = 36 }, [INTELLECT] = { minRange = 0, maxRange = 30 } })[id] end
+	env.FireEvent("PLAYER_TALENT_UPDATE")
+	reads("5-36", green, "a talent change takes your new reach at once")
+	env.C_Spell.GetSpellInfo = function(id) return ({ [FIREBALL] = { minRange = 8, maxRange = 36 }, [INTELLECT] = { minRange = 0, maxRange = 30 } })[id] end
+	env.FireEvent("SPELLS_CHANGED")
+	env._range[FIREBALL] = false
+	env.RunTickers()
+	reads("5+", green, "inside a spell's minimum range is short of your reach")
+	env._target = false
+	env.FireEvent("PLAYER_TARGET_CHANGED")
+	assert(text:GetText() == "" and env.LiveTickers() == 0, "no target: blank and the poll stops")
+	env._target, env._hostile, env._range[INTELLECT] = true, false, nil
+	env.FireEvent("PLAYER_TARGET_CHANGED")
+	assert(text:GetText() == "", "a new target with no answer yet keeps nothing of the last one")
+	env._range[INTELLECT] = false
+	env.RunTickers()
+	reads("30+", orange, "a friend past your helpful spells")
+	Q.Write(env, K, "rangeText", false)
+	assert(watched(env, "PLAYER_TARGET_CHANGED") == 0 and watched(env, "PLAYER_TALENT_UPDATE") == 0 and env.LiveTickers() == 0, "switched off: no events, no poll")
+	Q.Write(env, K, "rangeText", true)
+	assert(watched(env, "PLAYER_TALENT_UPDATE") == 1 and env.LiveTickers() == 1, "back on: watched and polled while the target stays")
+	Q.Disable(env, K)
+	assert(watched(env, "PLAYER_TARGET_CHANGED") == 0 and watched(env, "SPELLS_CHANGED") == 0 and watched(env, "PLAYER_TALENT_UPDATE") == 0 and env.LiveTickers() == 0, "QoL off: no events, no poll")
+	clean(env, K)
+end
+
 -- The crosshair's out-of-range colour works without the distance text, follows the target, honours the melee cutoff and turns back off.
 do
-	local env, K, ns = boot({ enabled = true, crosshair = "normal" })
+	local env, K, ns = boot({ enabled = true, crosshair = "normal", rangeText = false })
 	Q.Write(env, K, "crosshairRange", true)
 	local cross = ns.AidFrames()
 	local hostile, plain = ns.Get("crosshairRangeColor"), { K.Tokens.Color("textEmphasis") }
@@ -366,7 +444,8 @@ do
 	local preview = K.Options.Preview("QoL")(parent)
 	assert(preview.lines[4]:GetText() == "Potion ready" and preview.lines[4]:GetAlpha() < 1, "an off potion alert is dimmed")
 	assert(preview.move:GetAlpha() < 1 and preview.move.text:GetText() == "Sprint 2s", "the movement sample, dimmed")
-	assert(preview.range:GetAlpha() < 1 and preview.range.text:GetText() == "30-35", "the distance sample, dimmed")
+	assert(preview.range:GetAlpha() == 1 and preview.range.text:GetText() == "30-35", "the distance sample, lit: it is on by default")
+	assert(same(color(preview.range.text), (function() local r, g, b = ns.RangeColor(false); return { r = r, g = g, b = b } end)()), "the sample reads in reach, in its green")
 	for key, value in pairs({ potionAlert = true, moveAlert = true, moveDecimal = true, rangeText = true, rangeFormat = "plus", crosshair = "thin", crosshairRange = true,
 		moveCombat = true, moveSound = "ready", moveVoice = 5, moveVolume = 50, moveClass = true, crosshairMelee = true, rangeAlign = "LEFT", rangeSize = 20, moveSize = 30 }) do
 		assert(K.Options.Row("QoL", key), key .. " has a row")
@@ -392,7 +471,7 @@ end
 -- Review of PR #639: each block replays a probe that showed a defect while the option was on.
 -- Range: a spell with a minimum range says nothing about the near side of it, and a spell not yet learned never stands in for a learned one.
 do
-	local env, K, ns = boot({ enabled = true, crosshair = "normal" })
+	local env, K, ns = boot({ enabled = true, crosshair = "normal", rangeText = false })
 	env.C_Spell.GetSpellInfo = function(id) if id == FIREBALL then return { minRange = 8, maxRange = 25 } end end
 	env._target, env._range[FIREBALL], env._range[ATTACK] = true, false, false
 	Q.Write(env, K, "rangeText", true)
@@ -408,7 +487,7 @@ do
 	clean(env, K)
 end
 do
-	local env, K = boot()
+	local env, K = boot({ enabled = true, rangeText = false })
 	env.C_SpellBook.GetSpellBookItemInfo = function(i) return { spellID = i == 1 and 999 or FIREBALL, itemType = i == 1 and 2 or 1, isPassive = false } end
 	env.C_Spell.GetSpellInfo = function() return { minRange = 0, maxRange = 35 } end
 	env.C_Spell.IsSpellHarmful = function() return true end
