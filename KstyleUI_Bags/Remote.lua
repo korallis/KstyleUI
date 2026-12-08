@@ -96,23 +96,12 @@ local function Groups(view, data)
 		group.entries, group.status = entries, status
 		list[#list + 1] = group
 	end
-	local listed = {}
 	for _, category in ipairs(Data.Categories()) do
 		local entries = byCat[category.key]
 		if entries then
-			listed[category.key] = true
 			Add(category.label, entries)
 		end
 	end
-	local rest = {}
-	for key, entries in pairs(byCat) do
-		if not listed[key] then
-			for _, entry in ipairs(entries) do
-				rest[#rest + 1] = entry
-			end
-		end
-	end
-	Add(L["Other"], rest)
 	Add(L["Bank"], data.bank, #data.bank == 0 and (data.bankTotal and string.format(L["Empty (%d slots)"], data.bankTotal) or L["Not visited"]))
 	for i = index + 1, #view.groups do
 		local group = view.groups[i]

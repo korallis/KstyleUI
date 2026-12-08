@@ -66,7 +66,7 @@ function Preview.Build(...)
 				items[#items + 1] = { kind = "only", label = category.label, count = counts[category.key] or 0 }
 			end
 		end
-		if Settings.Get("sidebarAdd") and Settings.Sections() then
+		if Settings.Get("sidebarAdd") and categories then
 			items[#items + 1] = { kind = "add", label = L["Add category"] }
 		end
 		return items
@@ -78,7 +78,7 @@ function Preview.Build(...)
 		local growth = Settings.Get("growth")
 		local list = Settings.Get("listView")
 		local view = Settings.Get("openTo")
-		local categories = view == "all" and Settings.Sections()
+		local categories = Settings.CategoryView(view)
 		local pinned = Settings.Get("pins") and (categories or Settings.Get("pinsInGrid"))
 		local dim = pinned and not categories and Settings.Get("pinsDim")
 		local order = {}

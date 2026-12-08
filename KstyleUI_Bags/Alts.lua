@@ -257,7 +257,8 @@ local function Entries(counts, items, rank)
 	for id, count in pairs(counts) do
 		local entry = type(items) == "table" and items[id] or nil
 		if type(entry) == "table" and Plain(count, "number") then
-			list[#list + 1] = { id = id, count = count, icon = entry.icon, quality = entry.quality, name = entry.name, cat = entry.cat, rank = rank[entry.cat] or rank.other or 0 }
+			local cat = rank[entry.cat] and entry.cat or Data.BuiltinCategory({ itemID = id, junk = Data.IsJunk(entry) })
+			list[#list + 1] = { id = id, count = count, icon = entry.icon, quality = entry.quality, name = entry.name, cat = cat, rank = rank[cat] }
 		end
 	end
 	sort(list, function(a, b)
