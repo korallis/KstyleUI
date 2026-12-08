@@ -21,7 +21,9 @@ local INK_TOLERANCE = 0.004
 
 local pageArt = {}
 local cards = setmetatable({}, { __mode = "k" })
-local solidPages
+local owned, holders = {}, {}
+local stillOn = Skins.StillOn(KEY)
+local solidPages, rewardProgress
 
 local function ShowPageArt()
 	local alpha = Skins.Setting(KEY, "pageArt") and 1 or 0
@@ -46,6 +48,51 @@ local function Ink(text, name)
 	local r, g, b, a = K.Widgets.Rgba(name)
 	if not Inked(text, r, g, b) then
 		text:SetTextColor(r, g, b, a)
+	end
+end
+
+local function Textures(frame, into)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if Parts.IsTexture(region) then
+			into[#into + 1] = region
+		end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		Textures(child, into)
+	end
+	return into
+end
+
+local function Redraw(holder)
+	if not stillOn() then
+		return
+	end
+	for _, texture in ipairs(owned[holder]) do
+		K.Widgets.ReanchorRegion(texture)
+	end
+end
+
+local function Adopt(texture)
+	local holder = texture:GetParent()
+	if not owned[holder] then
+		owned[holder] = {}
+		holders[#holders + 1] = holder
+		holder:HookScript("OnShow", Redraw)
+	end
+	local list = owned[holder]
+	list[#list + 1] = texture
+end
+
+local function Own(root, build, ...)
+	local before = {}
+	for _, texture in ipairs(Textures(root, {})) do
+		before[texture] = true
+	end
+	build(...)
+	for _, texture in ipairs(Textures(root, {})) do
+		if not before[texture] then
+			Adopt(texture)
+		end
 	end
 end
 
@@ -79,28 +126,38 @@ local function SolidPages(frame, panel)
 	solidPages:SetColorTexture(r, g, b, 1)
 end
 
+local function RepaintCard(card)
+	if stillOn() then
+		PaintCard(card)
+	end
+end
+
+local function DressCard(card)
+	for _, key in ipairs(CARD_ART) do
+		Parts.Hush(card[key])
+	end
+	local state = {}
+	local icon = card.Icon
+	if Parts.IsTexture(icon) then
+		icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+		state.rim = Parts.Rim(card, { target = icon, outset = Tokens.Size("gapTiny") })
+	end
+	state.gem = card:CreateTexture(nil, "ARTWORK")
+	state.gem:SetTexture((Tokens.Texture("diamond")))
+	state.gem:SetPoint("CENTER", Parts.IsTexture(card.LevelSquare) and card.LevelSquare or card, "CENTER")
+	K.Widgets.Size(state.gem, GEM_UNITS, GEM_UNITS)
+	cards[card] = state
+	if type(card.Refresh) == "function" then
+		hooksecurefunc(card, "Refresh", RepaintCard)
+	end
+end
+
 local function RewardCard(card)
 	if type(card) ~= "table" or type(card.GetRegions) ~= "function" then
 		return
 	end
 	if not cards[card] then
-		for _, key in ipairs(CARD_ART) do
-			Parts.Hush(card[key])
-		end
-		local state = {}
-		local icon = card.Icon
-		if Parts.IsTexture(icon) then
-			icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
-			state.rim = Parts.Rim(card, { target = icon, outset = Tokens.Size("gapTiny") })
-		end
-		state.gem = card:CreateTexture(nil, "ARTWORK")
-		state.gem:SetTexture((Tokens.Texture("diamond")))
-		state.gem:SetPoint("CENTER", Parts.IsTexture(card.LevelSquare) and card.LevelSquare or card, "CENTER")
-		K.Widgets.Size(state.gem, GEM_UNITS, GEM_UNITS)
-		cards[card] = state
-		if type(card.Refresh) == "function" then
-			hooksecurefunc(card, "Refresh", PaintCard)
-		end
+		Own(card, DressCard, card)
 	end
 	if card.Level then
 		Style.Text(card.Level, "number")
@@ -120,6 +177,12 @@ local function RewardCards(progress)
 	end
 end
 
+local function NewCards(progress)
+	if stillOn() then
+		RewardCards(progress)
+	end
+end
+
 local function RewardTrack(page)
 	if page.Points then
 		Style.Text(page.Points, "number", "textEmphasis", function()
@@ -135,9 +198,10 @@ local function RewardTrack(page)
 	end
 	local progress = page.LegacyRewardProgressFrame
 	if type(progress) == "table" then
+		rewardProgress = progress
 		RewardCards(progress)
 		if type(progress.Init) == "function" then
-			hooksecurefunc(progress, "Init", RewardCards)
+			hooksecurefunc(progress, "Init", NewCards)
 		end
 	end
 end
@@ -156,11 +220,7 @@ local function Tree(page)
 	end
 end
 
-local function Apply()
-	local frame = Kit.Frame(KEY, "LegacySystemFrame")
-	if not frame then
-		return
-	end
+local function Dress(frame)
 	SolidPages(frame, Kit.Window(frame, { tabs = false }))
 	if type(frame.Tabs) == "table" then
 		for _, tab in ipairs(frame.Tabs) do
@@ -193,6 +253,32 @@ local function Apply()
 	end
 end
 
+local function Apply()
+	local frame = Kit.Frame(KEY, "LegacySystemFrame")
+	if frame then
+		Own(frame, Dress, frame)
+	end
+end
+
+local function Visible(frame)
+	local visible = frame:IsVisible()
+	return not IsSecret(visible) and visible == true
+end
+
+local function OnSwitch(_, on)
+	if not on then
+		return
+	end
+	if rewardProgress then
+		RewardCards(rewardProgress)
+	end
+	for _, holder in ipairs(holders) do
+		if Visible(holder) then
+			Redraw(holder)
+		end
+	end
+end
+
 local function OnSetting(_, field)
 	if field == nil or field == "pageArt" then
 		ShowPageArt()
@@ -215,4 +301,5 @@ Skins.Add({
 	metrics = true,
 	Apply = Apply,
 	OnSetting = OnSetting,
+	OnSwitch = OnSwitch,
 })
