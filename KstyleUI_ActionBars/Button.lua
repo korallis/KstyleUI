@@ -570,6 +570,10 @@ function ns.PlaceTexts(b)
 	end
 end
 
+function ns.ShowsKeyLabels(barKey, cfg, size)
+	return cfg.hotkey == true and (barKey ~= "consumables" or size >= 30 or cfg.count == false)
+end
+
 function ns.StyleTextsFor(b, barKey)
 	local cfg = ns.Config(barKey)
 	b.textConfig = cfg
@@ -610,7 +614,7 @@ function ns.StyleTextsFor(b, barKey)
 		b.autocast:ClearAllPoints()
 		b.autocast:SetPoint("BOTTOMLEFT", b.icon, "BOTTOMLEFT", markInset, markInset)
 	end
-	ns.Slab.Keybind(b, cfg.hotkey == true and (barKey ~= "consumables" or b.opts.size >= 30 or cfg.count == false))
+	ns.Slab.Keybind(b, ns.ShowsKeyLabels(barKey, cfg, b.opts.size))
 	b.count:SetShown(cfg.count ~= false)
 	b.macroText:SetShown(cfg.macro == true)
 	b.cooldown:SetHideCountdownNumbers(cfg.cooldown ~= true)

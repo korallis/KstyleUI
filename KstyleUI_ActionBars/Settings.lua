@@ -879,10 +879,22 @@ function ns.CrestPieceRows()
 	}
 end
 
-local TextStyled = {
-	cooldown = function(settings) return settings.readableCountdown ~= true end,
-	hotkey = function() return K.HudStyle.Current() ~= "medallions" end,
+local ConsumablesDraw = {
+	cooldown = function(cfg) return cfg.cooldown == true end,
+	hotkey = function(cfg) return ns.ShowsKeyLabels("consumables", cfg, select(2, K.Setup.Layouts.ConsumableGrid())) end,
 }
+
+local function TextSized(key)
+	local draws = ConsumablesDraw[key]
+	return function(settings)
+		local cfg = settings.consumables
+		return not ns.Slab.Fixes(key) or cfg.enabled == true and draws(cfg)
+	end
+end
+
+local function TextOutlined(key)
+	return function() return not ns.Slab.Fixes(key) end
+end
 
 local function RailShown(settings)
 	return settings.crestRail ~= false and ns.SlabRail.data ~= nil and CrestBuilt(settings)
@@ -955,10 +967,10 @@ function ns.Schema()
 	schema[#schema + 1] = { type = "header", label = L["Text"] }
 	for _, text in ipairs(ns.TEXTS) do
 		local base = "text." .. text.key
-		local styled = TextStyled[text.key]
+		local fixable = ConsumablesDraw[text.key] ~= nil
 		schema[#schema + 1] = { type = "dropdown", key = base .. ".font", label = text.label .. ": " .. L["font"], help = L["The font of this text on every bar."], options = FontOptions }
-		schema[#schema + 1] = { type = "slider", key = base .. ".size", label = text.label .. ": " .. L["size"], help = L["The size of this text, before the interface text size."], min = FONT_MIN, max = FONT_MAX, step = 1, showWhen = styled }
-		schema[#schema + 1] = { type = "dropdown", key = base .. ".outline", label = text.label .. ": " .. L["outline"], help = L["A soft shadow, or an outline for busy scenes."], options = OUTLINE_OPTIONS, showWhen = styled }
+		schema[#schema + 1] = { type = "slider", key = base .. ".size", label = text.label .. ": " .. L["size"], help = L["The size of this text, before the interface text size."], min = FONT_MIN, max = FONT_MAX, step = 1, showWhen = fixable and TextSized(text.key) or nil }
+		schema[#schema + 1] = { type = "dropdown", key = base .. ".outline", label = text.label .. ": " .. L["outline"], help = L["A soft shadow, or an outline for busy scenes."], options = OUTLINE_OPTIONS, showWhen = fixable and TextOutlined(text.key) or nil }
 	end
 	local function NotCustom(settings)
 		return settings.accent ~= "custom"

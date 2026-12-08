@@ -1,18 +1,28 @@
--- test-settings-effect-actionbars-text.lua: the bar text rows show only where they can act. Readable countdowns sizes and outlines every countdown itself (Slab.TextSize and Slab.TextFlags; its help: "Centres outlined timers"), so Cooldown text size and outline hide while it is on and act once it is off; Medallions fixes the key labels' size and outline, so Keybind text size and outline hide there and act under Frames. The count text's font is the sibling that shows a text change is seen in every context.
+-- test-settings-effect-actionbars-text.lua: the bar text rows show exactly where they act. Readable countdowns sizes and outlines every countdown on the slab's bars itself, and Medallions their key labels (Slab.Fixes). The consumables bar has no slab text rule, so it draws its countdowns and key labels at the sizes the player sets, outlined by the slab or by its compact form: the size rows show while it draws that text, and the outline rows follow the slab alone (Codex round 2 #7, #8). The count text's font is the sibling that shows a text change is seen in every context.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
 local MODULE = "ActionBars"
-local COOLDOWN = { "text.cooldown.size", "text.cooldown.outline" }
-local HOTKEY = { "text.hotkey.size", "text.hotkey.outline" }
+local KEYS = { "text.cooldown.size", "text.cooldown.outline", "text.hotkey.size", "text.hotkey.outline" }
 local KNOWN = { 12042, 12043, 12051, 11129, 11958, 12472, 2136, 11113, 120, 11426 }
+local POTION = 13446
 
--- Boot(saved) -> env, K: an Arcane mage logs in and fights once, as the rail tests boot.
+-- Boot(saved) -> env, K: an Arcane mage logs in and fights once, as the rail tests boot, carrying five Major Healing
+-- Potions whose use is bound to Shift-1. The game reports the bags once login is done (BAG_UPDATE_DELAYED): a load whose
+-- saved data has the module on enables it before the stub's level is set, and scans its bags again then.
 local function Boot(saved)
 	local env, K = R.New("MAGE", { known = KNOWN, tree = 1, trinket = true, saved = saved, before = function(e)
 		e.SetCallLog(false)
 		e.C_Spell.GetSpellName = function(id) return "Spell " .. id end
+		e.C_Container = {
+			GetContainerNumSlots = function(bag) return bag == 0 and 1 or 0 end,
+			GetContainerItemInfo = function(bag, slot) return bag == 0 and slot == 1 and { itemID = POTION, stackCount = 5, iconFileID = 134833 } or nil end,
+		}
+		e.C_Item.GetItemInfoInstant = function(id) return id, nil, nil, nil, nil, 0 end
+		e.C_Item.GetItemInfo = function(id) return "Item " .. id, nil, nil, 55, 45, nil, nil, 5 end
+		e._game.bindings["CLICK KstyleUI_Use_healing:LeftButton"] = { "SHIFT-1" }
 	end })
+	env.FireEvent("BAG_UPDATE_DELAYED")
 	env.SetCombat(true)
 	env.RunTimers()
 	env.SetCombat(false)
@@ -20,20 +30,18 @@ local function Boot(saved)
 	return env, K
 end
 
-local function Keys(...)
-	local keys = {}
-	for _, list in ipairs({ ... }) do
-		for _, key in ipairs(list) do keys[#keys + 1] = key end
-	end
-	return keys
+-- Show(env): the potion was drunk a moment ago, so its button counts its cooldown down.
+local function Show(env)
+	env._cooling[POTION] = { env.GetTime() - 5, 120 }
+	env.FireEvent("BAG_UPDATE_COOLDOWN")
 end
 
--- CONTEXTS: style, Readable countdowns, and the rows that must hide there.
-local CONTEXTS = {
-	{ "medallions", true, Keys(COOLDOWN, HOTKEY) },
-	{ "frames", true, COOLDOWN },
-	{ "medallions", false, HOTKEY },
-	{ "frames", false, {} },
+-- CONSUMABLES: what the consumables bar draws. Off draws neither text; the default size is compact, where the count
+-- takes the key label's place; at 38 the key label shows beside the count.
+local CONSUMABLES = {
+	{ "drawing no countdown or key label", { cooldown = false, hotkey = false } },
+	{ "compact, key labels on", { hotkey = true } },
+	{ "at size 38, key labels on", { size = 38, hotkey = true } },
 }
 
 -- Values(row, original, key): every row's own values, but Cooldown text size tries only a size above the slab's text
@@ -44,22 +52,17 @@ local function Values(row, original, key)
 end
 
 local results = {}
-for _, c in ipairs(CONTEXTS) do
-	local style, readable, hidden = c[1], c[2], {}
-	for _, key in ipairs(c[3]) do hidden[key] = true end
-	local result = Effect.Judge({
-		module = MODULE, resolved = true, boot = Boot, control = "text.count.font", keys = Keys(COOLDOWN, HOTKEY),
-		label = "Bar text under " .. style .. ", Readable countdowns " .. (readable and "on" or "off"),
-		profile = { HudStyle = { style = style }, ActionBars = { readableCountdown = readable } }, values = Values,
-	})
-	for _, verdict in ipairs(result.rows) do
-		local want = hidden[verdict.key] and "hidden" or "shown"
-		if verdict.shown ~= want then
-			result.problems[#result.problems + 1] = result.label .. ": " .. verdict.key .. " is " .. verdict.shown .. ", not " .. want
+for _, style in ipairs({ "medallions", "frames" }) do
+	for _, readable in ipairs({ true, false }) do
+		for _, consumables in ipairs(CONSUMABLES) do
+			for _, result in ipairs(Effect.Exact({
+				module = MODULE, resolved = true, boot = Boot, show = Show, control = "text.count.font", keys = KEYS, values = Values,
+				label = "Bar text under " .. style .. ", Readable countdowns " .. (readable and "on" or "off") .. ", consumables " .. consumables[1],
+				profile = { HudStyle = { style = style }, ActionBars = { readableCountdown = readable, consumables = consumables[2] } },
+			})) do results[#results + 1] = result end
 		end
 	end
-	results[#results + 1] = result
 end
 Effect.Print(results)
-Effect.Assert(results, Effect.Covered(results, Keys(COOLDOWN, HOTKEY)))
+Effect.Assert(results, Effect.Covered(results, KEYS))
 print("test-settings-effect-actionbars-text: ok")

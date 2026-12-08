@@ -120,7 +120,6 @@ function Slab.TextRule(bar, cfg)
 	local cell = Grouped(bar.def) and bar.buttons[1] and bar.buttons[1].opts.size or cfg.size
 	local fit = cell / cfg.size
 	return {
-		medallions = K.HudStyle.Current() == STYLE,
 		readable = ns.Config("readableCountdown"),
 		scale = K.Theme.FontScale(),
 		cell = cell,
@@ -128,14 +127,18 @@ function Slab.TextRule(bar, cfg)
 	}
 end
 
+function Slab.Fixes(text)
+	return text == "hotkey" and K.HudStyle.Current() == STYLE or text == "cooldown" and ns.Config("readableCountdown") == true
+end
+
 function Slab.TextSize(rule, size, text)
 	if not rule then
 		return size
 	end
-	if text == "hotkey" and rule.medallions then
-		return (rule.readable and K.Scale.TEXT_FLOOR or KEYBIND) * rule.scale
-	end
-	if text == "cooldown" and rule.readable then
+	if Slab.Fixes(text) then
+		if text == "hotkey" then
+			return (rule.readable and K.Scale.TEXT_FLOOR or KEYBIND) * rule.scale
+		end
 		return max(K.Scale.TEXT_FLOOR, rule.cell * 0.42) * rule.scale
 	end
 	local fit = rule.fit
@@ -149,8 +152,7 @@ function Slab.TextSize(rule, size, text)
 end
 
 function Slab.TextFlags(text, flags)
-	if text == "cooldown" and ns.Config("readableCountdown") then return "OUTLINE" end
-	if text == "hotkey" and K.HudStyle.Current() == STYLE then
+	if Slab.Fixes(text) then
 		return "OUTLINE"
 	end
 	return flags
