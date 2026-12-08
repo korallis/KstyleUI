@@ -41,12 +41,12 @@ local function SkinInHiddenWindow()
 	window:SetSize(200, 100)
 	window:SetPoint("CENTER")
 	window:Hide()
-	local button = B.frame("Button", window)
-	button:SetSize(100, 28)
-	button:SetPoint("CENTER")
-	button:SetFontString(B.text(button))
-	K.Skin.Button(button)
-	return window, K.Skin.Parts(button)
+	local skinned = B.frame("Button", window)
+	skinned:SetSize(100, 28)
+	skinned:SetPoint("CENTER")
+	skinned:SetFontString(B.text(skinned))
+	K.Skin.Button(skinned)
+	return window, K.Skin.Parts(skinned)
 end
 
 local STEEL = { "material", "topLine" }
