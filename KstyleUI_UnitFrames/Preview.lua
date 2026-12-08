@@ -134,10 +134,10 @@ local function Paint(view, kind)
 	local r, g, b = SampleColor(s, sample, s.healthColor, s.healthCustom)
 	ns.Unit.SetColor(view.health, r, g, b, s.healthAlpha)
 	Style.HealthTint(view, r, g, b)
-	local split = view.geometry and view.geometry.healthSub
+	local geometry = view.geometry or {}
 	if view.form == "plate" then
-		Format.Sample(view.healthText, split and Format.Main(s.healthText) or s.healthText, sample.health, sample.healthMax, s.healthDecimal)
-		Format.SampleDetail(view.healthSub, split and s.healthText or "none", sample.health, sample.healthMax)
+		Format.Sample(view.healthText, geometry.healthMain and Format.Main(s.healthText) or s.healthText, sample.health, sample.healthMax, s.healthDecimal)
+		Format.SampleDetail(view.healthSub, geometry.healthSub and s.healthText or "none", sample.health, sample.healthMax)
 	end
 	view.power:SetBarRange(0, sample.powerMax)
 	view.power:SetValue(sample.power)

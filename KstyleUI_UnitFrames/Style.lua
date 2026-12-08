@@ -180,6 +180,8 @@ function Style.New(parent, kind)
 	for _, key in ipairs(TEXT_KEYS) do
 		view[key] = NewText(top, key)
 	end
+	view.numberRuler = NewText(top, "powerText")
+	view.numberRuler:Hide()
 	local clip = CreateFrame("Frame", nil, top)
 	clip:SetFrameLevel(top:GetFrameLevel() + 1)
 	clip:SetClipsChildren(true)
@@ -804,12 +806,27 @@ end
 
 local NO_LINE = { Leave = function() return false end, Layout = function() end, Settle = function() end }
 
+local function MeasureNumber(view, s)
+	local signedText, bareText = ns.Format.Widest(s.powerText)
+	local path, size, flags = view.powerText:GetFont()
+	if not (s.power and signedText and path and type(size) == "number") then return nil end
+	local ruler = view.numberRuler
+	Widgets.SetFont(ruler, path, size, flags)
+	ruler:SetText(signedText)
+	local signed = Widgets.TextWidth(ruler)
+	ruler:SetText(bareText)
+	local bare = Widgets.TextWidth(ruler)
+	if not (signed and bare and bare > 0) then return nil end
+	return { size = size, signed = signed, bare = bare }
+end
+
 function Style.Layout(view, s, width, height)
 	local Line = ns.Line or NO_LINE
 	local barH, gap, top = 0, 0, false
 	if s.textBar then barH, gap, top = BarRoom(s, height) end
 	local bodyH = height - barH - gap
 	s.textFloor = Widgets.FontSize(view.powerText, 0)
+	s.number = MeasureNumber(view, s)
 	local g = Geometry.Frame(s, width, bodyH, K.Theme.FontScale())
 	view.barRect = nil
 	if barH > 0 then

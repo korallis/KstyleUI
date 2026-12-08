@@ -1,4 +1,4 @@
--- test-unitframes-focus-power.lua: a druid who Innervates her focus reads the focus unit's mana on every focus form (the Medallions slab fitted and unfitted, Birg's strip, the Medallions and Frames plates, the compact plate, the Frames card and the card's power bar detached below and above). Turning on only Power bar shows the bar and the mana percent (A1), in a text box at least as tall as its font, on the bar's centre line or inside the frame's glass, also on a compact plate at every height and text size (A2), with neither the number nor a health detail beside it cut off at 66%, at full mana or beside 9.9K / 9.9K health (A4); bar and number follow the mage's mana, a new maximum, a focus swap to a warrior, a druid's bear form and a cleared focus, in and out of combat with no blocked call (A6); secret mana in a boss pull draws through SetValue and UnitPowerPercent with no error and plain values come back after (A7); with the bar off, power events make no power query and no bar or text write (A8); and the settings window shows Focus: power bar > Power bar, then Text once it is on (A9).
+-- test-unitframes-focus-power.lua: a druid who Innervates her focus reads the focus unit's mana on every focus form (the Medallions slab fitted and unfitted, Birg's strip, the Medallions and Frames plates, the compact plate, the Frames card and the card's power bar detached below and above). Turning on only Power bar shows the bar and the mana percent (A1), in a text box at least as tall as its font, on the bar's centre line or inside the frame's glass where the glass is as tall as the font, also on a compact plate at every height and text size (A2), with neither the number nor a health detail beside it cut off at 66%, at full mana or beside 9.9K / 9.9K health (A4); bar and number follow the mage's mana, a new maximum, a focus swap to a warrior, a druid's bear form and a cleared focus, in and out of combat with no blocked call (A6); secret mana in a boss pull draws through SetValue and UnitPowerPercent with no error and plain values come back after (A7); with the bar off, power events make no power query and no bar or text write (A8); and the settings window shows Focus: power bar > Power bar, then Text once it is on (A9).
 local U = dofile("Tools/regression/unitframes_env.lua")
 local D = dofile("Tools/regression/databars_env.lua")
 local W = U.W
@@ -115,8 +115,16 @@ local function HealthKeepsWidth(env, K, view, what)
 		.. offW .. " with it off, while the number reads " .. shown .. " and the name has " .. nameW)
 end
 
-local function InsideGlass(g, what)
-	local box, glass = g.powerText, g.glass
+-- Where the glass is shorter than the font draws, the box keeps the font's height, centred on its bar, and crosses
+-- the glass edge (Codex r2 of PR #1163: a box cut to the glass was shorter than its text).
+local function InsideGlass(g, what, font)
+	local box, glass, bar = g.powerText, g.glass, g.power
+	if glass.h + 1e-6 < font then
+		assert(box.h + 1e-6 >= font and math.abs(box.y + box.h / 2 - (bar.y + bar.h / 2)) < 1e-6, what .. ": the number's box "
+			.. box.y .. " to " .. box.y + box.h .. " keeps the " .. font .. "-unit font's height on the bar's centre line, past the "
+			.. glass.h .. "-unit glass")
+		return
+	end
 	assert(box.y >= glass.y - 1e-6 and box.y + box.h <= glass.y + glass.h + 1e-6, what .. ": the number's box "
 		.. box.y .. " to " .. box.y + box.h .. " stays inside the glass " .. glass.y .. " to " .. glass.y + glass.h)
 end
@@ -136,7 +144,7 @@ for _, f in ipairs(FORMS) do
 	if f.detached then
 		assert(math.abs((box.y + box.h / 2) - (bar.y + bar.h / 2)) < 1e-6, what .. ": the number sits on the detached bar's centre line")
 	elseif view.geometry.chrome then
-		InsideGlass(view.geometry, what)
+		InsideGlass(view.geometry, what, size)
 	end
 	Uncut(env, view, what)
 	if view.geometry.compact then BesideNumber(view.geometry, what) end
@@ -256,8 +264,9 @@ do
 	assert(#faults == 0, #faults .. " steps of the number's order fail:\n" .. table.concat(faults, "\n"))
 end
 
--- A2 and A4 on a compact plate: the number's box stays inside the plate's glass (the strict render's guard failed a
--- 15-unit box 2.2 units past an 18-unit glass), is as tall as the font draws whenever the glass is, and sits beside
+-- A2 and A4 on a compact plate: the number's box stays inside the plate's glass whenever the glass is as tall as the
+-- font draws (the strict render's guard failed a 15-unit box 2.2 units past an 18-unit glass), is as tall as the font
+-- draws, and sits beside
 -- the name and health text. Below the kit's text floor the font draws at the floor, and a box sized from the setting
 -- once gave a 6-unit power font's 11-unit text a 9-unit box. Records the plate body heights it reached in bodies.
 local function SweepCompact(style, room, bodies)
@@ -271,14 +280,14 @@ local function SweepCompact(style, room, bodies)
 			K.Layout.Set("unitframes.focus", "height", height)
 			env.RunTimers()
 			local g = view.geometry
-			local box, glass, font = g.powerText, g.glass, select(2, view.powerText:GetFont())
+			local box, font = g.powerText, select(2, view.powerText:GetFont())
 			local what = style .. " compact plate " .. height .. " units tall, " .. room.name .. ", text size " .. size
 			bodies[g.panel.h] = true
 			assert(g.compact, what .. ": the plate is compact")
 			local shown = box and view.powerText:IsVisible() and U.Shown(env, view.powerText) or "nothing"
 			assert(shown == "66%" or shown == "66", what .. ": the number reads 66% or 66, got " .. shown)
-			InsideGlass(g, what)
-			assert(box.h + 1e-6 >= math.min(font, glass.h), what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
+			InsideGlass(g, what, font)
+			assert(box.h + 1e-6 >= font, what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
 			BesideNumber(g, what)
 			HealthKeepsWidth(env, K, view, what)
 		end
@@ -434,7 +443,7 @@ local function NumberOverHealth(env, view, g, what)
 	local box, bar = g.powerText, g.power
 	local shown = view.powerText:IsVisible() and U.Shown(env, view.powerText) or "nothing"
 	assert(bar.y < g.health.y and (shown == "66%" or shown == "66"), what .. ": the bar sits above the health bar and the number shows, reading " .. shown)
-	if g.chrome then InsideGlass(g, what) end
+	if g.chrome then InsideGlass(g, what, select(2, view.powerText:GetFont())) end
 	if g.compact or g.form == "card" then
 		local mid = box.y + box.h / 2
 		assert(mid >= bar.y - 1e-6 and mid <= bar.y + bar.h + 1e-6, what .. ": the number's centre " .. mid .. " lies on the bar, " .. bar.y .. " to " .. bar.y + bar.h)

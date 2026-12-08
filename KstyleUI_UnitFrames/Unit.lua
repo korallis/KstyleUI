@@ -457,9 +457,9 @@ function Unit.Health(view, unit, instant)
 		view.healthSub:SetText("")
 	elseif form ~= "plate" then
 		LumenHealth(view, unit, form, format)
-	elseif view.geometry and view.geometry.healthSub then
+	elseif view.geometry and view.geometry.healthMain then
 		Format.Health(view.healthText, unit, Format.Main(format), view.s.healthDecimal)
-		Format.HealthDetail(view.healthSub, unit, format)
+		Format.HealthDetail(view.healthSub, unit, view.geometry.healthSub and format or "none")
 	else
 		Format.Health(view.healthText, unit, format, view.s.healthDecimal)
 	end

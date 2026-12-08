@@ -19,10 +19,6 @@ local VALUE_EM = { current = 0.9, currentMax = 1.8, both = 1.8 }
 local FIT_EM = { auto = 2.8, percent = 2.8 }
 local BARE_EM = { auto = 1.8, percent = 1.8 }
 
-function Format.Measured(format)
-	return FIT_EM[format] ~= nil
-end
-
 function Format.FitWidth(format, size, bare)
 	local em = (bare and BARE_EM or FIT_EM)[format]
 	return em and ceil(em * size) or Format.ColumnWidth(format, size)
@@ -35,6 +31,20 @@ function Format.ColumnWidth(format, size, decimal, values)
 	end
 	if values then em = em + (VALUE_EM[format] or 0) end
 	return ceil(em * size)
+end
+
+local WIDEST_VALUE = "18.8K"
+local WIDEST = {
+	auto = { PERCENT[0]:format(100), PERCENT.bare:format(100) },
+	percent = { PERCENT[0]:format(100), PERCENT.bare:format(100) },
+	current = { WIDEST_VALUE, WIDEST_VALUE },
+	currentMax = { CURRENT_MAX:format(WIDEST_VALUE, WIDEST_VALUE), CURRENT_MAX:format(WIDEST_VALUE, WIDEST_VALUE) },
+	both = { BOTH[0]:format(WIDEST_VALUE, WIDEST_VALUE, 100), BOTH.bare:format(WIDEST_VALUE, WIDEST_VALUE, 100) },
+}
+
+function Format.Widest(format)
+	local texts = WIDEST[format]
+	if texts then return texts[1], texts[2] end
 end
 
 local curve

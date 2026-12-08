@@ -715,7 +715,7 @@ function Frames.Relayout(uf)
 		local before = view.geometry or {}
 		local g = Style.Layout(view, uf.s, slot.w, frameH)
 		Reach(view, g, slot.w, slot.h)
-		if ((before.healthSub == nil) ~= (g.healthSub == nil) or before.compact ~= g.compact) and Active(view) and UnitExists(view.unit) then
+		if ((before.healthSub == nil) ~= (g.healthSub == nil) or before.healthMain ~= g.healthMain or before.compact ~= g.compact) and Active(view) and UnitExists(view.unit) then
 			Unit.HealthColor(view, view.unit)
 			Unit.Health(view, view.unit, true)
 		end
