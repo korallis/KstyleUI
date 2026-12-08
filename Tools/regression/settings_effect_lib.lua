@@ -123,8 +123,10 @@ end
 --     by SetAlpha or a colour or vertex alpha of 0, is left out and credits nothing: a fully transparent texture does
 --     not make its holder drawn;
 --   empty bars: a status bar the addon made paints nothing, and its fill texture draws nothing, unless it has a bar
---     texture and its value is above its minimum (a secret value reads as filled); its other regions, such as a
---     background, draw by the region rules;
+--     texture and its value is above its minimum (a secret value reads as filled); any status bar's own state (its
+--     value, range, fill colour, orientation and fill style) counts only while its fill texture draws by the one
+--     predicate, so a transparent fill carries nothing into the snapshot, while its other regions, such as a backing,
+--     still draw by the region rules and keep the bar's size and place;
 --   empty regions: a font string whose text colour alpha is 0, a texture sized 0 wide or 0 high where its anchors do
 --     not span that edge pair, and a texture whose file or atlas was cleared with no colour draw nothing (Empty); a
 --     secret alpha, size or file reads as drawn;
@@ -158,6 +160,14 @@ local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
 local DRAWN_TEXT = {}
 for field in pairs(RESOLVED) do DRAWN_TEXT[field] = true end
 for field in pairs(ALPHA_SETTERS) do DRAWN_TEXT[field] = true end
+
+-- A status bar's setters that only shape its fill: while the fill draws nothing they draw nothing either, so a bar's
+-- line leaves them out then (see Line's dark), and the bar keeps only what its other regions draw.
+local DARK_FILL = { Value = true, MinMaxValues = true, StatusBarColor = true, Orientation = true, ReverseFill = true,
+	FillStyle = true, RotatesTexture = true, StatusBarDesaturated = true, StatusBarDesaturation = true, ColorFill = true }
+local DARK_FILL_ALPHA = {}
+for field in pairs(DARK_FILL) do DARK_FILL_ALPHA[field] = true end
+for field in pairs(ALPHA_SETTERS) do DARK_FILL_ALPHA[field] = true end
 
 local function Anchor(point)
 	if type(point[2]) == "number" then
@@ -317,12 +327,13 @@ end
 
 -- Line(env, object, labels, place) -> one line that holds everything the player can see of a visible object; with place,
 -- only where it sits (see hung above), prefixed "places".
-local function Line(env, object, labels, place)
+local function Line(env, object, labels, place, dark)
 	local resolved = drawn[env]
 	local points = {}
 	for i, point in ipairs(object._points) do points[i] = Value(env, resolved and Anchor(point) or point, labels, 1) end
 	local text = object._type == "FontString"
 	local skip = text and (resolved and DRAWN_TEXT or RESOLVED) or resolved and ALPHA_SETTERS or nil
+	if dark then skip = resolved and DARK_FILL_ALPHA or DARK_FILL end
 	local alpha = rawget(object, "_alpha")
 	if resolved and env.issecretvalue(alpha) then alpha = env.Look(alpha) end
 	if resolved and alpha == nil then alpha = 1 end
@@ -397,9 +408,16 @@ function Effect.Snapshot(env, observe)
 	-- Paints(frame) -> the frame draws from its own state: a cooldown while it runs, a status bar the addon made while
 	-- it is filled, a stand-in a stub or test env named for one of Blizzard's frames, and any other widget type than a
 	-- plain Frame whose setters hold what it draws (a stand-in status bar's fill, a button's text, an edit box's text).
+	-- FillDraws(bar) -> a status bar's fill draws: its fill texture shows by the one predicate; a bar with no fill
+	-- texture fills only when a stub or test env made it, standing in for a bar the engine fills.
+	local function FillDraws(bar)
+		local fill = rawget(bar, "_barTexture")
+		if fill then return Shows(fill) end
+		return not rawget(bar, "_madeByAddon")
+	end
 	local function Paints(frame)
 		if frame._type == "Cooldown" then return Runs(env, frame) end
-		if Unfilled(env, frame) then return false end
+		if frame._type == "StatusBar" and not FillDraws(frame) then return false end
 		if frame:GetName() ~= nil and not rawget(frame, "_madeByAddon") then return true end
 		return frame._type ~= "Frame" and StateText(env, frame._state, labels, ALPHA_SETTERS) ~= ""
 	end
@@ -427,7 +445,7 @@ function Effect.Snapshot(env, observe)
 	end
 	local function Lined(object)
 		lined[object] = true
-		add(Line(env, object, labels))
+		add(Line(env, object, labels, false, object._type == "StatusBar" and not FillDraws(object)))
 		Hang(object)
 	end
 	for _, frame in ipairs(env._frames) do
