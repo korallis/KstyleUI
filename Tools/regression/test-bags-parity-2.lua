@@ -569,8 +569,8 @@ do
 	-- live bags sort, whatever layout their bags were in when they were saved, and a rule edited since moves them as
 	-- it moves the live items (round 5).
 	local C = dofile("Tools/regression/core_env.lua")
-	local function login(player, saved)
-		local game, core, ns = B.New({ player = player, saved = saved, bags = { [0] = { size = 2, items = { Item("potion"), Item("cloth") } } } })
+	local function login(player, saved, items)
+		local game, core, ns = B.New({ player = player, saved = saved, bags = { [0] = { size = 3, items = items or { Item("potion"), Item("cloth") } } } })
 		game.ToggleAllBags()
 		game.RunTimers()
 		return game, core, ns.Inventory.window
@@ -593,6 +593,29 @@ do
 		local stash = win3.sections[1].groups.custom1
 		assert(#stash.order == 1 and stash.order[1].record.name == "Silk Cloth", "as the live Stash does")
 		clean(viewer, K3)
+	end
+	-- At default settings a grey item that sells for nothing files under Other and one that sells under Junk, as in the
+	-- live bags, whether its character was saved now or by the version 2 store, which kept a category in place of
+	-- whether it sells.
+	local GREYS = { Item("greyNoValue"), Item("junk"), Item("hearth") }
+	local NOTE, FANG = Item("greyNoValue").itemID, Item("junk").itemID
+	local first, core = login("Sample", nil, GREYS)
+	local key = core.Store.CharacterKey()
+	clean(first, core)
+	local legacy = C.DeepCopy(first.KstyleUIDB)
+	local stored = legacy.account.inventory
+	stored.version = 2
+	for id, item in pairs(stored.characters[key].items) do
+		item.noValue = nil
+		item.cat = id == FANG and "junk" or "other"
+	end
+	for _, saved in ipairs({ { "saved now", C.DeepCopy(first.KstyleUIDB) }, { "saved by the version 2 store", legacy } }) do
+		local viewer, K4, win4 = login("Viewer", saved[2], GREYS)
+		assert(win4.picker:SetValue(key), "the picker offers the saved character")
+		viewer.RunTimers()
+		local want = "OTHER=" .. Item("hearth").itemID .. "," .. NOTE .. " JUNK=" .. FANG .. " BANK="
+		assert(look(win4) == want, saved[1] .. ": the grey note that sells for nothing is Other, the fang Junk, got " .. look(win4))
+		clean(viewer, K4)
 	end
 end
 
