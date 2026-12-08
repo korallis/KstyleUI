@@ -142,6 +142,8 @@ local function CountAnchors(B, frame)
 	return count
 end
 
+local secretRefreshes = 0
+
 -- SecretColours(env, card) makes the card's refresh leave its level and name in a secret colour, as a colour set from a
 -- secret value does: SetTextColor adds the VertexColor aspect and GetTextColor then answers secrets
 -- (SimpleFontStringAPIDocumentation.lua 366-381 and 675-687 at Forever commit 9dc84f0).
@@ -153,6 +155,7 @@ local function SecretColours(env, card)
 			local r, g, b = text:GetTextColor()
 			text:SetTextColor(env.Secret(r), env.Secret(g), env.Secret(b))
 		end
+		secretRefreshes = secretRefreshes + 1
 	end
 end
 
@@ -214,8 +217,16 @@ local function Open(style, opts)
 		B = S.Blizzard(e)
 		parts = select(2, Windows.Build("legacy", e, B))
 		if opts.secretColours then
-			for _, card in ipairs({ e.LegacySystemFrame.RewardTrackPage.LegacyRewardProgressFrame.ClipFrame:GetChildren() }) do
-				SecretColours(e, card)
+			local progress = e.LegacySystemFrame.RewardTrackPage.LegacyRewardProgressFrame
+			local init, secret = progress.Init, {}
+			progress.Init = function(self)
+				init(self)
+				for _, card in ipairs(self.Elements) do
+					if not secret[card] then
+						secret[card] = true
+						SecretColours(e, card)
+					end
+				end
 			end
 		end
 		if opts.before then opts.before(e) end
@@ -390,10 +401,12 @@ local function SecretColoursCheck()
 		return
 	end
 	local cards = frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()
+	local before = secretRefreshes
 	local ok, err = pcall(function()
 		for _, card in ipairs(cards) do card:Refresh(POINTS, POINTS, false) end
 	end)
 	Check(ok, label .. ": Blizzard's refresh runs without an error, got " .. tostring(err))
+	Check(secretRefreshes - before == #cards, label .. ": control: each card's refresh left its text in a secret colour, " .. (secretRefreshes - before) .. " of " .. #cards)
 	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
 	for _, card in ipairs(cards) do
 		local earned = card.level <= POINTS
@@ -457,18 +470,19 @@ do
 	Check(#env._errors == 0, tostring(env._errors[1]))
 end
 
--- KeepSpare(e) has the pool hand the track one card fewer, so the last card first shows on the next Init after
--- HandSpare(frame), as Forever's pool hands the page a card it has not shown before (RewardTrackTemplates.lua 34 to 55
--- at 9dc84f0). HandSpare returns that card.
+-- KeepSpare(e) has the pool hand the track one card fewer, so the last card is first made and shown by the Init that
+-- HandSpare(env, frame) starts by showing the reward track, as Forever's pool makes a card the page has not had before
+-- (RewardTrackTemplates.lua 34 to 55 at 9dc84f0). HandSpare returns that card.
 local function KeepSpare(e)
 	local progress = e.LegacySystemFrame.RewardTrackPage.LegacyRewardProgressFrame
 	progress.stock = progress.stock - 1
 end
 
-local function HandSpare(frame)
+local function HandSpare(env, frame)
 	local progress = frame.RewardTrackPage.LegacyRewardProgressFrame
 	progress.stock = progress.stock + 1
-	return select(progress.stock, progress.ClipFrame:GetChildren())
+	SelectPage(env, frame, frame.RewardTrackPage)
+	return progress:GetElements()[progress.stock]
 end
 
 -- ProfileWith(K, field, value) moves to a copy of the current profile whose Legacy field is value, as a player switching
@@ -520,8 +534,7 @@ local function SwitchedOff(switch)
 	local anchors = CountAnchors(B, frame)
 	SelectPage(env, frame, frame.TreePage)
 	SelectPage(env, frame, frame.ChallengesPage)
-	local spare = HandSpare(frame)
-	SelectPage(env, frame, track)
+	local spare = HandSpare(env, frame)
 	local cards = track.LegacyRewardProgressFrame:GetElements()
 	Check(anchors.n == 0, label .. ": the skin anchored textures " .. anchors.n .. " times while off")
 	for _, card in ipairs(cards) do
@@ -555,8 +568,7 @@ end
 do
 	local env, K, frame = Open("medallions", { before = KeepSpare })
 	SelectPage(env, frame, frame.ChallengesPage)
-	local spare = HandSpare(frame)
-	SelectPage(env, frame, frame.RewardTrackPage)
+	local spare = HandSpare(env, frame)
 	Check(spare:IsVisible(), "legacy: the pool's new card shows on the reward track")
 	ReadsOnGems(K, { spare }, "legacy: a card the pool hands the track after the skin applied")
 	Check(#env._errors == 0, tostring(env._errors[1]))
@@ -723,11 +735,17 @@ do
 	MatchesFresh(K, frame, env, "legacy kept on")
 end
 
--- Each of the skin's textures is redrawn at most once when its frame shows, also for cards Blizzard set up before the
--- skin applied, whose textures the card and the window both list (Codex r3b Minor).
+-- Each of the skin's textures is redrawn once each time its frame shows, also for cards Blizzard set up before the
+-- skin applied, whose textures the card and the window both list (Codex r3b Minor). Forever's Init hides every card
+-- and shows it again (RewardTrackTemplates.lua 39 to 52 at 9dc84f0), so a card can show more than once as its page
+-- shows; the count is per show of the card.
 do
 	local env, K, frame = Open("medallions", { combat = "challenges" })
-	local visits = {}
+	local cards = frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()
+	local visits, shows = {}, {}
+	for _, card in ipairs(cards) do
+		card:HookScript("OnShow", function(self) shows[self] = (shows[self] or 0) + 1 end)
+	end
 	local reanchor = K.Widgets.ReanchorRegion
 	K.Widgets.ReanchorRegion = function(region)
 		visits[region] = (visits[region] or 0) + 1
@@ -736,9 +754,10 @@ do
 	SelectPage(env, frame, frame.ChallengesPage)
 	SelectPage(env, frame, frame.RewardTrackPage)
 	K.Widgets.ReanchorRegion = reanchor
-	for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
-		local gem = Gem(K, card)
-		Check(gem and (visits[gem] or 0) == 1, "legacy after combat: the " .. card.level .. " card's gem is redrawn " .. tostring(gem and visits[gem]) .. " times when the track shows, once wanted")
+	for _, card in ipairs(cards) do
+		local gem, shown = Gem(K, card), shows[card] or 0
+		Check(shown > 0, "legacy after combat: control: the " .. card.level .. " card shows when the track does")
+		Check(gem and (visits[gem] or 0) == shown, "legacy after combat: the " .. card.level .. " card's gem is redrawn " .. tostring(gem and visits[gem]) .. " times in " .. shown .. " shows of its card, once a show wanted")
 	end
 end
 

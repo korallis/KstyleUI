@@ -2038,8 +2038,12 @@ function build.legacy(env, B)
 	progress:SetPoint("TOP", bar, "BOTTOM", 0, 2)
 	progress.ClipFrame = B.frame("Frame", progress)
 	progress.ClipFrame:SetAllPoints(progress)
+	-- The track's pool (CreateFramePool, RewardTrackTemplates.lua 23 at 9dc84f0) makes a card only when Init acquires one
+	-- and none is free (ObjectPoolBaseMixin:Acquire, Blizzard_SharedXMLBase/Pools.lua 41 to 50), so the clip frame holds
+	-- no card before the first Init. A card's art comes from its XML template, so it starts drawn.
 	local cards = {}
-	for i, reward in ipairs(LEGACY_REWARDS) do
+	local function NewCard(i)
+		local reward = LEGACY_REWARDS[i]
 		local card = B.frame("Frame", progress.ClipFrame)
 		card.level = reward.level
 		card:SetSize(216, 241)
@@ -2067,22 +2071,25 @@ function build.legacy(env, B)
 		card.RewardName:SetWidth(120)
 		card.Textures = { card.RewardCardBG, card.Highlight, card.Icon, card.LevelSquare, card.EarnedCheckmark, card.IconBorder }
 		card.Refresh = RefreshRewardCard
-		cards[i] = card
+		XmlDrawn(card)
+		return card
 	end
-	-- RewardTrackFrameMixin:Init (RewardTrackTemplates.lua 34 to 55 at 9dc84f0) hands the track its cards from a pool and
-	-- shows them; until the first Init, GetElements answers nil. progress.stock is how many cards the pool hands out, so
-	-- a test can keep the last one back for a later Init.
-	progress.stock = #cards
+	-- RewardTrackFrameMixin:Init (RewardTrackTemplates.lua 34 to 55 at 9dc84f0) releases every card, then acquires and
+	-- shows one per reward; until the first Init, GetElements answers nil. progress.stock is how many cards Init hands
+	-- out, so a test can keep the last one back for a later Init.
+	progress.stock = #LEGACY_REWARDS
 	function progress.GetElements(self)
 		return self.Elements
 	end
 	function progress.Init(self)
 		self.Elements = {}
-		for i, card in ipairs(cards) do
-			card:SetShown(i <= self.stock)
-			if i <= self.stock then
-				self.Elements[i] = card
-			end
+		for _, card in ipairs(cards) do
+			card:Hide()
+		end
+		for i = 1, self.stock do
+			cards[i] = cards[i] or NewCard(i)
+			cards[i]:Show()
+			self.Elements[i] = cards[i]
 		end
 	end
 	-- LegacyRewardTrackPageMixin:OnShow (Blizzard_LegacyRewardTrack.lua:18 at 9dc84f0) refreshes the page: SetupRewardTrack
