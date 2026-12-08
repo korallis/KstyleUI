@@ -1,0 +1,2 @@
+-- test-settings-effect-unitframes-cast-rows-off-others.lua: on the focus and boss, the cast bar rows that follow the cast bar's layout show the same with Unit Frames off as on and agree with the settings preview, as test-settings-effect-unitframes-cast-rows-off.lua checks the player and target; -rows-off-pet.lua checks the pet.
+assert(loadfile("Tools/regression/test-settings-effect-unitframes-cast-rows-off.lua"))("focus", "boss")
