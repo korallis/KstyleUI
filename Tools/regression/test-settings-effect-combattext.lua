@@ -23,19 +23,22 @@ local function StandIn(env, K, name, holders)
 	K.Modules.Enable(name)
 end
 
--- Booter(unitFrames) -> Boot(saved) -> env, K: Combat text running beside stand-ins for the unit frames module with the
--- holders in unitFrames (no Unit Frames module when false), the group frames and nameplates modules and one plate, and a
--- client whose combat text API reports the player's power gains.
-local function Booter(unitFrames)
+-- Booter(unitFrames, opts) -> Boot(saved) -> env, K: Combat text running beside stand-ins for the unit frames module with
+-- the holders in unitFrames (no Unit Frames module when false), the group frames and nameplates modules and one plate,
+-- and a client whose combat text API reports the player's power gains. opts may give the screen's width and height and
+-- a setup(env) that installs more of the client.
+local function Booter(unitFrames, opts)
+	opts = opts or {}
 	return function(saved)
 		local env, K, ns = CT.New({
-			saved = saved,
+			saved = saved, width = opts.width, height = opts.height,
 			setup = function(e)
 				e.SetCallLog(false)
 				e.C_CombatText = {
 					GetActiveUnit = function() return "player" end,
 					GetCurrentEventInfo = function() return 50, "MANA" end,
 				}
+				if opts.setup then opts.setup(e) end
 			end,
 		})
 		if unitFrames then StandIn(env, K, "UnitFrames", unitFrames) end
@@ -116,16 +119,16 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	})
 end
 
--- Keep combat text clear moves a KstyleUI target frame's own numbers (Display.lua) and, under Medallions, your numbers'
--- field (Core/Setup/Layouts.lua), so each style's row shows exactly where one of them draws numbers (Codex round 2 #14,
--- round 4 C2). Frames has nothing to move with Where numbers show > Target frame off, with Unit Frames off, or with Unit
--- Frames on but no target frame; Medallions has nothing with Target frame off and Your numbers on the player frame, where
--- the field stays empty. Your numbers on the player frame with no player frame fall back to the field, so the row acts
--- there. The scenes where the row shows are the positive controls: it must act. resolved: the empty field holder is an
--- unnamed frame with nothing shown in it, which the game draws nothing of.
+-- Keep combat text clear moves a KstyleUI target frame's own numbers (Display.lua) and, under Medallions, the place the
+-- layout keeps for your numbers' field (Core/Setup/Layouts.lua), which Layout > Apply also places Blizzard's frames
+-- around. So the Frames row shows exactly where a target frame draws numbers (Codex round 2 #14, round 4 C2): never
+-- with Where numbers show > Target frame off, with Unit Frames off, or with Unit Frames on but no target frame. The
+-- Medallions row shows wherever Medallions does, and acts in each scene below: on the target frame's numbers, on the
+-- numbers in the field (Your numbers on the player frame with no player frame fall back to it), or, with neither, through
+-- Apply (next block). The scenes where a row shows are the positive controls: it must act. resolved: the empty field
+-- holder is an unnamed frame with nothing shown in it, which the game draws nothing of.
 local CLEAR = {
 	{ "medallions", "Target frame off", UNIT_FRAMES, { units = { target = false } }, "shown" },
-	{ "medallions", "Target frame off, Your numbers on the player frame", UNIT_FRAMES, { units = { target = false }, playerPlacement = "frame" }, "hidden" },
 	{ "medallions", "Your numbers on the player frame", UNIT_FRAMES, { playerPlacement = "frame" }, "shown" },
 	{ "medallions", "Unit Frames off, Your numbers on the player frame", false, { playerPlacement = "frame" }, "shown" },
 	{ "frames", "Target frame off", UNIT_FRAMES, { units = { target = false } }, "hidden" },
@@ -149,6 +152,55 @@ for _, scene in ipairs(CLEAR) do
 			if verdict.shown ~= wanted then hidden[#hidden + 1] = result.label .. ": " .. verdict.key .. " is " .. verdict.shown .. ", not " .. wanted end
 		end
 	end
+end
+
+-- Under Medallions with Target frame off and Your numbers on the player frame, no numbers draw in the field and none on
+-- a target frame, yet the layout still keeps the field's place by Keep combat text clear, and Layout > Apply places
+-- Blizzard's tracked buff icons clear of that box (Core/Setup/EditMode.lua). With 20 tracked buffs under the Healer
+-- layout at 1920x1080 the clear place leaves the icons a slot, and without it they fit nowhere and keep Blizzard's
+-- place, so the row shows and acts there. The Edit Mode fake moves no Blizzard frame: the icons' place is read from the
+-- layout Apply writes, which Blizzard applies to them. Positive controls: no numbers draw in the field (it is not live)
+-- and your numbers sit on the player frame, so this is that scene; and each value's Apply wrote the icons' viewer.
+local EditModeFake = dofile("Tools/regression/editmode_fake.lua")
+
+local function AppliedBuffIcons(clear)
+	local state = { saved = {}, active = 1 }
+	local boot = Booter(UNIT_FRAMES, { width = 1920, height = 1080, setup = function(e) EditModeFake.Install(e, state) end })
+	local env, K = boot(Effect.FreshSaved({ HudStyle = { style = "medallions" },
+		CombatText = { calmNumbers = false, units = { target = false }, playerPlacement = "frame" } }))
+	local ns = modules[env]
+	local scene = { shown = "missing", fieldLive = K.Layout.Live("combattext.player"), onPlayerFrame = false }
+	for _, emitter in ipairs(ns.Anchors.Lookup("player") or {}) do
+		scene.onPlayerFrame = scene.onPlayerFrame or emitter.kind == "unit"
+	end
+	for _, entry in ipairs(Effect.Rows(K, MODULE)) do
+		if entry.row.key == "clearLanes" then scene.shown = Effect.Shown(K, MODULE, entry) end
+	end
+	K.Setup.EditMode.CountTracked(function(group) return ({ buffs = 20, bars = 12 })[group] end)
+	K.Options.Write(MODULE, "clearLanes", clear)
+	env.RunTimers()
+	assert(K.Setup.Apply({ layout = "Healer", modules = { CombatText = true, UnitFrames = true }, hudStyle = "medallions" }), "Layout > Apply Healer")
+	env.RunTimers()
+	local icons = EditModeFake.Find(EditModeFake.Named(state, "KstyleUI Healer"), EditModeFake.VIEWER, EditModeFake.BUFF_ICON)
+	local at = icons and icons.anchorInfo
+	scene.icons = at and string.format("%s %.1f %.1f%s", at.point, at.offsetX, at.offsetY, icons.isInDefaultPosition and " (Blizzard's place)" or "")
+	scene.errors = #env._errors
+	return scene
+end
+
+local applied = {}
+for _, clear in ipairs({ true, false }) do
+	local scene = AppliedBuffIcons(clear)
+	applied[clear] = scene
+	local label = "Combat text under medallions, Target frame off, Your numbers on the player frame, clearLanes = " .. tostring(clear)
+	if scene.shown ~= "shown" then hidden[#hidden + 1] = label .. ": clearLanes is " .. scene.shown .. ", not shown" end
+	if scene.fieldLive ~= false or not scene.onPlayerFrame then hidden[#hidden + 1] = label .. ": your numbers are not on the player frame alone" end
+	if not scene.icons then hidden[#hidden + 1] = label .. ": Layout > Apply wrote no place for Blizzard's tracked buff icons" end
+	if scene.errors > 0 then hidden[#hidden + 1] = label .. ": raised an error" end
+end
+if applied[true].icons == applied[false].icons then
+	hidden[#hidden + 1] = "Combat text under medallions, Target frame off, Your numbers on the player frame: clearLanes is dead: "
+		.. "Layout > Apply puts Blizzard's tracked buff icons at " .. tostring(applied[true].icons) .. " either way"
 end
 
 Effect.Print(results)
