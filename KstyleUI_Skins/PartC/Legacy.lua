@@ -94,33 +94,14 @@ local function Adopt(texture)
 	list[#list + 1] = texture
 end
 
-local function AnchorKey(texture)
-	local count = texture:GetNumPoints()
-	if IsSecret(count) then
-		return false
-	end
-	local values = {}
-	for i = 1, count do
-		local point = { texture:GetPoint(i) }
-		for j = 1, 5 do
-			if IsSecret(point[j]) then
-				return false
-			end
-			values[#values + 1] = tostring(point[j])
-		end
-	end
-	return table.concat(values, " ")
-end
-
 local function Own(root, build, ...)
 	local before = {}
 	for _, texture in ipairs(Textures(root, {})) do
-		before[texture] = AnchorKey(texture)
+		before[texture] = true
 	end
 	build(...)
 	for _, texture in ipairs(Textures(root, {})) do
-		local anchors = before[texture]
-		if anchors == nil or anchors ~= AnchorKey(texture) then
+		if not before[texture] then
 			Adopt(texture)
 		end
 	end
