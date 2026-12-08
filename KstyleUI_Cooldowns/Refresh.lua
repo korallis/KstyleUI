@@ -1,7 +1,7 @@
 -- Refresh.lua: what each mirrored cooldown icon shows, read from its spell or item: the texture, the sweep and whether it is cooling (proven by the cooldown event, carried across a list change, or its own sweep when it leaves out the global cooldown), an item timer it cannot read keeping it out of an Only while cooling row, charges and counts, usability, the proc and ready glows (only in combat when asked), crafted quality, its keybind, the range tint and the swing rules; a read that fails hands the group to the reskin.
 local _, ns = ...
 
-local Settings, Data, Row, Style, Rules, Keys = ns.Settings, ns.Data, ns.Row, ns.Style, ns.Rules, ns.Keys
+local Settings, Data, Row, Style, Rules, Keys, Uptime = ns.Settings, ns.Data, ns.Row, ns.Style, ns.Rules, ns.Keys, ns.Uptime
 
 local Refresh = {}
 ns.Refresh = Refresh
@@ -115,6 +115,7 @@ local function Cooling(row, icon, cooling, trusted)
 		row:Recharge(icon)
 		row:Visible(icon)
 	end
+	Uptime.Gate(icon)
 	Ready(row, icon)
 end
 
@@ -126,9 +127,9 @@ local function SetCooldownState(row, icon, spell, cooldownEvent)
 	local cooling, trusted = SpellCooling(spell, cooldownEvent), cooldownEvent
 	if cooling == nil then
 		cooling = icon.cooling == true
-		if row.cfg.onlyCooling and not IgnoresGCD(row, icon) then
+		if not IgnoresGCD(row, icon) then
 			trusted = false
-			ns.LogOnce("onlyCooling sweep", row.group .. ": a spell's cooldown flags cannot be read and its sweep includes the global cooldown, so it waits for proof before it shows")
+			if row.cfg.onlyCooling then ns.LogOnce("onlyCooling sweep", row.group .. ": a spell's cooldown flags cannot be read and its sweep includes the global cooldown, so it waits for proof before it shows") end
 		end
 	end
 	Cooling(row, icon, cooling, trusted)
@@ -298,6 +299,7 @@ local function Recharge(icon, on)
 	if icon.recharging ~= on then
 		icon.recharging = on
 		icon.cooldownsRow:Visible(icon)
+		Uptime.Gate(icon)
 	end
 end
 
@@ -327,11 +329,15 @@ local function Charges(icon)
 				if getter then
 					local okDuration, duration = pcall(getter, spell)
 					if okDuration and Present(duration) then
-						pcall(icon.SetChargeCooldownFromDuration, icon, duration)
+						local set, drawn = pcall(icon.SetChargeCooldownFromDuration, icon, duration)
+						icon.rechargeTimed = set and drawn == true
+						if not icon.rechargeTimed then icon:ClearChargeCooldown() end
 						icon.cooldownsRow:Recharge(icon)
 					else
+						icon.rechargeTimed = false
 						icon:ClearChargeCooldown()
 					end
+					Uptime.Gate(icon)
 				end
 				return
 			end
@@ -535,6 +541,7 @@ local function Match(row, icon)
 	if icon.rule.swing or icon.swingSweep then Sweep(row, icon) end
 	if icon.rule.swingGlow or icon.lateGlow then SwingGlow(row, icon) end
 	Hotkey(row, icon)
+	Uptime.Sync(row, icon)
 	row:Visible(icon)
 end
 

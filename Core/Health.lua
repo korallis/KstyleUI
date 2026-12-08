@@ -15,6 +15,7 @@ local TEXT = {
 local SAY = {
 	enable = L["Turn them back on and reload to finish."],
 	reload = L["A reload usually loads them again."],
+	report = L["If it happens again after a reload, type /kstyle, open About, press Copy beside Copy report and share that line with your bug report."],
 	update = L["Update KstyleUI from the link below so every part matches, then restart the game."],
 }
 local TRACKER = { kstyleui = L["Use KstyleUI's quest card"], questie = L["Use Questie's quest tracker"], both = L["Show both quest trackers"] }
@@ -61,7 +62,8 @@ function Health.Modules()
 	for _, name in ipairs(K.Modules.List()) do registered[name] = true end
 	local function append(entry, isModule)
 		local state, detail = State(entry.name, isModule and registered)
-		rows[#rows + 1] = { name = entry.name, label = entry.label, state = state, detail = detail }
+		local trace = state == "error" and K.Modules.FailureTrace(entry.name) or nil
+		rows[#rows + 1] = { name = entry.name, label = entry.label, state = state, detail = detail, trace = trace }
 	end
 	for _, entry in ipairs(K.Setup.PICKER) do append(entry, true) end
 	for _, entry in ipairs(EXTRA) do append(entry) end
@@ -131,7 +133,7 @@ end
 function Health.Report()
 	local modules = {}
 	for _, row in ipairs(Health.Modules()) do
-		modules[#modules + 1] = row.name .. " " .. row.state .. (row.detail and " " .. row.detail or "")
+		modules[#modules + 1] = row.name .. " " .. row.state .. (row.detail and " " .. row.detail or "") .. (row.trace and " at " .. row.trace or "")
 	end
 	local parts = { "KstyleUI " .. tostring(K.VERSION), "modules: " .. table.concat(modules, ", ") }
 	for _, fact in ipairs(Health.Facts()) do parts[#parts + 1] = fact.key .. " " .. fact.code end
@@ -151,12 +153,13 @@ function Health.Check()
 		if fix and not shown[key] then
 			shown[key], fixes[fix] = true, true
 			lines[#lines + 1] = row.label .. ": " .. Health.Text(row)
+			if row.state == "error" then fixes.report = true end
 			if fix == "enable" then enable[#enable + 1] = row.state == "disabled" and "KstyleUI_" .. row.name or ADDON end
 		end
 	end
 	if #lines == 0 then return end
 	lines[#lines + 1] = ""
-	for _, fix in ipairs({ "enable", "reload", "update" }) do
+	for _, fix in ipairs({ "enable", "reload", "report", "update" }) do
 		if fixes[fix] then lines[#lines + 1] = SAY[fix] end
 	end
 	local primary = fixes.enable and L["Turn on and reload"] or fixes.reload and L["Reload now"]

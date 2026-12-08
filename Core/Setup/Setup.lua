@@ -5,6 +5,7 @@ local Setup = ns.Setup
 local Layouts = Setup.Layouts
 local Bundle = Setup.Bundle
 local L = ns.L
+local CREST_KEY = "actionbars.crest"
 ns.Store.RegisterDefaults("OptionsPresentation", { tasks = true, synonyms = true, preview = true, switches = true, samples = true, columns = true, readableText = true })
 ns.Options.Register("OptionsPresentation", function() return {
 	{ type = "header", label = L["Settings window"] },
@@ -148,6 +149,19 @@ local function presetOwns(bar)
 	return bar == "bar4" or bar == "bar5" or ((bar == "bar1" or bar == "bar2") and Layouts.ExtraBarsMain(kind) ~= nil)
 end
 
+local function forgetPlace(key, stored, live)
+	local Layout = ns.Layout
+	if live and type(Layout.Saved) == "function" and type(Layout.Save) == "function" then
+		local entry = Layout.Saved(key)
+		if type(entry) == "table" and (entry.anchor ~= nil or entry.x ~= nil or entry.y ~= nil) then
+			entry.anchor, entry.x, entry.y = nil, nil, nil
+			Layout.Save(key, entry)
+		end
+	elseif type(stored[key]) == "table" then
+		stored[key].anchor, stored[key].x, stored[key].y = nil, nil, nil
+	end
+end
+
 local function writeLayout(name, only)
 	local hud = ns.HudStyle.Current()
 	local positions = Layouts.Positions(name, "frames", ns.Scale.Aspect(), ns.Scale.Band(), hud)
@@ -173,15 +187,7 @@ local function writeLayout(name, only)
 		stored["medallions:" .. key] = nil
 		local done = false
 		if own then
-			if live and type(Layout.Saved) == "function" and type(Layout.Save) == "function" then
-				local entry = Layout.Saved(key)
-				if type(entry) == "table" and (entry.anchor ~= nil or entry.x ~= nil or entry.y ~= nil) then
-					entry.anchor, entry.x, entry.y = nil, nil, nil
-					Layout.Save(key, entry)
-				end
-			elseif type(stored[key]) == "table" then
-				stored[key].anchor, stored[key].x, stored[key].y = nil, nil, nil
-			end
+			forgetPlace(key, stored, live)
 			position = { width = position.width, height = position.height }
 			done = position.width == nil
 		end
@@ -214,6 +220,7 @@ local function writeLayout(name, only)
 			saved = saved + 1
 		end
 	end
+	if picks(only, "ActionBars") then forgetPlace(CREST_KEY, stored, live) end
 	if not picks(only, "Skins") then
 		return moved, saved
 	end

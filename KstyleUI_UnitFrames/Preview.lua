@@ -208,6 +208,7 @@ local function Paint(view, kind)
 		SetPortraitTexture(view.portrait, "player", s.portraitShape ~= "round")
 		ns.Unit.Crop(view.portrait, s, 0, 1, 0, 1)
 	end
+	ns.Unit.Image(view, s)
 	ns.Unit.TextTags(view, nil, nil, SAMPLES[kind])
 	if view.textBar then ns.Unit.BarIcon(view, nil, sample) end
 end

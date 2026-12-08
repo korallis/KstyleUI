@@ -23,7 +23,7 @@ function ns.StatusItems(add, SelectLater)
 	add({ kind = "header", level = 2, label = L["Existing addons"] })
 	notes(true)
 	add({
-		kind = "button", label = L["Copy report"], help = L["A one-line summary of this section for Discord, with no character or account details."],
+		kind = "button", label = L["Copy report"], help = L["A one-line summary of this section for Discord, with no error text. For a part that failed to start, it names the KstyleUI files where it stopped."],
 		buttons = { { label = L["Copy"], onClick = function()
 			SelectLater(K.Widgets.Popup({ title = L["Copy report"], text = L["Press Ctrl+C to copy this string, then share it."],
 				editBox = { text = Health.Report() }, buttons = { { label = L["Close"], primary = true } } }))

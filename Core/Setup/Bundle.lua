@@ -123,6 +123,9 @@ local ROWS = {
 		{ "DataBars", "rep.font", LINE_FACE },
 		{ "DataBars", "honor.font", LINE_FACE },
 		{ "GroupFrames", "party.line", true },
+		{ "Nameplates", "debuffs.frameTiles", true },
+		{ "Nameplates", "debuffs.dispelColor", true },
+		{ "Nameplates", "debuffs.pandemic", true },
 	}),
 }
 

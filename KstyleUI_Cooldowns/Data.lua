@@ -13,7 +13,7 @@ Data.CATEGORY_ICONS = {
 	[HEALTHSTONE] = "Interface/ICONS/Warlock_ Healthstone",
 }
 Data.UNKNOWN_ICON = 134400
-local HIDE_BY_DEFAULT = 2
+local HIDE_AURA, HIDE_BY_DEFAULT = 1, 2
 
 local entries = {}
 local byBase = {}
@@ -34,13 +34,17 @@ local function HasFlag(flags, mask)
 	return flags % (mask * 2) >= mask
 end
 
-local function HideMask()
+local function FlagMask(name, fallback)
 	local flags = Enum and Enum.CooldownSetSpellFlags
-	local mask = type(flags) == "table" and ns.Plain(flags.HideByDefault)
+	local mask = type(flags) == "table" and ns.Plain(flags[name])
 	if type(mask) == "number" and mask > 0 then
 		return mask
 	end
-	return HIDE_BY_DEFAULT
+	return fallback
+end
+
+local function HideMask()
+	return FlagMask("HideByDefault", HIDE_BY_DEFAULT)
 end
 
 local function Clear(list)
@@ -73,6 +77,7 @@ local function Entry(id, info)
 	entry.charges = info.charges == true
 	entry.selfAura = info.selfAura == true
 	entry.hasAura = info.hasAura == true
+	entry.hideAura = HasFlag(info.flags, FlagMask("HideAura", HIDE_AURA))
 	entry.equipSlot = Number(info.equipSlot)
 	entry.categoryID = Number(info.spellCategoryID)
 	local linked = info.linkedSpellIDs

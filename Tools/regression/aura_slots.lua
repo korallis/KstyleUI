@@ -19,7 +19,12 @@
 --   Slots.Readings(env)                                  -- C_UnitAuras.GetUnitAuraBySpellID answers from the slots' auras
 --   Slots.Deliver(env, "party2", { { id = 10060, start = env._now, duration = 30 } })   -- Set, then UNIT_AURA as the client fires it
 --
--- SetAuraSlotEnabled(key, false) stops a slot reading auras. SetIcon, SetDurationCooldown, SetApplicationCount and SetDurationBar take regions the button owns and show the aura's icon, its stacks above one and its
+-- SetAuraSlotEnabled(key, false) stops a slot reading auras and clears its aura at once, and does nothing when the slot
+-- is already in the state asked for (Blizzard_AuraContainerSlots.lua:55-68, 216-222); enabling feeds at once, where
+-- the client rebuilds at its next update. SetAuraSlotCandidateFilters(key, filters) replaces its candidate
+-- filters and reads the unit's auras again only at the container's next update, so the slot keeps the aura it has
+-- until then (Blizzard_CustomAuraContainer.lua:470-478, a full rebuild marked dirty and run on the next visible
+-- update, Blizzard_ManagedAuraContainer.lua:63-65, 98-105); W.Tick runs that update. SetIcon, SetDurationCooldown, SetApplicationCount and SetDurationBar take regions the button owns and show the aura's icon, its stacks above one and its
 -- { start, finish } duration (an aura's start and duration, seconds); AddItemEnchantment's button shows the enchant
 -- Slots.Enchant gives its slot, as Blizzard_CustomAuraContainer.lua:488-507 does. A slot or group sorted by
 -- AuraInstanceIDOnly, Reverse takes the newest matching aura first (the last in the unit's list); AddAuraGroup makes
@@ -310,8 +315,18 @@ function Slots.Install(env)
 		end
 		function c.UpdateAllAuras(self) Slots.Feed(env, self) end
 		function c.SetAuraSlotEnabled(self, key, on)
-			self._slots[key].disabled = not on
+			local slot = self._slots[key]
+			if (slot.disabled == true) == not on then return end
+			slot.disabled = not on
 			Slots.Feed(env, self)
+		end
+		function c.SetAuraSlotCandidateFilters(self, key, candidates)
+			assert(self._slots[key], "aura slot '" .. tostring(key) .. "' does not exist")
+			self._slots[key].candidates = candidates
+			self:SetScript("OnUpdate", function(container)
+				container:SetScript("OnUpdate", nil)
+				Slots.Feed(env, container)
+			end)
 		end
 		function c.AddAuraSlot(self, key, filter, options)
 			assert(type(key) == "string" and key ~= "" and not self._slots[key], "aura slot keys are unique non-empty strings")

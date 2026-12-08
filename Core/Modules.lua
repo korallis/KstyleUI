@@ -36,9 +36,10 @@ local function start(entry)
 		return
 	end
 	entry.failed = true
+	entry.failureTrace = ns.LastErrorTrace()
 	ns.Call(entry.def.Disable, entry.def)
 	release(entry)
-	log(entry.name, "Enable failed; Disable ran to clean up")
+	log(entry.name, "Enable failed" .. (entry.failureTrace and " at " .. entry.failureTrace or "") .. "; Disable ran to clean up")
 	ns.Callbacks.Fire("ModuleChanged", entry.name, false)
 end
 
@@ -114,6 +115,13 @@ end
 function Modules.HasFailed(name)
 	local entry = entries[name]
 	return entry ~= nil and entry.failed
+end
+
+function Modules.FailureTrace(name)
+	local entry = entries[name]
+	if entry and entry.failed then
+		return entry.failureTrace
+	end
 end
 
 local function setSwitch(name, on)
