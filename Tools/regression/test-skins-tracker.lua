@@ -784,14 +784,13 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
--- A reload in combat asks for the tracker skin in combat: it waits for combat to end and applies then while the tracker
--- shows. With the tracker hidden when combat ends it waits for the tracker's next show (DC-20261207-19 review).
+-- A reload in combat asks for the tracker skin in combat: it waits for combat to end. Shown or hidden when combat ends,
+-- the tracker has its skin once it shows (DC-20261207-19 review).
 for _, hiddenAtEnd in ipairs({ false, true }) do
 	local p
 	local env, K, ns = S.New({ before = function(env)
 		p = Tracker(env, S.Blizzard(env))
 	end })
-	local when = hiddenAtEnd and "hidden when combat ends" or "shown when combat ends"
 	env.SetCombat(true)
 	K.Modules.Enable("Skins")
 	S.LoadAddOn(env, "Blizzard_ObjectiveTracker")
@@ -799,13 +798,10 @@ for _, hiddenAtEnd in ipairs({ false, true }) do
 	if hiddenAtEnd then p.tracker:Hide() end
 	env.SetCombat(false)
 	S.W.Settle(env)
-	assert(ns.Skins.IsApplied("tracker") == not hiddenAtEnd, "the tracker " .. when .. ": the skin applies only while the tracker shows")
-	if hiddenAtEnd then
-		S.Show(p.tracker)
-		env.RunTimers()
-		S.W.Settle(env)
-		assert(ns.Skins.IsApplied("tracker"), "the tracker hidden when combat ended takes its skin at its next show")
-	end
+	S.Show(p.tracker)
+	env.RunTimers()
+	S.W.Settle(env)
+	assert(ns.Skins.IsApplied("tracker"), "the tracker " .. (hiddenAtEnd and "hidden" or "shown") .. " when combat ends has its skin once it shows")
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 

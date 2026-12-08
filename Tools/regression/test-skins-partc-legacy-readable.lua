@@ -121,10 +121,50 @@ local function ShowWindow(env, parts)
 	W.Settle(env)
 end
 
+-- SelectPage(frame, page) shows one page and hides the others, as LegacySystemFrameMixin:SelectPage does
+-- (Blizzard_LegacySystem.lua:70 at 9dc84f0).
+local function SelectPage(env, frame, page)
+	for _, key in ipairs({ "RewardTrackPage", "ChallengesPage", "TreePage" }) do
+		frame[key]:SetShown(frame[key] == page)
+	end
+	env.RunTimers()
+	W.Settle(env)
+end
+
+-- In combat, the skin waits for combat to end. Each sequence opens the window in combat on the reward track and
+-- leaves combat with the cards hidden, then brings the reward track back as a player does:
+-- closed: the window closed, then opened again on the reward track.
+-- challenges: Challenges selected when combat ends, then the reward track selected again.
+-- closedOnChallenges: closed on Challenges, opened again there, then the reward track selected.
+local COMBAT = {
+	closed = function(env, frame, parts)
+		frame:Hide()
+		env.SetCombat(false)
+		W.Settle(env)
+		ShowWindow(env, parts)
+	end,
+	challenges = function(env, frame)
+		SelectPage(env, frame, frame.ChallengesPage)
+		env.SetCombat(false)
+		W.Settle(env)
+		SelectPage(env, frame, frame.RewardTrackPage)
+	end,
+	closedOnChallenges = function(env, frame)
+		SelectPage(env, frame, frame.ChallengesPage)
+		frame:Hide()
+		env.SetCombat(false)
+		W.Settle(env)
+		S.Show(frame)
+		env.RunTimers()
+		W.Settle(env)
+		SelectPage(env, frame, frame.RewardTrackPage)
+	end,
+}
+
 -- Open(style, opts) -> env, K, the Legacy window shown as a player opens it: Skins on, Blizzard_LegacySystem loaded,
--- the window shown, its reward track page refreshing its cards at the player's points. opts.closedInCombat opens it in
--- combat and closes it before combat ends, so the skin waits, then opens it again; opts.secretColours leaves each card's
--- text in a secret colour after Blizzard's refresh.
+-- the window shown, its reward track page setting up its cards while they are hidden and refreshing them at the
+-- player's points. opts.combat names a COMBAT sequence; opts.secretColours leaves each card's text in a secret colour
+-- after Blizzard's refresh.
 local function Open(style, opts)
 	opts = opts or {}
 	local B, parts
@@ -142,16 +182,13 @@ local function Open(style, opts)
 	K.Modules.Enable("Skins")
 	S.LoadAddOn(env, "Blizzard_LegacySystem")
 	local frame = env.LegacySystemFrame
-	if opts.closedInCombat then
+	if opts.combat then
 		env.SetCombat(true)
 		ShowWindow(env, parts)
-		Check(not K.Skin.IsSkinned(frame, "Window"), style .. ": opened in combat, the Legacy skin waits for combat to end")
-		frame:Hide()
-		env.SetCombat(false)
-		W.Settle(env)
-		Check(not K.Skin.IsSkinned(frame, "Window"), style .. ": closed before combat ends, the skin waits for the window to open again")
+		COMBAT[opts.combat](env, frame, parts)
+	else
+		ShowWindow(env, parts)
 	end
-	ShowWindow(env, parts)
 	return env, K, frame
 end
 
@@ -203,7 +240,7 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	local track = frame.RewardTrackPage
 	local cards = track.LegacyRewardProgressFrame:GetElements()
 
-	FirstShow(K, frame, label)
+	FirstShow(K, frame, label .. " on its first open")
 	Opaque(K, frame, label)
 	local rim = Rim(K, frame)
 	K.Options.Write("Widgets", "panelOpacity", 0.5)
@@ -268,11 +305,11 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
 end
 
--- Opened in combat and closed before it ends, the skin waits for the window to open again; opened then, the solid panel
--- and the gems draw and every number reads (DC-20261207-19 review).
-for _, style in ipairs({ "medallions", "frames" }) do
-	local env, K, frame = Open(style, { closedInCombat = true })
-	local label = "legacy (" .. style .. ") opened again after combat"
+-- Opened in combat and left with the cards hidden when combat ends, the reward track shown again draws the solid panel
+-- and every gem, and every number reads (DC-20261207-19 reviews r1 and r2).
+local function AfterCombat(sequence, style)
+	local env, K, frame = Open(style, { combat = sequence })
+	local label = "legacy (" .. style .. ") after combat, " .. sequence
 	FirstShow(K, frame, label)
 	Opaque(K, frame, label)
 	for _, card in ipairs(frame.RewardTrackPage.LegacyRewardProgressFrame:GetElements()) do
@@ -284,6 +321,12 @@ for _, style in ipairs({ "medallions", "frames" }) do
 		end
 	end
 	Check(#env._errors == 0, label .. ": " .. tostring(env._errors[1]))
+end
+
+for _, sequence in ipairs({ "closed", "challenges", "closedOnChallenges" }) do
+	for _, style in ipairs({ "medallions", "frames" }) do
+		AfterCombat(sequence, style)
+	end
 end
 
 -- A card whose text colour turns secret: the hook never compares the secret and puts KstyleUI's colours back.

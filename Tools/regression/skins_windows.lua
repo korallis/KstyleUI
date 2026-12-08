@@ -2008,8 +2008,10 @@ function build.legacy(env, B)
 	bar.ProgressBarFrame = B.texture(bar, "OVERLAY")
 	-- SetupProgressDetails (Blizzard_LegacyRewardTrack.lua:234) never writes the bar's text, so it stays empty.
 	bar.Text = Text(B.text(bar), "", "CENTER", bar)
+	-- The progress frame is hidden in XML (Blizzard_LegacyRewardTrack.xml:120 at 9dc84f0) until the page sets it up.
 	local progress = B.frame("Frame", track)
 	track.LegacyRewardProgressFrame = progress
+	progress:Hide()
 	progress:SetSize(849, 270)
 	progress:SetPoint("TOP", bar, "BOTTOM", 0, 2)
 	progress.ClipFrame = B.frame("Frame", progress)
@@ -2049,10 +2051,12 @@ function build.legacy(env, B)
 		return cards
 	end
 	function progress.Init() end
-	-- LegacyRewardTrackPageMixin:OnShow (Blizzard_LegacyRewardTrack.lua:18) inits the track and selects a level, and
-	-- OnTrackUpdate (:128) refreshes each card at the player's points.
+	-- LegacyRewardTrackPageMixin:OnShow (Blizzard_LegacyRewardTrack.lua:18 at 9dc84f0) refreshes the page: SetupRewardTrack
+	-- (:35) calls Init while the progress frame is still hidden and then shows it, and selecting a level runs
+	-- OnTrackUpdate (:128), which refreshes each card at the player's points.
 	track:SetScript("OnShow", function()
 		progress:Init()
+		progress:Show()
 		for _, card in ipairs(cards) do
 			card:Refresh(LEGACY_POINTS, LEGACY_POINTS, false)
 		end

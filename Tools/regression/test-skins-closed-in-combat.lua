@@ -1,4 +1,4 @@
--- test-skins-closed-in-combat.lua: a skinned window opened in combat and closed before combat ends gets its skin at its next show, not while closed, so every texture the skin draws has a valid rect when the window opens again, as on a window first opened out of combat; for every stand-in window. In game a texture anchored while its window is hidden is not drawn, and a skin built at the end of combat on a closed window left close glyphs, chevrons, dividers, bar glass and Legacy's solid panel and gems undrawn (DC-20261207-19 review).
+-- test-skins-closed-in-combat.lua: a skinned window opened in combat and closed before combat ends draws its whole skin when it opens again, with no more undrawn textures than a window first opened out of combat, for every stand-in window; and a second loot roll or popup left open, or brought back with the UI after combat, takes its skin and draws it. In game a texture anchored while it is hidden is not drawn, and a skin applied at the end of combat to a closed window left close glyphs, chevrons, dividers, bar glass and Legacy's solid panel and gems undrawn (DC-20261207-19 reviews r1 and r2).
 local Windows = dofile("Tools/regression/skins_windows.lua")
 local S = Windows.S
 local W = S.W
@@ -44,12 +44,6 @@ local function Close(parts)
 	end
 end
 
--- The quest log skin's frame, QuestMapFrame, stays shown inside the closed map, so the registry applies it when Skins
--- starts (Watch reads IsShown) and it never waits for the map to open; 4 of its quest log textures then have no valid
--- rect on the first open. A follow-up of DC-20261207-19: this fails once the registry waits for the map, and the entry
--- goes.
-local APPLIED_AT_LOAD = { questLog = true }
-
 -- Opened(spec, closedInCombat) -> how many of the skin's shown textures have no valid rect once the window shows, the
 -- window closed at login and opened as a player opens it; closedInCombat first opens it in combat and closes it before
 -- combat ends.
@@ -67,18 +61,12 @@ local function Opened(spec, closedInCombat)
 		env.RunTimers()
 		W.Settle(env)
 	end
-	for _, skin in ipairs(spec.skins) do
-		Check(ns.Skins.IsApplied(skin) == (APPLIED_AT_LOAD[skin] == true), spec.key .. ": the " .. skin .. " skin waits for its window to open, or is a listed exception that applies at load")
-	end
 	if closedInCombat then
 		env.SetCombat(true)
 		ShowWindow()
 		Close(parts)
 		env.SetCombat(false)
 		W.Settle(env)
-		for _, skin in ipairs(spec.skins) do
-			Check(APPLIED_AT_LOAD[skin] or not ns.Skins.IsApplied(skin), spec.key .. ": closed before combat ends, the " .. skin .. " skin waits for the window to open again")
-		end
 	end
 	ShowWindow()
 	for _, skin in ipairs(spec.skins) do
@@ -89,10 +77,12 @@ local function Opened(spec, closedInCombat)
 end
 
 -- Two loot rolls or two popups open in combat and the first closed before combat ends: the skin styles all four of its
--- frames, Blizzard fills the lowest free one first, so the second still shows and takes its skin when combat ends.
+-- frames, Blizzard fills the lowest free one first, so the second still shows. With hideUI the whole UI is hidden when
+-- combat ends (Alt+Z) and shown again after, so the second comes back with the first still closed (DC-20261207-19 r2).
+-- Either way the second takes its skin and draws it.
 local SIBLINGS = { lootrolls = { "GroupLootFrame1", "GroupLootFrame2" }, popups = { "StaticPopup1", "StaticPopup2" } }
 
-local function SiblingStillOpen(spec, names)
+local function SiblingStillOpen(spec, names, hideUI)
 	local B
 	local env, K, ns = S.New({ before = function(e)
 		B = S.Blizzard(e)
@@ -107,19 +97,27 @@ local function SiblingStillOpen(spec, names)
 	env.RunTimers()
 	W.Settle(env)
 	first:Hide()
+	if hideUI then env.UIParent:Hide() end
 	env.SetCombat(false)
 	W.Settle(env)
+	if hideUI then
+		S.Show(env.UIParent)
+		env.RunTimers()
+		W.Settle(env)
+	end
+	local when = hideUI and "back with the UI after combat" or "still open when combat ends"
 	for _, skin in ipairs(spec.skins) do
-		Check(ns.Skins.IsApplied(skin), spec.key .. ": with " .. names[2] .. " still open when combat ends, the " .. skin .. " skin applies")
+		Check(ns.Skins.IsApplied(skin), spec.key .. ": with " .. names[2] .. " " .. when .. " and " .. names[1] .. " closed, the " .. skin .. " skin applies")
 	end
 	local undrawn = #Undrawn(B, { show = { second } })
-	Check(undrawn == 0, spec.key .. ": " .. names[2] .. ", open when its skin applied, has " .. undrawn .. " undrawn skin textures")
+	Check(undrawn == 0, spec.key .. ": " .. names[2] .. " " .. when .. " has " .. undrawn .. " undrawn skin textures")
 	Check(#env._errors == 0, spec.key .. ": " .. tostring(env._errors[1]))
 end
 
 for _, spec in ipairs(Windows.LIST) do
 	if SIBLINGS[spec.key] and (not arg[1] or arg[1] == spec.key) then
-		SiblingStillOpen(spec, SIBLINGS[spec.key])
+		SiblingStillOpen(spec, SIBLINGS[spec.key], false)
+		SiblingStillOpen(spec, SIBLINGS[spec.key], true)
 	end
 	if not arg[1] or arg[1] == spec.key then
 		local outOfCombat, afterCombat = Opened(spec, false), Opened(spec, true)
