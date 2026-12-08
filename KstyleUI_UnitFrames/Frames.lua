@@ -246,29 +246,45 @@ local function UpdateUnitTooltip(button)
 	end
 end
 
+local function BlizzardHintHelpersPresent()
+	return GameTooltip_AddBlankLineToTooltip and GameTooltip_AddBlankLinesToTooltip and GameTooltip_AddInstructionLine
+		and GREEN_FONT_COLOR and GREEN_FONT_COLOR.GetRGB
+end
+
+local function ShowUnitTooltip(button)
+	if UnitFrame_UpdateTooltip then
+		UpdateUnitTooltip(button)
+		if not BlizzardHintHelpersPresent() then
+			button.UpdateTooltip = nil
+		end
+	end
+end
+
 local hovered
 local function Tooltip(button, combat)
 	local mode = Settings.Module().unitTooltip
 	local show = mode == "always" or mode == "noCombat" and not combat
 	if show ~= button.tip then
 		button.tip = show
-		local fn = show and UpdateUnitTooltip or UnitFrame_OnLeave
-		fn(button)
+		local fn = show and UnitFrame_OnEnter and ShowUnitTooltip or UnitFrame_OnLeave
+		if fn then fn(button) end
 	end
 end
 
 local function OnEnter(button)
 	hovered, button.tip = button, false
+	Tooltip(button, InCombatLockdown())
 	button.view.hovered = true
 	Frames.Edge(button.view)
-	Tooltip(button, InCombatLockdown())
 end
 
 local function OnLeave(button)
+	if UnitFrame_OnLeave then
+		UnitFrame_OnLeave(button)
+	end
 	hovered, button.tip = nil, nil
 	button.view.hovered = false
 	Frames.Edge(button.view)
-	UnitFrame_OnLeave(button)
 end
 
 local function Poll(uf)
