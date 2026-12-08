@@ -864,12 +864,19 @@ local function Wear(region)
 	end
 end
 
+local function WearOnShow(region)
+	local shape = shaped[region]
+	if not shape.waiting then
+		shape.waiting = true
+		shape.frame:HookScript("OnShow", function()
+			Wear(region)
+		end)
+	end
+end
+
 function Slab.WearCrest(region, method, frame)
-	shaped[region] = { method = method }
+	shaped[region] = { method = method, frame = frame }
 	Wear(region)
-	frame:HookScript("OnShow", function()
-		Wear(region)
-	end)
 end
 
 local function PaintParticles(r, g, b, class)
@@ -902,7 +909,7 @@ local function Paint(unit, class)
 	hub.crestPath, hub.bloomPath, hub.r, hub.g, hub.b = crest, glow, r, g, b
 	if fresh then
 		for region in pairs(shaped) do
-			if region:IsVisible() then Wear(region) end
+			if region:IsVisible() then Wear(region) else WearOnShow(region) end
 		end
 	end
 	hub.tinted = hub.tinted or { hub.glow, hub.bloom, hub.glyphs, hub.shock, hub.wave, hub.flash }
@@ -912,8 +919,9 @@ local function Paint(unit, class)
 	if not ns.SlabGlyphs.Tints() then
 		hub.runes:SetVertexColor(r, g, b, hub.runes:GetAlpha())
 	end
+	local pr, pg, pb = ClassRGB()
 	for _, sweep in ipairs(Slab.frame.sweeps) do
-		sweep:SetVertexColor(r, g, b, sweep:GetAlpha())
+		sweep:SetVertexColor(pr, pg, pb, sweep:GetAlpha())
 	end
 	PaintParticles(r, g, b, class)
 end
@@ -922,10 +930,11 @@ local function Repaint()
 	local unit, class = Face()
 	Paint(unit, class)
 	PaintLevel(unit)
+	Slab.hub.face = unit
 end
 
 local function PaintFace()
-	if Seen() then
+	if Seen() and (Following() or Slab.hub.face == "target") then
 		Repaint()
 	end
 end
@@ -1044,9 +1053,7 @@ end
 
 function Slab.Follow()
 	ListenTarget(Slab.CrestVisible())
-	if Slab.HubShown() then
-		Repaint()
-	end
+	PaintFace()
 end
 
 function Slab.Relisten()
@@ -1054,7 +1061,7 @@ function Slab.Relisten()
 	ListenTarget(live)
 	if live then
 		Wake()
-		if Following() then PaintFace() end
+		PaintFace()
 	end
 	if state.built then
 		Piece("SlabJewels", "Update")
@@ -1681,7 +1688,7 @@ function Slab.LevelUp(level)
 	end
 	local hub = Slab.hub
 	level = Plain(level) and level or Level("player")
-	local unit = Face()
+	local unit = hub.face == "target" and Face() or "player"
 	PaintLevel(unit, unit == "player" and level or nil)
 	if level then
 		hub.caption:SetText(string.format(L["Level %d"], level))

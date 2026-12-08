@@ -660,10 +660,9 @@ local function InstallGame(env, opts)
 			local hide = frame.Hide
 			frame.Hide = function(self)
 				local wrap = self._wraps and self._wraps.OnHide
-				local shown, visible = self:IsShown(), env._hiding and self:IsVisible()
+				local shown = self:IsShown()
 				hide(self)
-				if shown and wrap then RunSnippet(env, "self", wrap.pre, wrap.header, self) end
-				if visible and not self:IsVisible() then Hidden(self) end
+				if shown and wrap and not env._hiding then RunSnippet(env, "self", wrap.pre, wrap.header, self) end
 			end
 		end
 		return frame
@@ -674,16 +673,16 @@ end
 -- the module's files are not), and the widget_env options.
 AB.InstallGame = InstallGame
 
--- The shared stub's Hide runs no OnHide. With AB.Hiding(env) a shown frame that hides, by Hide or SetShown(false), runs OnHide on
--- itself and every shown descendant, as the client does, so a test reaches a hide handler only through the code that hides it.
--- A descendant's secure OnHide wrap runs too; a secure frame's own wrap already ran in its Hide.
-Hidden = function(frame, below)
+-- The shared stub's Hide runs no OnHide. With AB.Hiding(env) a visible frame that hides, by Hide or SetShown(false), runs
+-- its secure OnHide wrap and then its OnHide, once, on itself and every shown descendant, as the client does, so a test
+-- reaches a hide handler only through the code that hides it. This is the only place OnHide runs while hiding is on.
+Hidden = function(frame)
+	local wrap = frame._wraps and frame._wraps.OnHide
+	if wrap then RunSnippet(rawget(frame, "_env"), "self", wrap.pre, wrap.header, frame) end
 	local fn = frame._scripts and frame._scripts.OnHide
 	if fn then fn(frame) end
-	local wrap = below and frame._wraps and frame._wraps.OnHide
-	if wrap then RunSnippet(rawget(frame, "_env"), "self", wrap.pre, wrap.header, frame) end
 	for _, kid in ipairs(frame._kids or {}) do
-		if kid._shown then Hidden(kid, true) end
+		if kid._shown then Hidden(kid) end
 	end
 end
 

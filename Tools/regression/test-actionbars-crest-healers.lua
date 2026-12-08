@@ -619,6 +619,7 @@ do
 	env._ankhs = 1
 	env.FireEvent("BAG_UPDATE_DELAYED")
 	assert(ankh.lit.aura._state.Desaturated[1] == false and ankh.lit.aura.still._state.Desaturated[1] == false, "and an Ankh back lights it gold again")
+	assert(shock.timer:GetScript("OnShow") == nil, "under Crest shows You the sweep carries no OnShow of its own")
 	-- Crest shows Your target: the sweep keeps the shape of the crest drawn, a player target's and then the shaman's own.
 	AB.Units(env, { player = { class = "SHAMAN" }, target = { race = "Human", class = "MAGE", sex = 3, level = 23 } })
 	K.Options.Write("Crest", "face", "target")

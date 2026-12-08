@@ -1,4 +1,4 @@
--- test-actionbars-crest-face.lua: the Crest page's Crest shows. You (the default) keeps the crest's art, glow, class colour, particles and level badge the player's, reads no target and adds no listener; Your target shows a player target's race and class crest, glow, class colour, particles and level ("??" for an unknown level) and follows their level, and falls back to the player's for no target, an NPC or a secret identity, also once a restriction announced as Activating is enforced, until it lifts; it changes in combat with nothing blocked; it leaves the player's state alone (Stealth's dimmed emblem, a stance mantle's tint, the player's colour for a class-coloured form); your level-up still names you while the badge keeps theirs; button procs stay the player's colour; a hidden crest, or one shown inside a hidden parent (its element, the whole interface) or faded over its totems, reads nothing about the target, and one under a hidden parent drops the target's listeners and does no crest work for its events, then shows the target when it shows, or your own face if switched back to You meanwhile; back to You the player's face and listeners return.
+-- test-actionbars-crest-face.lua: the Crest page's Crest shows. You (the default) keeps the crest's art, glow, class colour, particles and level badge the player's, reads no target and adds no listener; Your target shows a player target's race and class crest, glow, class colour, particles and level ("??" for an unknown level) and follows their level, and falls back to the player's for no target, an NPC or a secret identity, also once a restriction announced as Activating is enforced, until it lifts; it changes in combat with nothing blocked; it leaves the player's state alone (Stealth's dimmed emblem, a stance mantle's tint, the player's colour for a class-coloured form); your level-up still names you while the badge keeps theirs; button procs and the slab's sweeps stay the player's colour, also after a target that showed a free crest drops; a restriction repaint queued before switching back to You does nothing; a hidden crest, or one shown inside a hidden parent (its element, the whole interface) or faded over its totems, reads nothing about the target, and one under a hidden parent drops the target's listeners and does no crest work for its events, then shows the target when it shows, or your own face if switched back to You meanwhile; a free crest at alpha 0 under the mouseover rule keeps following, so a hover reveals the target's face; under You a level-up asks no Crest setting, and picking Your target with the crest hidden resolves nothing; the env runs each frame's OnHide once per hide; back to You the player's face and listeners return.
 local AB = dofile("Tools/regression/actionbars_env.lua")
 
 local OWNER = "ActionBars.Slab"
@@ -118,6 +118,15 @@ local function Form(env, form)
 	env.RunTimers()
 end
 
+-- Sweeps(env, K, ns, what) asserts the slab's sweeps, which sit on the bar outside the crest, wear the player's colour.
+local function Sweeps(env, K, ns, what)
+	local class = env._units.player.class
+	local r, g, b = K.Theme.ClassColor(class)
+	for _, sweep in ipairs(ns.Slab.frame.sweeps) do
+		assert(Near(r, g, b, sweep:GetVertexColor()), what .. ": the slab's sweeps keep the " .. class .. "'s colour")
+	end
+end
+
 -- Face(K, ns, race, class, level, what, owned) asserts the hub wears that race and class's crest and glow, the class
 -- colour on every tinted region but those named in owned (a stance mantle's), the class's particles and the level on the
 -- badge.
@@ -130,9 +139,6 @@ local function Face(K, ns, race, class, level, what, owned)
 	local r, g, b = K.Theme.ClassColor(class)
 	for name, region in pairs({ glow = hub.glow, glyphs = hub.glyphs, runes = hub.runes, shock = hub.shock, wave = hub.wave, flash = hub.flash }) do
 		assert(owned[name] or Near(r, g, b, region:GetVertexColor()), what .. ": the " .. name .. " takes the " .. class .. " colour")
-	end
-	for _, sweep in ipairs(ns.Slab.frame.sweeps) do
-		assert(Near(r, g, b, sweep:GetVertexColor()), what .. ": the slab's sweeps take the " .. class .. " colour")
 	end
 	local particle = K.Tokens.Texture("medParticle" .. class:sub(1, 1) .. class:sub(2):lower())
 	for _, p in ipairs(hub.particles) do
@@ -195,6 +201,16 @@ do
 	env.FireEvent("UNIT_LEVEL", "target")
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	assert(calls.crest == 0 and calls.identity == 0, "You: the target's level and a restriction change do no crest work")
+	local reads, module = 0, K.Store.Module
+	K.Store.Module = function(name, ...)
+		if name == "Crest" then reads = reads + 1 end
+		return module(name, ...)
+	end
+	env._units.player.level = 61
+	env.FireEvent("PLAYER_LEVEL_UP", 61)
+	K.Store.Module = module
+	assert(reads == 0 and ns.Slab.hub.level:GetText() == "61", "You: a level-up writes your level and asks no Crest setting (" .. reads .. " reads)")
+	Own(K, ns, "You, after your level-up", "61")
 	Deaf(env, "You, with a target")
 	Clean(env, K, "You")
 end
@@ -207,6 +223,7 @@ do
 	Listens(env, "Your target")
 	Hold(env, Mage())
 	Face(K, ns, "Human", "MAGE", "23", "a friendly human mage at 23")
+	Sweeps(env, K, ns, "a friendly human mage at 23")
 	local canAttack, isDead = env.UnitCanAttack, env.UnitIsDead
 	env.UnitCanAttack = function() return true end
 	env.UnitIsDead = function(unit) return unit == "target" end
@@ -367,6 +384,51 @@ do
 	Clean(env, K, "the Crest element's Shown rule")
 end
 
+-- A crest free to move and shown only with a target hides with the target's face on it when that target drops; the
+-- slab's sweeps that play on entering combat keep the player's colour.
+do
+	local env, K, ns = New()
+	K.Options.Write("Crest", "face", "target")
+	K.Options.Write("Crest", "placement", "free")
+	env.RunTimers()
+	assert(K.Layout.Set(CREST, "shown", "target"))
+	env.RunTimers()
+	Hold(env, Mage())
+	Face(K, ns, "Human", "MAGE", "23", "the free crest shown by its target")
+	Hold(env, nil)
+	assert(not ns.Slab.hub:IsVisible(), "the target dropped hides the free crest")
+	env.SetCombat(true)
+	env.RunTimers()
+	local played = false
+	for _, sweep in ipairs(ns.Slab.frame.sweeps) do
+		played = played or sweep:IsVisible() and sweep.anim:IsPlaying()
+	end
+	assert(played, "entering combat plays the slab's sweeps")
+	Sweeps(env, K, ns, "entering combat after the target that showed the crest dropped")
+	Clean(env, K, "a free crest shown with a target")
+end
+
+-- A free crest on the mouseover rule, with the pointer away, is shown at alpha 0 and fades in from where it stands the
+-- moment the pointer arrives, with no show to catch up on: it keeps wearing the held target's face, so the crest a hover
+-- reveals is theirs.
+do
+	local env, K, ns = New()
+	K.Options.Write("Crest", "face", "target")
+	K.Options.Write("Crest", "placement", "free")
+	env.RunTimers()
+	assert(K.Layout.Set(CREST, "shown", "mouseover"))
+	env.RunTimers()
+	for _ = 1, 60 do AB.W.Tick(env, 0.05) end
+	local hub = ns.Slab.hub
+	assert(hub:IsVisible() and hub:GetEffectiveAlpha() == 0, "with the pointer away the free crest is shown at alpha 0")
+	Listens(env, "the mouseover crest at alpha 0")
+	Hold(env, Mage())
+	Face(K, ns, "Human", "MAGE", "23", "a target taken while the mouseover crest is at alpha 0")
+	Hold(env, nil)
+	Own(K, ns, "the target dropped while the mouseover crest is at alpha 0")
+	Clean(env, K, "the mouseover crest")
+end
+
 -- With bar 2 off and the crest shown only in combat, out of combat the hub is shown inside a hidden element: picking
 -- Your target and a level-up read nothing about the held target; combat shows the crest with the target's face, and
 -- after switching back to You out of combat, your own.
@@ -384,7 +446,7 @@ do
 	env._units.player.level = 61
 	env.FireEvent("PLAYER_LEVEL_UP", 61)
 	env.RunTimers()
-	assert(calls.identity == 0, "a crest hidden by its element reads no identity when Your target is picked or you level up (" .. calls.identity .. ")")
+	assert(calls.identity == 0 and calls.crest == 0, "a crest hidden by its element resolves no crest and reads no identity when Your target is picked or you level up (" .. calls.crest .. ", " .. calls.identity .. ")")
 	Deaf(env, "the Crest element hidden")
 	Quiet(env, Count(K), "the Crest element hidden")
 	env.SetCombat(true)
@@ -451,6 +513,30 @@ do
 	end
 end
 
+-- The env's hide model, which the interface checks above rely on: a secure frame and the plain frame inside it, hidden by
+-- Hide or SetShown(false) or under a parent that hides, each run their secure OnHide wrap and their OnHide once.
+do
+	local env = New()
+	AB.Hiding(env)
+	local parent = env.CreateFrame("Frame", nil, env.UIParent)
+	local secure = env.CreateFrame("Frame", nil, parent, "SecureHandlerStateTemplate")
+	local inner = env.CreateFrame("Frame", nil, secure)
+	local heard = {}
+	for name, frame in pairs({ secure = secure, inner = inner }) do
+		frame:SetScript("OnHide", function() heard[name] = (heard[name] or 0) + 1 end)
+	end
+	env.SecureHandlerWrapScript(secure, "OnHide", secure, 'self:SetAttribute("wrapped", (self:GetAttribute("wrapped") or 0) + 1)')
+	for _, how in ipairs({ "Hide", "SetShown", "parent" }) do
+		heard.secure, heard.inner = 0, 0
+		secure:SetAttribute("wrapped", 0)
+		if how == "Hide" then secure:Hide() elseif how == "SetShown" then secure:SetShown(false) else parent:Hide() end
+		assert(heard.secure == 1 and heard.inner == 1 and secure:GetAttribute("wrapped") == 1,
+			how .. ": OnHide runs once each (secure " .. heard.secure .. ", inner " .. heard.inner .. ", wrap " .. secure:GetAttribute("wrapped") .. ")")
+		parent:Show()
+		secure:Show()
+	end
+end
+
 -- Back to You: the player's face returns at once, with the target still held, and the target side stops.
 do
 	local env, K, ns = New()
@@ -465,5 +551,11 @@ do
 	Hold(env, Mage(30))
 	assert(calls.crest == 0 and calls.identity == 0, "back to You a target change reads nothing")
 	Own(K, ns, "back to You after a new target")
+	K.Options.Write("Crest", "face", "target")
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", ENCOUNTER, RESTRICTION.Activating)
+	K.Options.Write("Crest", "face", "you")
+	local queued = Count(K)
+	env.RunTimers()
+	assert(queued.crest == 0 and queued.identity == 0, "back to You before the restriction's next frame, its queued repaint does nothing (" .. queued.crest .. ", " .. queued.identity .. ")")
 	Clean(env, K, "back to You")
 end
