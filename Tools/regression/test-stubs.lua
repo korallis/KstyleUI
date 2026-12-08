@@ -368,7 +368,8 @@ do
 end
 
 -- Anchoring: a protected frame (made from a Secure template) may not anchor to a region, or to a frame
--- whose anchors lead to one. SetAllPoints anchors both corners, and GetRect reads _rect or the size.
+-- whose anchors lead to one. SetAllPoints anchors both corners and keeps nothing else, as a TOPLEFT and a BOTTOMRIGHT
+-- point to the target do in the game, and GetRect reads _rect or the size.
 do
 	local e = Stubs.NewEnv()
 	local holder = e.CreateFrame("Frame", nil, e.UIParent)
@@ -387,6 +388,14 @@ do
 	local open = e.CreateFrame("Button", nil, holder)
 	open:SetAllPoints(hit)
 	assert(open:GetNumPoints() == 2, "an unprotected frame may anchor anywhere")
+	local twin = e.CreateFrame("Button", nil, holder)
+	twin:SetPoint("TOPLEFT", hit, "TOPLEFT", 0, 0)
+	twin:SetPoint("BOTTOMRIGHT", hit, "BOTTOMRIGHT", 0, 0)
+	for i = 1, 2 do
+		local a, b = { open:GetPoint(i) }, { twin:GetPoint(i) }
+		assert(a[1] == b[1] and a[2] == b[2] and a[3] == b[3] and a[4] == b[4] and a[5] == b[5], "SetAllPoints gives the two corner anchors")
+	end
+	assert(open._state.AllPoints == nil, "SetAllPoints keeps nothing beside its anchors, so a frame anchored either way reads the same")
 	plain:SetSize(30, 40)
 	local rl, rb, rw, rh = plain:GetRect()
 	assert(rl == 0 and rb == 0 and rw == 30 and rh == 40, "GetRect falls back to the size")
