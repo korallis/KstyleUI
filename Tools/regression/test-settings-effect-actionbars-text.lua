@@ -6,10 +6,16 @@ local MODULE = "ActionBars"
 local KEYS = { "text.cooldown.size", "text.cooldown.outline", "text.hotkey.size", "text.hotkey.outline" }
 local KNOWN = { 12042, 12043, 12051, 11129, 11958, 12472, 2136, 11113, 120, 11426 }
 local POTION = 13446
+local WATER = { texture = 132805, type = "item", id = 8079, count = "20" }
+local BAR1_KEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
 
 -- Boot(saved) -> env, K: an Arcane mage logs in and fights once, as the rail tests boot, carrying five Major Healing
--- Potions whose use is bound to Shift-1. The game reports the bags once login is done (BAG_UPDATE_DELAYED): a load whose
--- saved data has the module on enables it before the stub's level is set, and scans its bags again then.
+-- Potions whose use is bound to Shift-1. The game reports the bags, key bindings and action slots once login is done
+-- (BAG_UPDATE_DELAYED, UPDATE_BINDINGS, ACTIONBAR_SLOT_CHANGED): a load whose saved data has the module on enables it
+-- before the stub's level, bindings and slots are set, and reads them again then.
+-- Bar 1 keeps the game's default keys, 1 to =, and a stack of conjured water in its first slot, so every context draws a
+-- key label and a count on the bars as well: the compact consumables button hides its own count and key label while
+-- its potion counts down (Socket.lua AfterPaint), and the old scene drew only empty strings on bars 1 and 2 (round 4b).
 local function Boot(saved)
 	local env, K = R.New("MAGE", { known = KNOWN, tree = 1, trinket = true, saved = saved, before = function(e)
 		e.SetCallLog(false)
@@ -21,8 +27,12 @@ local function Boot(saved)
 		e.C_Item.GetItemInfoInstant = function(id) return id, nil, nil, nil, nil, 0 end
 		e.C_Item.GetItemInfo = function(id) return "Item " .. id, nil, nil, 55, 45, nil, nil, 5 end
 		e._game.bindings["CLICK KstyleUI_Use_healing:LeftButton"] = { "SHIFT-1" }
+		for i, key in ipairs(BAR1_KEYS) do e._game.bindings["ACTIONBUTTON" .. i] = { key } end
+		e._game.slots[1] = WATER
 	end })
 	env.FireEvent("BAG_UPDATE_DELAYED")
+	env.FireEvent("UPDATE_BINDINGS")
+	env.FireEvent("ACTIONBAR_SLOT_CHANGED", 1)
 	env.SetCombat(true)
 	env.RunTimers()
 	env.SetCombat(false)
