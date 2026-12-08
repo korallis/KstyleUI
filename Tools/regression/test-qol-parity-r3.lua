@@ -396,7 +396,7 @@ do
 	local env, K = boot({ enabled = true, rangeText = false })
 	local book = { FIREBALL, PYROBLAST, INTELLECT, 99 }
 	env.C_SpellBook.GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #book } end
-	env.C_SpellBook.GetSpellBookItemInfo = function(slot) return book[slot] and { spellID = book[slot], itemType = 1, isPassive = book[slot] == 99 } end
+	env.C_SpellBook.GetSpellBookItemInfo = function(i) return book[i] and { spellID = book[i], itemType = 1, isPassive = book[i] == 99 } end
 	env.C_Spell.GetSpellInfo = function(id) return ({ [FIREBALL] = { minRange = 0, maxRange = 35 }, [PYROBLAST] = { minRange = 0, maxRange = 35 }, [INTELLECT] = { minRange = 0, maxRange = 30 } })[id] end
 	env.C_Spell.IsSpellHarmful = function(id) return id == FIREBALL or id == PYROBLAST end
 	env._target, env._range[ATTACK], env._range[FIREBALL], env._range[PYROBLAST] = true, false, nil, true
