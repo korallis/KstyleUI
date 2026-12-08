@@ -137,10 +137,9 @@ do
 	local bodyPath = ns.Style.Font("body")
 	assert(label:GetFont() == bodyPath, "a string on the window is swept after Apply")
 	assert(deepLabel:GetFont() == bodyPath, "a string on a child frame is swept")
-	local blizzardPath = assert(env.GameFontNormal, "B.text makes Blizzard's GameFontNormal for its strings"):GetFont()
-	assert(canvasLabel:GetFont() == blizzardPath, "a string under a skipped path keeps Blizzard's face")
-	assert(nodeLabel:GetFont() == blizzardPath, "a string under a nested skipped path keeps Blizzard's face")
-	assert(untouched:GetFont() == blizzardPath, "a skin with sweep = false keeps Blizzard's fonts")
+	assert(canvasLabel:GetFont() == nil, "a string under a skipped path is left alone")
+	assert(nodeLabel:GetFont() == nil, "a string under a nested skipped path is left alone")
+	assert(untouched:GetFont() == nil, "a skin with sweep = false keeps Blizzard's fonts")
 	local frame = env.SweptFrame
 	later = S.Blizzard(env).text(frame)
 	S.Show(frame)

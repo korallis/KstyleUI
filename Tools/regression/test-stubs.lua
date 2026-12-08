@@ -664,6 +664,26 @@ do
 	assert(select("#", looseFont:GetTextColor()) == 1 and looseFont:GetTextColor() == nil, "a loose environment answers one nil for it")
 end
 
+-- The look model (the test-only defaults, the engine colours and the hand-over) answers only in a strict environment,
+-- so no pin or ceiling of a loose test rests on its unmeasured values. A loose environment answers as before the model:
+-- one nil for a look nothing set, no engine colour, and SetFontObject handing over the face alone.
+do
+	local Fonts = dofile("Tools/regression/blizzard_fonts.lua")
+	local loose = Stubs.NewEnv()
+	local fresh = loose.UIParent:CreateFontString(nil, "OVERLAY")
+	assert(select("#", fresh:GetTextColor()) == 1 and fresh:GetTextColor() == nil, "a loose environment's fresh string answers one nil, not the test-only default")
+	local normal = Fonts.Make(loose, "GameFontNormal")
+	assert(normal:GetTextColor() == nil, "nor does a loose GameFontNormal answer the engine yellow")
+	local white = loose.CreateFont()
+	white:SetTextColor(1, 1, 1)
+	local own = loose.UIParent:CreateFontString(nil, "OVERLAY")
+	own:SetTextColor(0, 1, 0)
+	own:SetFontObject(white)
+	assert(own:GetTextColor() == 0 and select(2, own:GetTextColor()) == 1, "a loose SetFontObject leaves the string's own colour, though the font object sets one")
+	own:SetFontObject(normal)
+	assert(own:GetFont() ~= nil and own:GetFont() == normal:GetFont(), "and hands over the face alone")
+end
+
 -- Each look setter needs its numbers and refuses a secret from addon code, except a FontString's text colour, which
 -- takes one (SimpleFontStringAPIDocumentation.lua:620, 633, 675; SimpleEditBoxAPIDocumentation.lua:857, 870, 902).
 do

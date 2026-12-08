@@ -922,9 +922,9 @@ local function stateFont(self, field)
 	return stored and stored[1]
 end
 
--- A font object's look beyond its face. SetFontObject hands a string every field of it the font object defines
--- (handOverLook), which is why SetRegionFamily (Core/Widgets/Base.lua) saves and restores it; CopyFontObject copies it
--- to a Font.
+-- A font object's look beyond its face. In a strict environment SetFontObject hands a string every field of it the font
+-- object defines (handOverLook), which is why SetRegionFamily (Core/Widgets/Base.lua) saves and restores it;
+-- CopyFontObject copies it to a Font.
 local FONT_LOOK = { "TextColor", "ShadowColor", "ShadowOffset", "Spacing", "JustifyH", "JustifyV", "IndentedWordWrap" }
 local function copyStored(to, from, field)
 	local stored = from._state[field]
@@ -1406,7 +1406,10 @@ end
 -- yellow, which FontStyles.xml writes as 1.0, 0.82, 0 where it spells it out (:173, :312). Shipped code must not depend
 -- on any of them. A field, type or engine value this table lacks stays unmeasured and raises in a strict environment.
 -- The hand-over rule is a test-only default too: SetFontObject replaces every field the font object defines
--- (handOverLook) and leaves the string's own value for a field it does not.
+-- (handOverLook) and leaves the string's own value for a field it does not. This look model (the table, the engine
+-- colours and the hand-over) answers only in a strict environment. A loose one answers as it did before the model: nil
+-- for a look nothing set, and SetFontObject hands over only the face. So these unmeasured values reach only the tests
+-- that run strict, and no pin or ceiling of a loose test rests on them.
 local function standardLook(justifyH)
 	return {
 		TextColor = pack(1, 1, 1, 1), ShadowColor = pack(0, 0, 0, 0), ShadowOffset = pack(0, 0), Spacing = pack(0),
@@ -1436,11 +1439,16 @@ local MEASURE_LOOK_LINES = {
 
 -- engineLooks[object][field] -> { engine = name }: the object's XML defines the field through a value only the engine
 -- holds, such as GameFontNormal's <Color color="NORMAL_FONT_COLOR"/>, which Blizzard_SharedXMLBase/Color.lua:82 reads
--- from C_UIColor.GetColors() at Forever 9dc84f0. The object defines the field, so SetFontObject hands it over and a
--- fresh object's default never answers it. It reads TEST_DEFAULT_LOOK.Engine[name], and raises in a strict environment
--- for a name the table lacks. It lives beside the object, not in _state, so nothing that reads stored values takes it
+-- from C_UIColor.GetColors() at Forever 9dc84f0. In a strict environment the object defines the field, so
+-- SetFontObject hands it over and a fresh object's default never answers it; a loose one ignores it. It reads
+-- TEST_DEFAULT_LOOK.Engine[name], and raises in a strict environment for a name the table lacks. It lives beside the object, not in _state, so nothing that reads stored values takes it
 -- for one, and a setter replaces it.
 local engineLooks = setmetatable({}, { __mode = "k" })
+
+-- inStrictEnv(object) -> whether the object was made in a strict environment, the only kind the look model answers in.
+local function inStrictEnv(object)
+	return object._env and object._env._strict
+end
 
 -- definedLook(object, field) -> the look an object holds for a field, else its font object's, through the chain. With
 -- neither, nil and the object at the chain's end.
@@ -1449,7 +1457,7 @@ local function definedLook(object, field)
 	if own then
 		return own
 	end
-	local engine = engineLooks[object]
+	local engine = inStrictEnv(object) and engineLooks[object]
 	if engine and engine[field] then
 		return engine[field]
 	end
@@ -1460,19 +1468,19 @@ local function definedLook(object, field)
 	return nil, object
 end
 
--- lookOf(object, field) -> the look an object shows for a field: the one it defines, else the test-only default for
--- the object at the end of its chain. With none, nil and that object.
+-- lookOf(object, field) -> the look an object shows for a field: the one it defines, else, in a strict environment,
+-- the test-only default for the object at the end of its chain. With none, nil and that object.
 local function lookOf(object, field)
 	local look, fresh = definedLook(object, field)
 	if look then
 		return look
 	end
-	local default = TEST_DEFAULT_LOOK[fresh._type]
+	local default = inStrictEnv(fresh) and TEST_DEFAULT_LOOK[fresh._type]
 	return default and default[field], fresh
 end
 
 handOverLook = function(self)
-	local from = fontObjectOf(self)
+	local from = inStrictEnv(self) and fontObjectOf(self)
 	if not from then
 		return
 	end
@@ -1487,9 +1495,9 @@ handOverLook = function(self)
 	end
 end
 
--- A string, edit box or Font shows its own look, else its font object's, else TEST_DEFAULT_LOOK's; any other object
--- has no modelled look, and an engine look (engineLooks) has no measured value, both of which raise in a strict
--- environment.
+-- A string, edit box or Font shows its own look, else its font object's, else, in a strict environment,
+-- TEST_DEFAULT_LOOK's; any other object has no modelled look, and an engine look (engineLooks) has no measured value,
+-- both of which raise in a strict environment.
 for _, field in ipairs(FONT_LOOK) do
 	local getter = "Get" .. field
 	Object[getter] = function(self)

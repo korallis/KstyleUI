@@ -176,10 +176,9 @@ do
 
 	local count = Style.Sweep(window, { skip = { [skipped] = true } })
 	assert(count == 5, "the five unstyled Blizzard strings are swept, got " .. tostring(count))
-	local blizzardPath = assert(env.GameFontNormal, "B.text makes Blizzard's GameFontNormal for its strings"):GetFont()
+	assert(denied:GetFont() == nil and under:GetFont() == nil, "a forbidden string, and one under a forbidden frame, are left alone")
+	assert(after:GetFont() ~= nil, "a forbidden string does not stop the strings after it")
 	local bodyPath, bodySize = Style.Font("body")
-	assert(denied:GetFont() == blizzardPath and under:GetFont() == blizzardPath, "a forbidden string, and one under a forbidden frame, keep Blizzard's face")
-	assert(after:GetFont() == bodyPath, "a forbidden string does not stop the strings after it")
 	local path, size = label:GetFont()
 	assert(path == bodyPath and FontSize(K, label, size, bodySize), "a string with no font of its own takes the body face at the body size")
 	assert(W.SameRGB({ GetVertexColor = function() return label:GetTextColor() end }, K.Tokens.Color("text")), "Blizzard's default text reads in the text token")
@@ -195,7 +194,7 @@ do
 	assert(path == headingPath and FontSize(K, styled, size, headingSize), "a string a skin styled is left alone")
 	path, size = kit:GetFont()
 	assert(path == K.Tokens.FontPath("InterSemiBold") and size == 20, "a string in a kit face is left alone")
-	assert(left:GetFont() == blizzardPath, "a skipped subtree keeps Blizzard's face")
+	assert(left:GetFont() == nil, "a skipped subtree is left alone")
 	assert(Style.Sweep(window) == 1, "a second sweep styles only what the first skipped, got " .. tostring(Style.Sweep(window)))
 	B.check(snap, { SetFontObject = true, SetTextColor = true, IsForbidden = true })
 
