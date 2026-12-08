@@ -280,10 +280,8 @@ local function Entries(counts, items, rank)
 	for id, count in pairs(counts) do
 		local entry = type(items) == "table" and items[id] or nil
 		if type(entry) == "table" and Plain(count, "number") then
-			local item = { id = id, count = count, icon = entry.icon, quality = entry.quality, name = entry.name, bound = entry.bound, level = entry.level }
-			local record = Data.SavedRecord(item)
-			record.junk = Data.IsJunk(entry)
-			item.cat = Data.Category(record)
+			local item = { id = id, count = count, icon = entry.icon, quality = entry.quality, name = entry.name, noValue = entry.noValue, bound = entry.bound, level = entry.level }
+			item.cat = Data.Category(Data.SavedRecord(item))
 			item.rank = rank[item.cat]
 			list[#list + 1] = item
 		end
