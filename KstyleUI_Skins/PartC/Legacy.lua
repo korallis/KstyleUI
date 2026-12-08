@@ -21,7 +21,7 @@ local INK_TOLERANCE = 0.004
 
 local pageArt = {}
 local cards = setmetatable({}, { __mode = "k" })
-local owned, holders = {}, {}
+local owned, holders, listed = {}, {}, {}
 local stillOn = Skins.StillOn(KEY)
 local solidPages, rewardProgress
 
@@ -63,21 +63,32 @@ local function Textures(frame, into)
 	return into
 end
 
-local function Redraw(holder)
-	if not stillOn() then
-		return
+local function WhileOn(fn)
+	return function(...)
+		if stillOn() then
+			return fn(...)
+		end
 	end
+end
+
+local function Redraw(holder)
 	for _, texture in ipairs(owned[holder]) do
 		K.Widgets.ReanchorRegion(texture)
 	end
 end
 
+local RedrawOnShow = WhileOn(Redraw)
+
 local function Adopt(texture)
+	if listed[texture] then
+		return
+	end
+	listed[texture] = true
 	local holder = texture:GetParent()
 	if not owned[holder] then
 		owned[holder] = {}
 		holders[#holders + 1] = holder
-		holder:HookScript("OnShow", Redraw)
+		holder:HookScript("OnShow", RedrawOnShow)
 	end
 	local list = owned[holder]
 	list[#list + 1] = texture
@@ -126,11 +137,7 @@ local function SolidPages(frame, panel)
 	solidPages:SetColorTexture(r, g, b, 1)
 end
 
-local function RepaintCard(card)
-	if stillOn() then
-		PaintCard(card)
-	end
-end
+local RepaintCard = WhileOn(PaintCard)
 
 local function DressCard(card)
 	for _, key in ipairs(CARD_ART) do
@@ -177,11 +184,7 @@ local function RewardCards(progress)
 	end
 end
 
-local function NewCards(progress)
-	if stillOn() then
-		RewardCards(progress)
-	end
-end
+local NewCards = WhileOn(RewardCards)
 
 local function RewardTrack(page)
 	if page.Points then
@@ -265,10 +268,8 @@ local function Visible(frame)
 	return not IsSecret(visible) and visible == true
 end
 
-local function OnSwitch(_, on)
-	if not on then
-		return
-	end
+local function Sync()
+	ShowPageArt()
 	if rewardProgress then
 		RewardCards(rewardProgress)
 	end
@@ -279,11 +280,17 @@ local function OnSwitch(_, on)
 	end
 end
 
-local function OnSetting(_, field)
+local OnSwitch = WhileOn(function(_, on)
+	if on then
+		Sync()
+	end
+end)
+
+local OnSetting = WhileOn(function(_, field)
 	if field == nil or field == "pageArt" then
 		ShowPageArt()
 	end
-end
+end)
 
 Skins.Add({
 	key = KEY,
