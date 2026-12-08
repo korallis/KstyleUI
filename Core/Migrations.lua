@@ -1184,7 +1184,7 @@ local function RangePlace(positions)
 	local default = true
 	for field, value in pairs(RANGE_DEFAULT) do
 		local saved = entry[field]
-		if saved ~= nil and not (saved == value or type(saved) == "number" and math.abs(saved - value) < 1e-6) then default = false end
+		if saved ~= nil and not (saved == value or type(saved) == "number" and type(value) == "number" and math.abs(saved - value) < 1e-6) then default = false end
 	end
 	local styled = type(positions["medallions:qol.range"]) == "table" and positions["medallions:qol.range"] or {}
 	for _, field in ipairs(RANGE_PLACE) do
