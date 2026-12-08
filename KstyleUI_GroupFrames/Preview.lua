@@ -177,15 +177,15 @@ function Preview.Build(...)
 		return f
 	end
 
-	local function PlaceRun(frames, holder, s, growth, count, x0, y0, corner, width, spacing)
-		width, spacing = width or s.width, spacing or s.spacing
+	local function PlaceRun(frames, holder, s, growth, count, x0, y0, corner, width, spacing, height)
+		width, spacing, height = width or s.width, spacing or s.spacing, height or s.height
 		local dx, dy = Geometry.Offset(growth, 1)
 		local stepX = Geometry.IsVertical(growth) and 0 or (width + spacing)
-		local stepY = Geometry.IsVertical(growth) and (s.height + spacing) or 0
+		local stepY = Geometry.IsVertical(growth) and (height + spacing) or 0
 		for i = 1, count do
 			local f = frames[i]
 			f:ClearAllPoints()
-			f:SetSize(width, s.height)
+			f:SetSize(width, height)
 			f:SetPoint(corner, holder, corner, x0 + dx * stepX * (i - 1), y0 + dy * stepY * (i - 1))
 		end
 	end
@@ -236,7 +236,8 @@ function Preview.Build(...)
 		local separate = raid.sortBy == "GROUP" and not raid.merge
 		Order(preview.partyFrames, Settings.ClassFirst("party"), nil, "party", party.showPlayer and party.selfPosition)
 		Order(preview.raidFrames, raid.sortBy == "CLASS" or Settings.ClassFirst("raid"), separate and GROUP_SIZE, "raid")
-		PlaceRun(preview.partyFrames, preview.party, party, party.growth, count, x0, healSide == "TOP" and -heal or 0, partyGeo.corner, partyGeo.memberWidth, memberSpacing)
+		local frameWidth, frameHeight = ns.Headers.PartyFrameSize()
+		PlaceRun(preview.partyFrames, preview.party, party, party.growth, count, x0, healSide == "TOP" and -heal or 0, partyGeo.corner, frameWidth, memberSpacing, frameHeight)
 		local total = GROUP_SIZE * RAID_GROUPS_SHOWN
 		local size = raid.sortBy == "GROUP" and raid.merge and math.min(raid.unitsPerColumn, total) or GROUP_SIZE
 		local shownGroups = math.ceil(total / size)
@@ -352,7 +353,7 @@ function Preview.Build(...)
 		preview.raidCanvas:SetPoint("TOPLEFT", preview, "TOPLEFT", 0, -raidTop / raidScale)
 		for i, f in ipairs(preview.partyFrames) do
 			f:SetShown(i <= count)
-			Style.Apply(f, partyGeo.memberWidth, party.height)
+			Style.Apply(f, frameWidth, frameHeight)
 			Paint(f, f.sample)
 		end
 		for i, f in ipairs(preview.raidFrames) do

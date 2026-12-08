@@ -209,11 +209,10 @@ function Style.Accent()
 end
 
 function Style.MemberWidth(kind)
-	local k = Settings.current[kind]
 	if kind == "party" then
-		return Geometry.MemberWidth(k)
+		return (ns.Headers.PartyFrameSize())
 	end
-	return k.width
+	return Settings.current[kind].width
 end
 
 local function PortraitPlace(fits, k)
@@ -223,7 +222,8 @@ end
 
 function Style.PartyPortraitPlace()
 	local k = Settings.current.party
-	return PortraitPlace(k.portrait == true and Geometry.PortraitFits(Style.MemberWidth("party"), k.height), k)
+	local width, height = ns.Headers.PartyFrameSize()
+	return PortraitPlace(k.portrait == true and Geometry.PortraitFits(width, height), k)
 end
 
 local POWER_ROLES = { TANK = "tanks", HEALER = "healers", DAMAGER = "damagers" }

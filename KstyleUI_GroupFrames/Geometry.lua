@@ -132,10 +132,6 @@ function Geometry.AuraLane(s, gap)
 	return lane
 end
 
-function Geometry.MemberWidth(s, gap)
-	return max(MIN_PART * 2, s.width - Geometry.AuraLane(s, gap))
-end
-
 function Geometry.HealLane(s)
 	local cfg = ns.Settings.current
 	if (s.buffAnchor or "FRAME") == "FRAME" or (s.buffCount or 0) <= 0 or not cfg.buffs.enabled then
