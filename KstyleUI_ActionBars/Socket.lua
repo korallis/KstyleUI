@@ -64,10 +64,18 @@ local function Usable(b)
 	return b.usable and b:IsEnabled() ~= false
 end
 
+local function Timed(b)
+	return b.kind == "consumable" and b.opts.size < 30 and b.cooling and not b.opts.hideNumbers
+end
+
+function Socket.KeyAlpha(b)
+	if Timed(b) then return 0 end
+	return ns.Config("readableCountdown") == true and b.realCooldown and 0.6 or 1
+end
+
 local function AfterPaint(b)
-	local timer = b.kind == "consumable" and b.opts.size < 30 and b.cooling and not b.opts.hideNumbers
-	if b.kind == "consumable" then b.count:SetAlpha(timer and 0 or 1) end
-	b.hotkey:SetAlpha(timer and 0 or b.opts.readableCountdown and b.realCooldown and 0.6 or 1)
+	if b.kind == "consumable" then b.count:SetAlpha(Timed(b) and 0 or 1) end
+	b.hotkey:SetAlpha(Socket.KeyAlpha(b))
 	local cfg = b.textConfig
 	if cfg and cfg.desaturateCooldown and b.cooling and b.realCooldown and type(b.icon.SetDesaturated) == "function" then b.icon:SetDesaturated(true) end
 	local color = b.itemColor

@@ -10,6 +10,7 @@
 --
 --   local Text = dofile("Tools/regression/actionbars_text_lib.lua")
 --   Text.Assert(Text.Judge("frames", false), { "text.cooldown.size", ... })   -- the keys these contexts show and act on
+--   Effect.Judge({ ..., boot = Text.Boot, show = Text.Show })   -- the same scene for another family of bar rows
 local R = dofile("Tools/regression/ranged_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
@@ -84,6 +85,8 @@ local function Show(env)
 	env.FireEvent("SPELL_UPDATE_COOLDOWN")
 	Cooling(env, cast)
 end
+
+Text.Boot, Text.Show = Boot, Show
 
 -- CONSUMABLES: what the consumables bar draws. Off draws neither text; the default size is compact, where the count
 -- takes the key label's place; at 38 the key label shows beside the count.
