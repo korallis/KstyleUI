@@ -1367,7 +1367,11 @@ function CastBars.Lined(kind)
 end
 
 function CastBars.IconRoom(kind)
-	return AnyBar(kind, function(cb) return cb.iconRoom == "free" or cb.iconRoom == "fixed" end)
+	return AnyBar(kind, function(cb) return cb.iconRoom == "free" or cb.iconRoom == "sized" or cb.iconRoom == "fixed" end)
+end
+
+function CastBars.IconSized(kind)
+	return AnyBar(kind, function(cb) return cb.iconRoom == "free" or cb.iconRoom == "sized" end)
 end
 
 function CastBars.IconFree(kind)

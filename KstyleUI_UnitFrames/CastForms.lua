@@ -281,16 +281,21 @@ local function LayoutLine(cb, width, height, column)
 	bar:SetTrackBacking(true)
 end
 
+local function CaptionIcon(cb, base, own)
+	return Snap(cb, own > 0 and math.min(own, base) or base)
+end
+
 local function LayoutCaption(cb, width, height)
 	local mode, frame = cb.mode, cb.frame
 	local above, inside = mode == "above", mode == "inside"
 	cb.geometry = { caption = mode }
 	local lead = 0
 	local base, own = inside and math.min(CAPTION_BAR.inside, height) or height, Settings.Value(cb.kind, "castbarIconSize")
-	local side = Snap(cb, own > 0 and math.min(own, base) or base)
-	cb.iconRoom = side + Snap(cb, CAPTION_ICON_GAP) < width and "free"
-	if Settings.Value(cb.kind, "castbarIcon") and cb.iconRoom then
-		lead = side + Snap(cb, CAPTION_ICON_GAP)
+	local side, iconGap = CaptionIcon(cb, base, own), Snap(cb, CAPTION_ICON_GAP)
+	local fits = side + iconGap < width
+	cb.iconRoom = fits and "free" or CaptionIcon(cb, base, Settings.CAST_ICON_STEP) + iconGap < width and "sized"
+	if Settings.Value(cb.kind, "castbarIcon") and fits then
+		lead = side + iconGap
 		cb.geometry.icon = { x = cb.iconRight and width - side or 0, y = own > 0 and (inside and height - (base + side) / 2 or (base - side) / 2) or inside and height - side or 0, w = side, h = side }
 		Place(cb, cb.iconFrame, cb.geometry.icon, Nudge(cb, "castbarIcon"))
 		cb.iconChrome:Restyle()
