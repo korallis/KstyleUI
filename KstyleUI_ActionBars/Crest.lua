@@ -297,7 +297,11 @@ local function Off()
 end
 
 local function Shown()
-	return Medallions() and K.Store.Module("ActionBars").crest ~= false
+	return ns.Slab.Builds(K.Store.Module("ActionBars"))
+end
+
+local function Unflanked()
+	return not ns.Slab.Flanked(K.Store.Module("ActionBars"))
 end
 
 local function Reading()
@@ -317,7 +321,9 @@ K.Options.Register(SECTION, function()
 		{ type = "note", label = L["Turn on Action Bars and the Medallions HUD style to change the crest."], showWhen = function() return Off() or not Medallions() end },
 		{ type = "dropdown", key = "look", label = L["Show the crest"], help = L["Minimal draws a smaller crest. Off builds none and closes the gap between bars 1 and 2."],
 			options = { { value = "full", label = L["Full"] }, { value = "minimal", label = L["Minimal"] }, { value = "off", label = L["Off"] } },
-			showWhen = Medallions, disableWhen = Off },
+			showWhen = Medallions, disableWhen = function() return Off() or Unflanked() end },
+		{ type = "note", label = L["Turn on bar 1 or bar 2 to change the crest; while a gamepad is active, the bars and crest stay hidden."],
+			showWhen = function() return Medallions() and not Off() and Unflanked() end },
 		{ type = "dropdown", key = "placement", label = L["Where the crest sits"], help = L["In the slab sits it between bars 1 and 2. Free to move closes the gap and lets you move it."],
 			options = { { value = "slab", label = L["In the slab"] }, { value = "free", label = L["Free to move"] } },
 			showWhen = function() return Shown() and K.Setup.Layouts.SlabJoined(K.Store.Module("ActionBars")) end, disableWhen = Off },

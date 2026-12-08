@@ -916,8 +916,8 @@ function ns.Schema()
 	K.Callbacks.Register("ProfileChanged", "ActionBarsVisibility", ns.SyncVisibilities)
 	local schema = {
 		{ type = "segmented", key = "editBar", pin = true, label = L["Bar to edit"], help = L["Choose the bar the settings below change."], options = EditOptions() },
-		{ type = "toggle", key = "slab", label = L["Join bars 1 and 2 in the slab"], help = L["Off gives each bar its own panel and every arrangement option; the crest stays."], showWhen = function(settings) return (settings.editBar == "bar1" or settings.editBar == "bar2") and K.HudStyle.Current() == "medallions" end },
-		{ type = "toggle", key = "crest", label = L["Show the crest"], help = L["Shows the crest between bars 1 and 2. Off builds none; once shown, a reload frees it."], showWhen = function(settings) return (settings.editBar == "bar1" or settings.editBar == "bar2") and K.HudStyle.Current() == "medallions" and settings.slab ~= false end },
+		{ type = "toggle", key = "slab", label = L["Join bars 1 and 2 in the slab"], help = L["Off gives each bar its own panel and every arrangement option; the crest stays."], showWhen = function(settings) return (settings.editBar == "bar1" or settings.editBar == "bar2") and K.HudStyle.Current() == "medallions" and ns.Slab.Flanked(settings) end },
+		{ type = "toggle", key = "crest", label = L["Show the crest"], help = L["Shows the crest between bars 1 and 2. Off builds none; once shown, a reload frees it."], showWhen = function(settings) return (settings.editBar == "bar1" or settings.editBar == "bar2") and K.HudStyle.Current() == "medallions" and settings.slab ~= false and ns.Slab.Flanked(settings) end },
 	}
 	for _, def in ipairs(ns.BARS) do BarRows(schema, def) end
 	BarRows(schema, ns.Consumables.def)
