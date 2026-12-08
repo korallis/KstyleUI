@@ -1360,11 +1360,27 @@ function CastBars.Resume(cb)
 	end
 end
 
-local function ElementSize(kind)
+local function Spec(kind)
 	local key = Settings.CAST_ELEMENTS[kind]
-	local placed = K.Layout.Get(key) or K.Layout.Saved(key) or NONE
 	local element = K.Setup.Layouts.Element(key)
-	return placed.width or element.width, placed.height or element.height
+	return key, K.Setup.Layouts.Default(key), {
+		label = element.label,
+		module = MODULE,
+		resizable = true,
+		minWidth = LIMITS.minWidth,
+		minHeight = LIMITS.minHeight,
+		maxWidth = LIMITS.maxWidth,
+		maxHeight = LIMITS.maxHeight,
+	}, element.width, element.height
+end
+
+function CastBars.Placement(kind)
+	return K.Layout.Resolved(Spec(kind))
+end
+
+local function ElementSize(kind)
+	local placed = CastBars.Placement(kind)
+	return placed.width, placed.height
 end
 
 function CastBars.Configured(kind)
@@ -1441,11 +1457,9 @@ local function Listen(cb)
 end
 
 local function Element(kind)
-	local key = Settings.CAST_ELEMENTS[kind]
-	local element = K.Setup.Layouts.Element(key)
-	local position = K.Setup.Layouts.Default(key)
+	local key, position, opts, width, height = Spec(kind)
 	local holder = CreateFrame("Frame", nil, K.Scale.Root())
-	holder:SetSize(element.width, element.height)
+	holder:SetSize(width, height)
 	holder:SetPoint(position.anchor, K.Scale.Root(), position.anchor, position.x, position.y)
 	local cb = New(holder, kind, kind)
 	cb.frame:SetAllPoints(holder)
@@ -1456,15 +1470,7 @@ local function Element(kind)
 		CastBars.LayoutElement(kind)
 	end)
 	if K.Layout and K.Layout.Register then
-		K.Layout.Register(holder, key, position, {
-			label = element.label,
-			module = MODULE,
-			resizable = true,
-			minWidth = LIMITS.minWidth,
-			minHeight = LIMITS.minHeight,
-			maxWidth = LIMITS.maxWidth,
-			maxHeight = LIMITS.maxHeight,
-		})
+		K.Layout.Register(holder, key, position, opts)
 	end
 	return cb
 end

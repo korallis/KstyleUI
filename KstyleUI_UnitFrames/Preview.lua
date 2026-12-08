@@ -251,15 +251,10 @@ local function PaintIndicators(view, s, sample)
 end
 
 local function CastHeight(kind)
-	local key = Settings.CAST_ELEMENTS[kind]
-	if not key then
+	if not Settings.CAST_ELEMENTS[kind] then
 		return Settings.Value(kind, "castbarHeight")
 	end
-	local saved = K.Layout and K.Layout.Get and K.Layout.Get(key)
-	if saved and type(saved.height) == "number" then
-		return saved.height
-	end
-	return K.Setup.Layouts.Element(key).height
+	return ns.CastBars.Placement(kind).height
 end
 
 local function PaintCast(frame, view, kind, height)

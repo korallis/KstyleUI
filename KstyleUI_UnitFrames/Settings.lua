@@ -773,8 +773,7 @@ end
 function Settings.CastOnFrame(kind)
 	local key = Settings.CAST_ELEMENTS[kind]
 	if not (key and K.HudStyle.Current() == "medallions" and Settings.Module().castbarOnFrame ~= false) or Lined(kind) then return false end
-	local el = K.Layout.Element(key)
-	local s, d = el and el.settings, el and el.default
+	local s, d = ns.CastBars.Placement(kind)
 	return not (s and d and (s.anchor ~= d.anchor or s.x ~= d.x or s.y ~= d.y or s.attachTo ~= d.attachTo or s.shown ~= d.shown or s.link ~= nil))
 end
 
