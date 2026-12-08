@@ -32,7 +32,7 @@ TOOL_TESTS = {
     "test_check_package.py": ("Tools/hooks/check-package.sh",),
     "test_check_pr.py": ("Tools/hooks/check-pr.sh", ".github/PULL_REQUEST_TEMPLATE.md"),
     "test_crlf.py": ("Tools/dev/crlf.py", ".gitattributes"),
-    "test_gate.py": ("scripts/*", ".pre-commit-config.yaml", "Tools/regression/run-all.sh"),
+    "test_gate.py": ("scripts/*", ".pre-commit-config.yaml", "Tools/regression/run-all.sh", "Tools/regression/*.py"),
     "test_link_addons.py": ("Tools/dev/link-addons.sh",),
     "test_run_all.py": ("Tools/regression/*.py", "Tools/regression/run-all.sh", "Tools/regression/cpu_allowances.tsv",
                         "Tools/regression/weights.json", "Tools/regression/peaks.json"),
@@ -118,7 +118,11 @@ def main(argv):
         except (OSError, RuntimeError) as error:
             print("python suite: cannot compare with {0} ({1}); running every test file".format(args.base, error))
     run, skipped = select(names, changes)
-    jobs = runner_platform.gate_settings().get("KSTYLEUI_PY_JOBS", default_jobs())
+    try:
+        jobs = runner_platform.gate_settings(("KSTYLEUI_PY_JOBS",)).get("KSTYLEUI_PY_JOBS", default_jobs())
+    except runner_platform.GateConfigError as error:
+        print("python suite: FAIL {0}".format(error))
+        return 2
     print("python suite: {0} of {1} test files, {2} at a time".format(len(run), len(names), jobs), flush=True)
     if skipped:
         print("python suite: left out {0} tool tests whose tools did not change against {1}: {2}; "

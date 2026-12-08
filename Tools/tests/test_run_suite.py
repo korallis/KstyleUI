@@ -154,6 +154,21 @@ class RunTest(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertIn("1 of 1 test files, {0} at a time".format(width), result.stdout)
 
+    def test_the_suite_stops_before_any_file_on_a_config_it_cannot_read_and_ignores_the_lua_runners_counts(self):
+        # Intent: DC-20261207-18, Codex r3: a named gate config that could not be opened left the suite passing at its
+        # default width, and JOBS=auto, a count only the Lua runner reads, stopped the suite with a traceback.
+        files = {"test_one.py": "    def test_a(self):\n        self.fail('ran')\n"}
+        with tempfile.TemporaryDirectory() as folder:
+            for environment, code, shown in (({"KSTYLEUI_GATE_CONFIG": folder}, 2, "FAIL gate config {0}: cannot read it (".format(folder)),
+                                             ({"KSTYLEUI_PY_JOBS": "auto"}, 2, "FAIL KSTYLEUI_PY_JOBS in the environment is not a whole number")):
+                with self.subTest(environment=environment):
+                    result = self.run_suite(files, **environment)
+                    self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                    self.assertIn(shown, result.stdout)
+                    self.assertNotIn("test_one.py", result.stdout + result.stderr, "no test file started")
+        result = self.run_suite({"test_one.py": "    def test_a(self):\n        pass\n"}, JOBS="auto", KSTYLEUI_SLOTS="auto")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_the_release_gate_runs_a_tool_test_whose_tool_is_unchanged(self):
         files = {"test_crlf.py": "    def test_a(self):\n        pass\n", "test_other.py": "    def test_a(self):\n        pass\n"}
         usual = self.run_suite(files, "HEAD", KSTYLEUI_RELEASE="", KSTYLEUI_FULL="1")

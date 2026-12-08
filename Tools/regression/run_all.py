@@ -38,6 +38,7 @@ AFFECTED_LINES = 40
 MARGIN = 0.2
 SLOT_POLL = 0.25
 WORKER_MB = 1536
+GATE_KEYS = ("KSTYLEUI_SLOTS", "JOBS")
 
 LUA51_HELP = "Install Lua 5.1 with bash Tools/dev/install-lua51.sh, or set LUA."
 
@@ -550,7 +551,11 @@ def main(argv):
         print("\n".join(tests))
         print("{0} test files selected; no tests run".format(len(tests)))
         return 0
-    settings = runner_platform.gate_settings()
+    try:
+        settings = runner_platform.gate_settings(GATE_KEYS)
+    except runner_platform.GateConfigError as error:
+        print("FAIL {0}".format(error))
+        return 2
     slots, off = make_slots(settings)
     if (len(tests) > 150 and not args.files and os.environ.get("CI") != "true" and
             os.environ.get("KSTYLEUI_FULL") != "1" and slots and slots.others()):

@@ -11,7 +11,8 @@ import sys
 WINDOWS = os.name == "nt"
 SLOT_LOCK_BYTES = 1
 GATE_MINIMUM = {"KSTYLEUI_SLOTS": 0, "JOBS": 1, "KSTYLEUI_PY_JOBS": 1}
-GATE_LINE = re.compile(r"(?:export\s+)?([A-Z_]+)=([\"']?)([0-9]+)\2(?:\s+#.*)?")
+GATE_KEY = re.compile(r"(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_])")
+GATE_VALUE = re.compile(r"=([\"']?)([0-9]+)\1(?:\s+#.*)?")
 if WINDOWS:
     import msvcrt
 else:
@@ -77,61 +78,80 @@ def hosted():
     return os.environ.get("CI") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
 
 
-def gate_settings():
-    """Return this run's counts as {key: whole number}, read once: a key set and not empty in the environment wins,
-    else this machine's gate config. A runner calls this once and passes the result on, so one run never mixes two
-    versions of the file."""
-    settings = gate_config()
-    for key in GATE_MINIMUM:
+class GateConfigError(Exception):
+    """A count a run uses cannot be trusted: the gate config cannot be read, a line in it for that count cannot be used,
+    or the environment sets that count to something that is not a whole number."""
+
+
+def gate_settings(keys):
+    """Return {key: whole number} for the counts this run uses, read once: a key set and not empty in the environment
+    wins, else the last line for it in this machine's gate config. A runner calls this once with its own keys and passes
+    the result on, so one run never mixes two versions of the file, and a count only another runner uses never stops
+    it. Raises GateConfigError when any of keys cannot be trusted."""
+    values, problems = gate_config()
+    settings = {}
+    for key in keys:
+        if key in problems:
+            raise GateConfigError(problems[key])
         explicit = os.environ.get(key)
         if explicit:
-            settings[key] = int(explicit)
+            try:
+                settings[key] = int(explicit)
+            except ValueError:
+                raise GateConfigError("{0} in the environment is not a whole number".format(key)) from None
+        elif key in values:
+            settings[key] = values[key]
     return settings
 
 
 def gate_config():
-    """Return {key: number} from KSTYLEUI_GATE_CONFIG, or ~/.config/kstyleui/gate.env when it is not set.
-
-    The file is read, never run, and this is its only reader: run-all.sh and gate.sh leave it to the Python they start.
-    Only KEY=VALUE lines count, with an optional leading export, a quoted value or a trailing # comment; the last good
-    line for a key wins. Any other line that is not blank or a comment is reported on stderr and sets nothing. A file
-    that cannot be read is reported too and sets nothing, unless it is the default file and does not exist."""
+    """Return ({key: number}, {key: problem}) from KSTYLEUI_GATE_CONFIG, or ~/.config/kstyleui/gate.env when it is not
+    set. The file is read, never run, and this is its only reader: run-all.sh and gate.sh leave it to the Python they
+    start. A count line is KEY=VALUE, with an optional leading export, a quoted value or a trailing # comment, and the
+    last one for a key wins. The first line for a key that is not such a line is that key's problem. A line for no key is
+    reported on stderr and ignored. Reports name the line by number and reason, never its text, which may hold a value
+    that must not reach a log. A file that cannot be read raises GateConfigError, unless it is the default file and does
+    not exist."""
     named = os.environ.get("KSTYLEUI_GATE_CONFIG")
     path = named or os.path.join(os.path.expanduser("~"), ".config", "kstyleui", "gate.env")
     try:
         with open(path, encoding="utf-8", errors="replace") as config:
             lines = config.read().splitlines()
     except OSError as error:
-        if named or not isinstance(error, FileNotFoundError):
-            print("gate config {0}: cannot read it ({1}); using the environment and this machine's defaults".format(
-                path, error.strerror or error), file=sys.stderr)
-        return {}
-    values = {}
+        if not named and isinstance(error, FileNotFoundError):
+            return {}, {}
+        raise GateConfigError("gate config {0}: cannot read it ({1})".format(path, error.strerror or error)) from None
+    values, problems = {}, {}
     for number, line in enumerate(lines, 1):
         text = line.strip()
         if not text or text.startswith("#"):
             continue
-        count = gate_count(text)
-        if count is None:
-            print("gate config {0} line {1}: ignored, it sets no count: {2}{3}".format(
-                path, number, text[:40], "..." if len(text) > 40 else ""), file=sys.stderr)
+        named_key = GATE_KEY.match(text)
+        if not named_key or named_key.group(1) not in GATE_MINIMUM:
+            print("gate config {0} line {1}: ignored, it sets none of KSTYLEUI_SLOTS, JOBS or KSTYLEUI_PY_JOBS".format(
+                path, number), file=sys.stderr)
             continue
-        key, value = count
-        values[key] = value
-    return values
+        key = named_key.group(1)
+        try:
+            values[key] = gate_count(key, text[named_key.end():])
+        except ValueError as reason:
+            problems.setdefault(key, "gate config {0} line {1}: {2}".format(path, number, reason))
+    return values, problems
 
 
-def gate_count(text):
-    """Return (key, number) for one gate config line, or None when the line sets nothing: a key outside GATE_MINIMUM,
-    or a value that is not a whole number in ASCII digits, is too long to convert or is under the key's minimum."""
-    match = GATE_LINE.fullmatch(text)
-    if not match or match.group(1) not in GATE_MINIMUM:
-        return None
+def gate_count(key, assignment):
+    """Return the number a gate config line sets for key, given the text after the key, or raise ValueError saying why
+    it sets none."""
+    match = GATE_VALUE.fullmatch(assignment)
+    if not match:
+        raise ValueError("{0} is not set to a whole number in ASCII digits".format(key))
     try:
-        value = int(match.group(3))
+        value = int(match.group(2))
     except ValueError:
-        return None
-    return (match.group(1), value) if value >= GATE_MINIMUM[match.group(1)] else None
+        raise ValueError("the value of {0} is too long to be a number".format(key)) from None
+    if value < GATE_MINIMUM[key]:
+        raise ValueError("{0} is under its minimum of {1}".format(key, GATE_MINIMUM[key]))
+    return value
 
 
 def total_memory_mb(windows=WINDOWS, status_api=None):
