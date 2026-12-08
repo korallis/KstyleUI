@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 # gate.sh [fast|lint|lua|python|all|release] [run-all.sh options]: the checks before a push; the checks workflow on GitHub runs the tests on each pull request.
 # fast (the default) is lint with the pre-commit hooks, luacheck included, on the files changed against the base only: about 15 seconds.
-# lint checks every file; both check that luacheck is 1.2.0 and pre-commit is 4.7.0 and, with PR_TITLE set, the pull request's wording
+# lint checks every file; both check that luacheck is 1.2.0 and pre-commit is 4.7.0 (each --version must succeed and name that
+# version on its first line) and, with PR_TITLE set, the pull request's wording
 # (Tools/hooks/check-pr.sh reads PR_TITLE, PR_BODY or PR_BODY_FILE, and PR_LABELS).
 # lua runs Tools/regression/run-all.sh; with no options that is --affected against the base.
-# python runs the Python suite with the venv interpreter, one process per test file, 4 at a time, leaving out a tool's
-# own tests when the tool is unchanged against the base (Tools/tests/run_suite.py). all runs lint, lua and python.
+# python runs the Python suite with the venv interpreter, one process per test file, half the CPUs at a time (every CPU on
+# a GitHub-hosted runner; KSTYLEUI_PY_JOBS sets it), leaving out a tool's own tests when the tool is unchanged against
+# the base (Tools/tests/run_suite.py). all runs lint, lua and python.
 # release is all with every Lua and Python test file and LUA cleared, so run-all.sh picks its usual interpreter; the nightly workflow runs the same.
-# A pass ends "gate passed (<group>) at <commit>" only when the working copy was clean and on that commit from start to end.
+# A pass ends "gate passed (<group>) at <commit>" only when the working copy was clean and on that commit from start to end;
+# the gate fails when git cannot read the working copy as it starts or ends.
 # Environment: GATE_BASE is the base ref (default origin/staging); KSTYLEUI_PYTHON is the interpreter.
 set -uo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+here=$(dirname "${BASH_SOURCE[0]}") && cd "$here/.." || exit 2
 
 group=${1:-fast}
 label=$group
@@ -47,16 +50,30 @@ step() {
 	failed+=("$name")
 }
 
+# A Lua startup script in LUA_INIT prints before a Lua tool's banner, so a version is asked without one.
 tool_version() {
-	local found
-	found=$("$1" --version 2>&1 | tr -d '\r')
-	grep -qxF "$2" <<<"$found" && return 0
-	echo "want '$2', found: ${found%%$'\n'*}" >&2
+	local found status first
+	found=$(env -u LUA_INIT -u LUA_INIT_5_2 -u LUA_INIT_5_3 -u LUA_INIT_5_4 "$1" --version 2>&1)
+	status=$?
+	first=${found%%$'\n'*}
+	first=${first%$'\r'}
+	if [ "$status" -ne 0 ]; then
+		echo "'$1 --version' exited $status: $first" >&2
+		return 1
+	fi
+	[ "$first" = "$2" ] && return 0
+	echo "want '$2', found: $first" >&2
 	return 1
 }
 
-start_commit=$(git rev-parse HEAD)
-start_status=$(git status --porcelain)
+git_failed() {
+	echo "gate FAILED: git cannot read the working copy $1, so the gate cannot say what it checked" >&2
+	exit 1
+}
+
+if ! start_commit=$(git rev-parse HEAD) || ! start_status=$(git status --porcelain --untracked-files=normal); then
+	git_failed "before any test"
+fi
 
 if [ "$group" = fast ] || [ "$group" = lint ] || [ "$group" = all ]; then
 	step "luacheck is 1.2.0" tool_version luacheck "Luacheck: 1.2.0"
@@ -90,8 +107,10 @@ if [ ${#failed[@]} -gt 0 ]; then
 	echo "gate FAILED: ${failed[*]}" >&2
 	exit 1
 fi
-end_commit=$(git rev-parse HEAD)
-if [ -n "$start_status" ] || [ -n "$(git status --porcelain)" ]; then
+if ! end_commit=$(git rev-parse HEAD) || ! end_status=$(git status --porcelain --untracked-files=normal); then
+	git_failed "after the tests"
+fi
+if [ -n "$start_status" ] || [ -n "$end_status" ]; then
 	echo "gate passed ($label) with uncommitted changes: commit them and run again before you push"
 elif [ "$end_commit" != "$start_commit" ]; then
 	echo "gate passed ($label) on a working copy that moved from $start_commit to $end_commit during the run: run again on the new commit"
