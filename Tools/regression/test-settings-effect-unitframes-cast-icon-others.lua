@@ -1,0 +1,2 @@
+-- test-settings-effect-unitframes-cast-icon-others.lua: on the focus and boss cast bars, the Spell icon row shows exactly where the cast bar can draw the spell's icon, as test-settings-effect-unitframes-cast-icon.lua checks the player and target; test-settings-effect-unitframes-cast-icon-pet.lua checks the pet.
+assert(loadfile("Tools/regression/test-settings-effect-unitframes-cast-icon.lua"))("focus", "boss")
