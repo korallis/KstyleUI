@@ -760,6 +760,31 @@ local function ReplacedLabelReopened(mode)
 	Clean(ctx)
 end
 
+-- With the character sheet's skin off, other windows' switches write no font to its held labels: the skin gave them
+-- back once, when the character sheet's switch went off.
+local function OtherSwitchesWhileOff(mode)
+	local ctx = Open("character", mode)
+	local list = Held(ctx)
+	check(#list > 0, ctx.label .. ": no skinned button with state fonts")
+	Switch(ctx, "character", false)
+	local function Fonted(label)
+		return Writes(label, "SetFontObject") + Writes(label, "SetFont")
+	end
+	local before = {}
+	for i, entry in ipairs(list) do
+		before[i] = Fonted(entry.label)
+	end
+	for _ = 1, 3 do
+		Switch(ctx, "friends", false)
+		Switch(ctx, "friends", true)
+	end
+	for i, entry in ipairs(list) do
+		check(Fonted(entry.label) == before[i], ctx.label .. "|" .. entry.path .. ": with the skin off, six switches of another window wrote "
+			.. Fonted(entry.label) - before[i] .. " fonts to the label")
+	end
+	Clean(ctx)
+end
+
 -- FontName(font) -> the font's name, which names the same Blizzard font in every boot of a stand-in.
 local function FontName(font)
 	return font and font:GetName()
@@ -884,6 +909,7 @@ for _, mode in ipairs(MODES) do
 	SharedWindow(mode)
 	RestoreShownState(mode)
 	ReplacedLabelReopened(mode)
+	OtherSwitchesWhileOff(mode)
 	SecretEnabledChecked(mode)
 end
 
@@ -894,4 +920,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 21 cases in each of " .. #MODES .. " harness modes")
+print("skins button font owners ok: 22 cases in each of " .. #MODES .. " harness modes")
