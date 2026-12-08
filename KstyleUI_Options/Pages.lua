@@ -128,7 +128,7 @@ local function GeneralItems()
 	for i, item in ipairs(items) do
 		if item.module == "Appearance" and item.key == "paletteDarken" then
 			local function confirm(text, run)
-				K.Widgets.Confirm({ title = L["Class and power colours"], text = text, acceptLabel = L["Apply"], onAccept = function() run(); ns.Changed() end })
+				K.Widgets.Confirm({ title = L["Class and power colours"], text = text, acceptLabel = L["Apply"], onAccept = function() ns.Commit(run) end })
 			end
 			table.insert(items, i + 1, { kind = "button", page = "General", label = L["Use these colours in every profile"],
 				help = L["Copies these class and power colours to all your other profiles."], buttons = { { label = L["Apply"], onClick = function()

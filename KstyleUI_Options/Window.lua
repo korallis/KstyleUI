@@ -25,7 +25,6 @@ local FLASH_ALPHA = 0.35
 
 local win, rail, content, preview, search, clear, layoutButton, resetButton, picker
 local state = { page = "General", pages = {}, textFloor = false }
-local refreshQueued = false
 local Relayout
 
 local function BottomFade(list)
@@ -262,19 +261,16 @@ function Window.Refresh()
 end
 
 function ns.Changed()
-	if refreshQueued then
-		return
-	end
-	refreshQueued = true
-	local function run()
-		refreshQueued = false
-		Window.Refresh()
-	end
-	if C_Timer and C_Timer.After then
-		C_Timer.After(0, run)
-	else
-		run()
-	end
+	K.Callbacks.SettleFirst(Window, Window.Refresh)
+end
+
+local function RunAndRefresh(fn, ...)
+	K.Call(fn, ...)
+	ns.Changed()
+end
+
+function ns.Commit(fn, ...)
+	K.Callbacks.Change(RunAndRefresh, fn, ...)
 end
 
 local function Select(id)
@@ -432,10 +428,7 @@ local function AskReset()
 		title = L["Reset"],
 		text = format(L["Put every setting on the %s page back to its default?"], page.label),
 		acceptLabel = L["Reset"],
-		onAccept = function()
-			K.Call(page.reset, page)
-			ns.Changed()
-		end,
+		onAccept = function() ns.Commit(page.reset, page) end,
 	})
 end
 
@@ -673,6 +666,9 @@ local function Build()
 			end
 		end
 		ns.Changed()
+	end)
+	K.Callbacks.Register("ModuleChanged", OWNER, function()
+		if win:IsShown() then ns.Changed() end
 	end)
 	K.Callbacks.Register("ScaleChanged", OWNER, Stale)
 	K.Callbacks.Register("LayoutApplied", OWNER, function()

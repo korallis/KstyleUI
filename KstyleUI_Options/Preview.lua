@@ -809,6 +809,7 @@ function Preview.Create(parent)
 	local pane = Widgets.Panel(parent, { shape = "tile", fill = "buttonFill", shadow = false })
 	pane.caption = Widgets.SectionCap(pane, { text = L["Live preview"] })
 	pane.holder = Widgets.MarkPreview(CreateFrame("Frame", nil, pane))
+	pane.holder.ModelChanged = function() Preview.Update(pane) end
 	pane.holder:SetClipsChildren(true)
 	pane.built = {}
 	pane.held = {}
