@@ -1109,6 +1109,18 @@ function build.gamemenu(env, B)
 			return active[i]
 		end
 	end
+	-- SecureObjectPoolMixin:DoesObjectBelongToPool (Blizzard_SharedXMLBase/Pools.lua:253-259 at Forever 9dc84f0): true
+	-- for a button the pool holds, active or released.
+	function pool.DoesObjectBelongToPool(_, object)
+		for _, list in ipairs({ active, released }) do
+			for _, button in ipairs(list) do
+				if button == object then
+					return true
+				end
+			end
+		end
+		return false
+	end
 	menu.buttonPool = pool
 	-- MainMenuFrameMixin (MainMenuFrameTemplates.lua:17-84), what the stand-in needs of it. Reset releases the pool.
 	-- AddButton takes the next button and numbers it, sets its text and click, clears its OnEnter and OnLeave or, for a
