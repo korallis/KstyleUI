@@ -1,4 +1,4 @@
--- test-options-preview-map-once.lua: one change draws the Elements map once and in the same frame (DC-20261207-9: Codex r5 Major 1, crew 00:40, Lee 00:43). With Data Bars running, the Interface size, the Data bar switched off and on from a search, and a profile switch each measure the layout once and draw the map once before the change returns. The map then already equals a fresh open, and running the timers changes nothing, so no in-between layout is ever shown. Changes the layout applies with no layout setting of their own reach the map before they return too: Nameplates switched on adds its box, the Essential size widens the cooldown box, a module resizing its own frame moves its box, and a move made in combat lands on the map as combat ends.
+-- test-options-preview-map-once.lua: one change draws the Elements map once and in the same frame (DC-20261207-9: Codex r5 Major 1, crew 00:40, Lee 00:43). With Data Bars running, the Interface size, the Data bar switched off and on from a search, and a profile switch each measure the layout once and draw the map once before the change returns. The map then already equals a fresh open, and running the timers changes nothing, so no in-between layout is ever shown. Changes the layout applies with no layout setting of their own also measure once, draw once and reach the map before they return: Nameplates or Unit Frames switched on adds their boxes, the Essential size widens the cooldown box, a module resizing its own frame moves its box, and moves made in combat land on the map together as combat ends.
 local Lib = dofile("Tools/regression/preview_follow_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 local C = dofile("Tools/regression/cooldowns_env.lua")
@@ -112,20 +112,10 @@ do
 	end
 end
 
--- Follows(view, label, action): the map is current when action returns, before any timer runs.
-local function Follows(view, label, action)
-	local before = Map(view)
-	action()
-	local live = Map(view)
-	NoErrors(view, label)
-	view.Settle()
-	Current(view, label, before, live)
-end
-
--- Nameplates switched on: its plate joins the layout without a layout setting written.
-do
+-- Module switches: a plate or a whole set of frames joins the layout without a layout setting written.
+for _, module in ipairs({ "Nameplates", "UnitFrames" }) do
 	local view = Lib.Open("Elements")
-	Follows(view, "Nameplates switched on", function() view.K.Options.Write("Nameplates", "enabled", true) end)
+	Once(view, module .. " switched on", function() view.K.Options.Write(module, "enabled", true) end)
 end
 
 -- The Essential size: the cooldown holder grows to fit its icons, a size the layout applies without a setting of its own.
@@ -137,28 +127,33 @@ do
 	local view = Lib.Attach(env, K)
 	view.Settle()
 	assert(K.Modules.IsRunning("Cooldowns"), "positive control: Cooldowns runs")
-	Follows(view, "the Essential size at 48", function() K.Options.Write("Cooldowns", "essential.size", 48) end)
+	Once(view, "the Essential size at 48", function() K.Options.Write("Cooldowns", "essential.size", 48) end)
 end
 
--- A module resizing its own frame: the timer lane grows wider with nothing written.
+-- A module resizing its own frame with nothing written: the timer lane grows by a width the layout snaps again, and
+-- by whole pixels, which it keeps as they are.
 do
 	local view = Lib.Open("Elements")
-	local frame = view.K.Layout.Element("integrations.timerLane").frame
-	Follows(view, "the timer lane's frame grown", function() frame:SetWidth(frame:GetWidth() + 37) end)
+	local K = view.K
+	local frame = K.Layout.Element("integrations.timerLane").frame
+	local pixel = K.Scale.Pixel(1) * K.Scale.Root():GetEffectiveScale() / frame:GetEffectiveScale()
+	Once(view, "the timer lane's frame grown by 37 units", function() frame:SetWidth(frame:GetWidth() + 37) end)
+	Once(view, "the timer lane's frame grown by whole pixels", function() frame:SetWidth(frame:GetWidth() + 40 * pixel) end)
 end
 
--- A move made in combat: the player frame is protected, so the layout moves it when combat ends.
+-- Moves made in combat: the player and target frames are protected, so the layout moves both as combat ends.
 do
 	local view = Lib.Open("Elements", { before = function(K) K.Options.Write("UnitFrames", "enabled", true) end })
 	local K, env = view.K, view.env
 	U.Lockdown(env, env._addons.KstyleUI_UnitFrames)
-	assert(K.Layout.Element("unitframes.player").frame:IsProtected(), "positive control: the player frame is protected")
 	env.SetCombat(true)
 	view.Settle()
-	local x = K.Layout.Get("unitframes.player").x
-	assert(K.Layout.Set("unitframes.player", "x", x + 280), "the move is saved in combat")
+	for _, key in ipairs({ "unitframes.player", "unitframes.target" }) do
+		assert(K.Layout.Element(key).frame:IsProtected(), "positive control: " .. key .. " is protected")
+		assert(K.Layout.Set(key, "x", K.Layout.Get(key).x + 140), key .. " moves in combat")
+	end
 	view.Settle()
-	Follows(view, "the player frame moved in combat, as combat ends", function() env.SetCombat(false) end)
+	Once(view, "the player and target frames moved in combat, as combat ends", function() env.SetCombat(false) end)
 end
 
 print("ok - one change measures and draws the Elements map once, in the same frame, and the map follows every layout change")

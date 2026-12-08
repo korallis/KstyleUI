@@ -1,4 +1,4 @@
--- test-options-preview-minimap-clock.lua: the Minimap preview's clock follows the Data bar's hold on the clock while the preview shows, from the bar's own BarClockChanged (DC-20261207-9: Codex r5 Major 2, crew 00:40). With the bar's Shown rule on Target, selecting and clearing a target hands the clock over; the preview matches a fresh open as each handoff returns, before any timer. A handoff made while the whole UI is hidden (Alt+Z) shows in the preview as the UI returns. A profile switch between two profiles that both keep the clock on a bar publishes no in-between value, so neither the live minimap nor the preview shows the clock for a moment. With the window closed a handoff does no preview work.
+-- test-options-preview-minimap-clock.lua: the Minimap preview's clock follows the Data bar's hold on the clock while the preview shows, from the bar's own BarClockChanged (DC-20261207-9: Codex r5 Major 2, crew 00:40). With the bar's Shown rule on Target, selecting and clearing a target hands the clock over; the preview matches a fresh open as each handoff returns, before any timer. A handoff made while the whole UI or the window is hidden (Alt+Z) shows in the preview as it returns, because the preview reads the clock again each time it shows. A profile switch between two profiles that both keep the clock on a bar publishes no in-between value, so neither the live minimap nor the preview shows the clock for a moment. The preview's own clock switch redraws it even when another module's request merges into the same change. With the window closed a handoff does no preview work.
 local Lib = dofile("Tools/regression/preview_follow_lib.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local Mini = dofile("Tools/regression/minimap_env.lua")
@@ -61,6 +61,19 @@ do
 	Current(view, "the UI shown again after the target was lost", function() env.UIParent:Show() end, true)
 end
 
+-- The window hidden and shown again around a handoff, as the whole UI is with Alt+Z: the preview reads the clock again
+-- as it shows.
+do
+	local view = Open()
+	local env, window = view.env, view.ns.Window.Frame()
+	window:Hide()
+	view.Settle()
+	assert(not view.pane.current:IsVisible(), "positive control: the hidden window hides the preview")
+	env.SetTarget(false)
+	view.Settle()
+	Current(view, "the window shown again after the target was lost", function() window:Show() end, true)
+end
+
 -- A profile switch between two profiles whose clock sits on a bar: the main strip in Default, the second strip in the
 -- other. Nothing about the clock changes, so nothing is published and no clock shows for a moment.
 do
@@ -88,6 +101,22 @@ do
 		assert(not live:IsShown(), "a switch to " .. name .. ": the live minimap keeps its clock hidden")
 	end
 	K.Callbacks.Unregister("BarClockChanged", "test")
+end
+
+-- The preview's own clock switch and a request from another module merged into the same change: the window asks the
+-- preview to redraw for its own write and to look again for the role change, and the merged request still redraws it.
+do
+	local view = Open()
+	local K, env = view.K, view.env
+	env.SetTarget(false)
+	view.Settle()
+	assert(Clock(view), "positive control: the bar let go of the clock")
+	Current(view, "the clock switched off with a role change in the same change", function()
+		K.Callbacks.Change(function()
+			K.Options.Write("Minimap", "clock.shown", false)
+			K.Callbacks.Fire("PlayerRoleChanged")
+		end)
+	end, false)
 end
 
 -- With the window closed, a handoff does no preview work; open, the same handoff redraws it (positive control).

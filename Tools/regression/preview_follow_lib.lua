@@ -1,4 +1,4 @@
--- preview_follow_lib.lua: Run(spec) opens a settings page's live preview in a fresh suite and writes every setting of one half of the modules to another value and back (DC-20261207-9). After each write the shown preview must equal a forced redraw of itself and the preview a fresh open would choose and fit, and a write that changes nothing it draws must not redraw, refit or show it again, even when the widget kit restyles every widget, unless it changed the theme or the scale (the kit's style revision), which refits every preview. Each module's settings are written together in one frame first and checked one by one only where the frame touched the preview, and each frame is checked after the window's refresh at its end, as a player sees it; a write outside the shown preview's module must leave the preview alone until that refresh.
+-- preview_follow_lib.lua: Run(spec) opens a settings page's live preview in a fresh suite and writes every setting of one half of the modules to another value and back (DC-20261207-9). After each write the shown preview must equal a forced redraw of itself and the preview a fresh open would choose and fit, and a write that changes nothing it draws must not redraw, refit or show it again, even when the widget kit restyles every widget, unless it changed the theme or the scale (the kit's style revision), which refits every preview. Each module's settings are written together in one frame first and checked one by one only where the frame touched the preview, and each frame is checked after the window's refresh at its end, as a player sees it; a write outside the shown preview's module works on the preview only when it changes what the preview draws, and then as it returns, leaving nothing for that refresh (Lee 00:43: drawing never waits a frame).
 local Suite = dofile("Tools/regression/suite_env.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -192,27 +192,29 @@ end
 
 -- Frame(view, writes) -> what one frame of writes ({ run, module } each) did to the preview, judged after the window's
 -- refresh at its end against the content the previous check left (view.content; nil after anything else changed the
--- window): the work done (did, done), the work done during writes outside the shown preview's module (early), which must
--- wait for that refresh, whether the kit's style revision moved (restyled), whether a forced redraw changes the preview
--- (stale) and whether it now draws or picks another preview than before (related).
+-- window): the work done (did, done), the work done during writes outside the shown preview's module (early) and at the
+-- window's refresh after them (late), whether the kit's style revision moved (restyled), whether a forced redraw changes
+-- the preview (stale) and whether it now draws or picks another preview than before (related).
 local function Frame(view, writes)
 	local pane = view.pane
 	local before, choice = view.content or Lib.Content(pane), Lib.Choice(pane)
-	local early = 0
+	local early, late = 0, 0
 	local did, restyled, done = view.Watch(function()
 		for _, write in ipairs(writes) do
 			local start, own = view.Busy(), write.module == nil or write.module == pane.module
 			write.run()
 			if not own then early = early + view.Busy() - start end
 		end
+		local start = view.Busy()
 		view.Settle()
+		late = view.Busy() - start
 	end)
 	-- Nothing redrew, placed or showed the preview and the style did not change, so it still shows what it showed.
 	local live = (did > 0 or restyled) and Lib.Content(pane) or before
 	view.Redraw()
 	local redrawn = Lib.Content(pane)
 	view.content = redrawn
-	return { did = did, done = done, early = early, restyled = restyled, stale = live ~= redrawn, related = redrawn ~= before or Lib.Choice(pane) ~= choice }
+	return { did = did, done = done, early = early, late = late, restyled = restyled, stale = live ~= redrawn, related = redrawn ~= before or Lib.Choice(pane) ~= choice }
 end
 
 -- The window's own presentation settings lay the window out again, its preview pane included, as they are written.
@@ -226,7 +228,8 @@ function Lib.Check(view, name, write, module)
 	local chosen, fit = pane.current, Lib.Fit(pane)
 	local f = Frame(view, { { run = write, module = module } })
 	assert(not f.stale, name .. ": the shown preview is stale; a redraw changes it")
-	assert(f.early == 0 or f.restyled or AT_ONCE[module], string.format("%s works on the preview as it is written (%d times) instead of at the window's refresh at the end of the frame", name, f.early))
+	assert(f.early == 0 or f.related or f.restyled or AT_ONCE[module], string.format("%s works on the preview as it is written (%d times), yet changes nothing it draws", name, f.early))
+	assert(f.early == 0 or f.late == 0 or f.restyled or AT_ONCE[module], string.format("%s draws the preview as it is written and again at the window's refresh (%d times)", name, f.late))
 	local related = f.related
 	if related or f.did > 0 then
 		local liveFit, shown = Lib.Fit(pane), pane.current
