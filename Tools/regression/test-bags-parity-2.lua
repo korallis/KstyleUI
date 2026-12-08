@@ -359,6 +359,27 @@ for _, leave in ipairs({ { "layout", "grid" }, { "compactBags", false } }) do
 	clean(env, K)
 end
 
+-- A filter lives only while the list offers what it names: a custom category picked in the list, whose rule is then
+-- cleared, leaves the list even with Empty categories on, and its filter goes with it, so the bags draw again (round 5).
+do
+	local env, K, ns, win = new({ enabled = true, compactBags = true, sidebar = true, sidebarEmpty = true, custom1 = { name = "Tonics", rule = "potion" } },
+		{ bags = { [0] = { size = 2, items = { Item("sword"), Item("potion") } } } })
+	local function drawn()
+		local count = 0
+		for id = 1, 2 do
+			local s = slot(ns, 0, id)
+			if s.button:IsVisible() and s.icon:GetTexture() then count = count + 1 end
+		end
+		return count
+	end
+	click(env, entry(win, "Tonics"))
+	assert(win.only == "custom1" and drawn() == 1, "positive control: Tonics shows alone, with its potion")
+	write(env, K, "custom1.rule", "")
+	assert(not entry(win, "Tonics"), "a category with no rule leaves the list, Empty categories on or not")
+	assert(win.only == nil and drawn() == 2, "so its filter goes and both items draw; the filter is " .. tostring(win.only) .. " and " .. drawn() .. " items draw")
+	clean(env, K)
+end
+
 -- Add category and Empty categories add to a list that names the category sections, so they follow the view a list
 -- shows, not the saved layout. One grid picked in the window's list, or Opens to One grid, offers neither there, and
 -- their rows show only while a list on screen names the categories: the settings preview's, which shows the view the
