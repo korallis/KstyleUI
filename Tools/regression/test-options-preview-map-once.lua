@@ -198,6 +198,19 @@ do
 	Once(view, "the player and target frames moved in combat, as combat ends", function() env.SetCombat(false) end)
 end
 
+-- The window closed on Elements, an element moved, and the window opened on Elements again: the map shows the move in
+-- one measurement and one draw as the open returns.
+do
+	local view = Lib.Open("Elements", { before = function(K) K.Options.Write("UnitFrames", "enabled", true) end })
+	local K = view.K
+	view.ns.Window.Frame():Close()
+	view.Settle()
+	assert(not view.pane.current:IsVisible(), "positive control: the closed window hides the map")
+	assert(K.Layout.Set("unitframes.player", "x", K.Layout.Get("unitframes.player").x + 160), "the player frame moves while the window is closed")
+	view.Settle()
+	Once(view, "Elements opened again after an element moved while the window was closed", function() K.Options.Open("Elements") end)
+end
+
 -- Alt+Z: the moves made in combat land while the whole UI is hidden, and the map shows them as the UI returns, in one
 -- measurement and one draw as Show returns.
 do

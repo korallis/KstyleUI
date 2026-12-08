@@ -197,6 +197,38 @@ do
 	Right(view, label)
 end
 
+-- Alt+Z: the accent changes while the whole UI is hidden and no box moves. As the UI returns the map's highlighted
+-- section wears the new accent at once, drawn from the measurement it has.
+do
+	local view = Lib.Open("Elements", { before = function(K) K.Options.Write("UnitFrames", "enabled", true) end })
+	local K, env, pane = view.K, view.env, view.pane
+	local section = view.ns.Pages.ModuleLabel("UnitFrames")
+	local list = view.ns.Window.Parts().content
+	for i, item in ipairs(view.ns.Window.State().items) do
+		if item.kind == "header" and not item.element and item.label == section then list:ScrollToIndex(i, true, "TOP") break end
+	end
+	view.Settle()
+	assert(pane.section == section, "positive control: the map colours " .. section .. ", not " .. tostring(pane.section))
+	local before = Colours(pane.current)
+	env.UIParent:Hide()
+	view.Settle()
+	assert(not pane.current:IsVisible(), "positive control: the hidden UI hides the map")
+	local row = K.Options.Row("Appearance", "accentSource")
+	K.Options.Write("Appearance", "accentSource", Lib.Other(K, row, K.Options.Read("Appearance", "accentSource")))
+	view.Settle()
+	local atReturn
+	local measures, points = Count(view, pane.current, function()
+		env.UIParent:Show()
+		atReturn = Colours(pane.current)
+		view.Settle()
+	end)
+	local label = "the accent changed while the UI was hidden"
+	assert(atReturn ~= before, label .. ": the map wears the new accent as the UI returns")
+	assert(atReturn == Colours(pane.current), label .. ": the map changed after the UI returned")
+	assert(measures == 0 and points <= 1, label .. ": no measurement and at most one draw, took " .. measures .. " measurements and anchored the first box " .. points .. " times")
+	Right(view, label)
+end
+
 -- The window scaled: the boxes draw again at the new scale from the last measurement.
 do
 	local view = Lib.Open("Elements")
