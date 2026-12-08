@@ -1934,7 +1934,9 @@ function Layout.CapturePositions()
 	end
 	for _, key in ipairs(order) do
 		local el = elements[key]
-		positions[StoreKey(el, "anchor")] = { anchor = el.settings.anchor, x = el.settings.x, y = el.settings.y }
+		if not el.presetLink then
+			positions[StoreKey(el, "anchor")] = { anchor = el.settings.anchor, x = el.settings.x, y = el.settings.y }
+		end
 	end
 	return positions
 end

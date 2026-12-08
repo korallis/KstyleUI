@@ -100,6 +100,13 @@ for _, screen in ipairs(SCREENS) do
 			K.Layout.Update("unitframes.target", { anchor = "CENTER", x = -300, y = 120 }, true)
 			env.RunTimers()
 			Over("the number follows the moved target frame")
+			-- Rule 10: a named layout saved with the frame moved and applied again keeps the number linked to it.
+			assert(K.Profiles.SaveLayout("Sample"), "the layout saves under a name")
+			K.Layout.ApplyNamed(K.Profiles.Layouts().Sample)
+			env.RunTimers()
+			Over("a named layout saved and applied again keeps the link")
+			K.Layout.ApplyNamed(nil)
+			env.RunTimers()
 			K.Layout.Reset("unitframes.target")
 			K.Layout.Update("qol.range", { anchor = "CENTER", x = 40, y = -60 }, true)
 			env.RunTimers()
