@@ -93,11 +93,13 @@ end
 
 local function ReadFlat()
 	local look = Layouts().CrestLook
+	local was = state.flat
 	state.flat = look ~= nil and look() == "light"
+	if was ~= nil and was ~= state.flat then K.Callbacks.Fire("RowRulesChanged") end
 end
 
 function Slab.Pieces(cfg)
-	return Slab.Builds(cfg) and Layouts().CrestLook(cfg) ~= "light"
+	return Slab.Builds(cfg) and not Slab.Flat()
 end
 
 function Slab.Flat()

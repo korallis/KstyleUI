@@ -1,4 +1,4 @@
--- test-layout-crest-unflanked.lua: with bars 1 and 2 both off the slab builds no crest (Layouts.CrestBuilt, the rule Slab.Builds reads), so the layout reserves no crest gap and lifts no column for one: Show the crest on the Action Bars page, and Show the crest and Where the crest sits on the Crest page, all hidden or greyed there, change neither the XP strip's width, nor the column above the slab, nor the HUD size the setup allows. With bar 1 alone the crest is built apart, and the same choices move them again. Under a gamepad the crest hides but the layout still reads those choices, so their rows stay listed and enabled and move the XP strip there (round 5 review: the hidden rows still resized the XP strip and lifted the column).
+-- test-layout-crest-unflanked.lua: with bars 1 and 2 both off the slab builds no crest (Layouts.CrestBuilt, the rule Slab.Builds reads), so the layout reserves no crest gap and lifts no column for one: Show the crest on the Action Bars page, and Show the crest and Where the crest sits on the Crest page, all hidden or greyed there, change neither the XP strip's width, nor the column above the slab, nor the HUD size the setup allows. Join bars 1 and 2 in the slab still places the XP strip there, so it stays listed and acts. With bar 1 alone the crest is built apart, and the same choices move them again. Under a gamepad the crest hides but the layout still reads those choices, so their rows stay listed and enabled and move the XP strip there (round 5 review: the hidden rows still resized the XP strip and lifted the column).
 local Suite = dofile("Tools/regression/suite_env.lua")
 local env, K = Suite.New(nil, 1920, 1080, function(e)
 	e.SetCallLog(false)
@@ -28,6 +28,15 @@ local function Read()
 	return string.format("xp %.2f, cast bar %.2f, swing %.2f, size cap %.4f", xp.track:GetWidth(), cast, swing, cap)
 end
 
+-- Row(module, key) -> "listed", "greyed" or "hidden", as the settings window draws the row now.
+local function Row(module, key)
+	local row = assert(K.Options.Row(module, key), module .. " " .. key .. " has a row")
+	local settings = K.Store.Module(module)
+	if row.showWhen and not row.showWhen(settings) then return "hidden" end
+	if row.disableWhen and row.disableWhen(settings) then return "greyed" end
+	return "listed"
+end
+
 local CHOICES = {
 	{ "ActionBars", "crest", false }, { "ActionBars", "crest", true },
 	{ "Crest", "placement", "free" }, { "Crest", "placement", "slab" },
@@ -49,6 +58,15 @@ Write("ActionBars", "crest", false)
 local off = Read()
 Write("ActionBars", "crest", true)
 if off ~= none then problems[#problems + 1] = "bars 1 and 2 off keep a crest gap the crest switched off does not: " .. none .. ", not " .. off end
+-- The join still places the XP strip with both bars off (in the slab's place, or in its own), and it is the applied
+-- join ns.ApplyJoin swaps bars 1 and 2's saved geometry by, so Join bars 1 and 2 in the slab stays listed and acts
+-- there (round 6 review: it hid while it still moved the XP strip).
+local join = Row("ActionBars", "slab")
+Write("ActionBars", "slab", false)
+local apart = Read()
+Write("ActionBars", "slab", true)
+if apart == none then problems[#problems + 1] = "bars 1 and 2 off: Join bars 1 and 2 in the slab no longer moves the XP strip (" .. none .. ")" end
+if join ~= "listed" then problems[#problems + 1] = "bars 1 and 2 off: Join bars 1 and 2 in the slab is " .. join .. ", though it moves the XP strip (" .. apart .. ", not " .. none .. ")" end
 
 -- Positive control: bar 1 alone builds the crest, and its look and placement move what Read reads.
 Write("ActionBars", "bar1.enabled", true)
@@ -65,14 +83,6 @@ assert(minimal ~= full and free ~= full, "positive control: with bar 1 alone the
 -- so the rows it reads still move the XP strip there: each stays listed and enabled (round 5 follow-up: a gamepad hid
 -- them while they acted). Bar 1 at Button size 49, where joining the slab moves the layout too; at the DPS preset's own
 -- size the joined and split strips happen to match.
-local function Row(module, key)
-	local row = assert(K.Options.Row(module, key), module .. " " .. key .. " has a row")
-	local settings = K.Store.Module(module)
-	if row.showWhen and not row.showWhen(settings) then return "hidden" end
-	if row.disableWhen and row.disableWhen(settings) then return "greyed" end
-	return "listed"
-end
-
 local function Input(gamepad)
 	local styles = env.Enum.InputDeviceInterfaceType
 	env._interfaceStyle = gamepad and styles.Gamepad or styles.Mkb

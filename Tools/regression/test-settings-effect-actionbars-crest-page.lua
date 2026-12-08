@@ -42,12 +42,13 @@ local function NoteShown(K)
 end
 
 -- With bars 1 and 2 off, bar 4 shows its empty sockets so Quiet empty sockets, the control, has some to dim: Inert
--- proves the scene reaches the screen and that the two Action Bars rows are hidden and inert. The Crest page has no
+-- proves the scene reaches the screen and that Show the crest on the Action Bars page is hidden and inert. Join bars 1
+-- and 2 in the slab stays listed: the layout still places the XP strip by it (test-layout-crest-unflanked.lua). The Crest page has no
 -- row that acts here, so each of its rows is written on that same load, as Inert writes its own module's rows.
 local off = Effect.Inert({
 	module = "ActionBars", resolved = true, label = "Medallions, bars 1 and 2 off", boot = Boot, control = "quietSockets",
 	profile = Medallions({ editBar = "bar1", bar1 = { enabled = false }, bar2 = { enabled = false }, bar4 = { showEmpty = true } }),
-	keys = { "slab", "crest" },
+	keys = { "crest" },
 })
 local function Problem(result, text) result.problems[#result.problems + 1] = result.label .. ": " .. text end
 if off.env and not off.unreached then
@@ -78,6 +79,7 @@ if off.env and not off.unreached then
 			end
 		end
 	end
+	if Shown(K, "ActionBars", "slab") ~= "shown" then Problem(off, "Join bars 1 and 2 in the slab is " .. Shown(K, "ActionBars", "slab") .. ", though the layout still places the XP strip by it") end
 	if Shown(K, "Crest", "look") ~= "disabled" then Problem(off, "Show the crest is " .. Shown(K, "Crest", "look") .. ", not greyed") end
 	if not NoteShown(K) then Problem(off, "no note names the bars to turn on for the crest") end
 	if #env._errors > 0 then Problem(off, "raised: " .. tostring(env._errors[1])) end
@@ -216,6 +218,37 @@ bars.Input(true)
 Expect(not bars.Drawn("ActionBars", "crestEmber"), "on a gamepad the open Action Bars page still draws Expiring ember with no trackers' row")
 bars.Input(false)
 Expect(bars.Drawn("ActionBars", "crestEmber"), "back on the keyboard the open Action Bars page does not draw Expiring ember")
+
+-- Light picked in combat waits for combat to end before the crest drops its pieces (Slab.SyncFlat), so until then the
+-- rows of those pieces stay listed and act on the crest as it is drawn; once the crest applies Light they leave the
+-- open page at once (RowRulesChanged) and change nothing (round 6 review: they hid at once while the rail still drew).
+local fight = Open("medallions", "ActionBars")
+local FK, fenv = fight.K, fight.env
+local function Acts(module, key, value)
+	local original = FK.Options.Copy(FK.Options.Read(module, key))
+	local base = Effect.Snapshot(fenv)
+	FK.Options.Write(module, key, value)
+	fight.Settle()
+	local _, count = Effect.Mismatch(base, Effect.Snapshot(fenv), 1)
+	FK.Options.Write(module, key, original)
+	fight.Settle()
+	return count > 0
+end
+FK.Options.Write("Crest", "show.crestPower", "always")
+fight.Settle()
+fenv.SetCombat(true)
+fight.Settle()
+FK.Options.Write("Crest", "look", "light")
+fight.Settle()
+Expect(fight.Drawn("ActionBars", "crestRailIcons"), "Light picked in combat: the open page hides Spell icons on the rail while the rail still draws")
+Expect(Acts("ActionBars", "crestRailIcons", false), "positive control: Light picked in combat, Spell icons on the rail still switches the rail's medals")
+Expect(Shown(FK, "Crest", "powerShows") == "shown", "Light picked in combat: Power readout shows is hidden while the gauge still draws")
+Expect(Acts("Crest", "powerShows", "number"), "positive control: Light picked in combat, Power readout shows still changes the gauge")
+fenv.SetCombat(false)
+fight.Settle()
+Expect(not fight.Drawn("ActionBars", "crestRailIcons"), "Light applied after combat: the open page still draws Spell icons on the rail")
+Expect(Shown(FK, "Crest", "powerShows") == "hidden", "Light applied after combat: Power readout shows still shows")
+Expect(not Acts("ActionBars", "crestRailIcons", false) and not Acts("Crest", "powerShows", "number"), "Light applied after combat: the hidden rail or power rows still change the screen")
 
 local results = { off, alone, window }
 Effect.Print(results)
