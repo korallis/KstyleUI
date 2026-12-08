@@ -1,4 +1,4 @@
--- test-unitframes-focus-power-drawn.lua: what the focus frame draws once its Power bar is on, judged from the FontStrings' own anchors after the real layout rather than from the geometry's rectangles. Emma, a druid, keeps a mage at full mana (4400 of 4400) as her focus. Each case is a finding from Codex's review r3 of PR #1163 or the interrogate run after it, and each judges the whole contract: the bar and the number show; the name shows wherever it shows with the Power bar off at the same size and settings (it may shorten to a letter and an ellipsis); the number's glyph run meets no other shown text's (name, health text, health detail, level, caption, the medallion's level plaque, the slab's inline level, a casting focus's spell name); a mana percentage is drawn whole (its box holds the shown text's measured width and the client does not truncate it); a wider format holds at least its first value's widest text, and is whole where the case asks it to be; and the number's glyphs stay inside the frame, unless a power or level font of 28 or more leaves no room beside the name, where they cross its edge away from the name. A glyph run is the shown text's measured width placed in the FontString's box by its justification, and its band the box's centre plus and minus 0.35 of the size it draws, as test-unitframes-focus-power-glyphs.lua measures from the geometry.
+-- test-unitframes-focus-power-drawn.lua: what the focus frame draws once its Power bar is on, judged from the FontStrings' own anchors after the real layout rather than from the geometry's rectangles. Emma, a druid, keeps a mage at full mana (4400 of 4400) as her focus. Each case is a finding from Codex's reviews r3 and r4 of PR #1163, the interrogate run after r3 or a drawn grid over sizes, fonts, interface and text sizes and casts, and each judges the whole contract: the bar and the number show; the name shows wherever it shows with the Power bar off at the same size and settings (it may shorten to a letter and an ellipsis); the number's glyph run meets no other shown text's (name, health text, health detail, level, caption, the medallion's level plaque, the slab's inline level, a casting focus's spell name); a mana percentage is drawn whole (its box holds the shown text's measured width and the client does not truncate it); a wider format holds at least its first value's widest text where that fits inside the frame, otherwise runs to the frame's edge for the client to shorten, and is whole where the case asks it to be; and the number's glyphs stay inside the frame, unless a name, power or level font of 28 or more leaves no room beside the name, where they cross its edge away from the name, or the number rides a detached bar the player made wider than the frame. A glyph run is the shown text's measured width placed in the FontString's box by its justification, and its band the box's centre plus and minus 0.35 of the size it draws, as test-unitframes-focus-power-glyphs.lua measures from the geometry.
 local L = dofile("Tools/regression/focus_power_lib.lua")
 local U, D, FORMS = L.U, L.D, L.FORMS
 
@@ -53,7 +53,7 @@ local function Run(env, text, frame)
 	local justify = text:GetJustifyH() or "CENTER"
 	local x = justify == "LEFT" and r.left or justify == "RIGHT" and r.right - w or (r.left + r.right - w) / 2
 	local centre, band = (r.top + r.bottom) / 2, 0.35 * size * r.k
-	return { x0 = x, x1 = x + w, y0 = centre - band, y1 = centre + band, text = shown, box = box, need = need,
+	return { x0 = x, x1 = x + w, y0 = centre - band, y1 = centre + band, text = shown, box = box, need = need, left = r.left, right = r.right,
 		truncated = SetTextWrote(text) and text:IsTruncated(), path = path, size = size, k = r.k }
 end
 
@@ -123,7 +123,9 @@ local function Judge(b, nameOff, whole)
 	else
 		local first = L.WIDEST.current[1]
 		local least = D.TextWidth(first, number.path, number.size) * number.k
-		if number.box + EPS < least then
+		local left, right = math.min(0, bar and bar.left or 0), math.max(fr.right - fr.left, bar and bar.right or 0)
+		local toEdge = number.left <= left + EPS or number.right >= right - EPS
+		if number.box + EPS < least and not toEdge then
 			faults[#faults + 1] = string.format("%q's box is %.3f, under the %.3f its first value %q needs", number.text, number.box, least, first)
 		end
 	end
@@ -164,6 +166,20 @@ local function Fixed(b)
 	b.K.Scale.SetAuto(false)
 	b.K.Scale.SetUserScale(1)
 	return function() b.K.Scale.SetAuto(auto); b.K.Scale.SetUserScale(user) end
+end
+
+local function Sized(interface, text)
+	return function(b)
+		local auto, user, fonts = b.K.Scale.IsAuto(), b.K.Scale.UserScale(), b.K.Theme.FontScale()
+		b.K.Scale.SetAuto(false)
+		b.K.Scale.SetUserScale(interface)
+		b.K.Theme.SetFontScale(text)
+		return function()
+			b.K.Theme.SetFontScale(fonts)
+			b.K.Scale.SetAuto(auto)
+			b.K.Scale.SetUserScale(user)
+		end
+	end
 end
 
 local function Cast(b)
@@ -230,6 +246,16 @@ local CASES = {
 	{ id = "R4-3", form = 1, w = 120, h = 40, font = "PTSerifRegular", what = "health and level fonts 32, the focus casting Frostbolt",
 		writes = { { "focus.fonts.health.size", 32 }, { "focus.fonts.level.size", 32 } },
 		setup = function(b) local fixed, cast = Fixed(b), Cast(b); return function() cast(); fixed() end end },
+	{ id = "G1", form = 1, w = 120, h = 76, setup = Sized(0.6, 1), what = "format both, interface size 0.6: the name row's place past the frame",
+		writes = { { "focus.powerText", "both" } } },
+	{ id = "G2", form = 4, w = 120, h = 76, setup = Sized(1, 0.8), what = "format both, power font 32, text size 0.8: the first value across the bar",
+		writes = { { "focus.powerText", "both" }, { "focus.fonts.power.size", 32 } } },
+	{ id = "G3", form = 4, w = 120, h = Range(76, 90, 14), setup = Sized(0.6, 1.3), what = "text size 1.3: compact with the bar on",
+		writes = { { "focus.powerText", "auto" } } },
+	{ id = "G3", form = 5, w = 120, h = 90, setup = Sized(1, 1.3), what = "text size 1.3: compact with the bar on",
+		writes = { { "focus.powerText", "auto" } } },
+	{ id = "G3", form = 7, w = 120, h = 76, setup = Sized(1, 1.3), what = "text size 1.3: compact with the bar on",
+		writes = { { "focus.powerText", "auto" } } },
 	{ id = "A2-8", form = 6, w = 180, h = 55, what = "power font 32, the focus casting Frostbolt",
 		writes = { { "focus.fonts.power.size", 32 } }, setup = Cast },
 }
@@ -368,4 +394,4 @@ end
 
 assert(#failed == 0, #failed .. " of " .. #CASES .. " cases draw the focus number wrongly (" .. table.concat(failed, ", ") .. "):\n  "
 	.. table.concat(report, "\n  "))
-print("ok unitframes focus power drawn: " .. #CASES .. " cases from review r3 and the interrogate run draw the bar, the number whole and clear of every other text, and the name wherever it shows with the bar off")
+print("ok unitframes focus power drawn: " .. #CASES .. " cases from reviews r3 and r4, the interrogate run and the drawn grid draw the bar, the number whole and clear of every other text, and the name wherever it shows with the bar off")
