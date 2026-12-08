@@ -13,6 +13,7 @@ local results, problems = U.SweepAll(Effect, {
 	{ KINDS, U.CastFamily("cast text off the frame on its own line", PARTS, "castbarCaps", { castbarInside = false },
 		{ reload = false, when = function(_, context) return context.form == "line" end, shared = function() return { castbarOnFrame = false } end }) },
 })
+problems[#problems + 1] = U.CastTimerDrawn(Effect, KINDS)
 Effect.Print(results)
 Effect.Assert(results, problems)
 print("unit frames player cast text settings effect ok")
