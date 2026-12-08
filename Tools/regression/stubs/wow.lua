@@ -1031,6 +1031,23 @@ function Object:GetCountdownFontString()
 	return self._countdown
 end
 
+-- A Cooldown keeps, as _lastCooldown, the arguments of the setter that last started it (each setter also keeps its own
+-- state, as any setter does), and Clear drops them: the cooldown runs again only once a setter starts it.
+local COOLDOWN_SETTERS = { "SetCooldown", "SetCooldownDuration", "SetCooldownFromDurationObject",
+	"SetCooldownFromExpirationTime", "SetCooldownUNIX" }
+for _, method in ipairs(COOLDOWN_SETTERS) do
+	local field = method:sub(4)
+	Object[method] = function(self, ...)
+		self._state[field] = pack(...)
+		self._lastCooldown = { field = field, args = self._state[field] }
+	end
+end
+function Object:Clear()
+	if self._type == "Cooldown" then
+		self._lastCooldown = nil
+	end
+end
+
 -- A FontString has a font once it inherits a template or SetFont or SetFontObject gives it one.
 -- Until then SetText and SetFormattedText raise the game's "Font not set" error.
 local function needFont(self, method)
@@ -1329,6 +1346,20 @@ function Quiet:ClearAllPoints()
 	for i = #points, 1, -1 do
 		spare[#spare + 1] = points[i]
 		points[i] = nil
+	end
+end
+
+for _, method in ipairs(COOLDOWN_SETTERS) do
+	local field = method:sub(4)
+	local set = quietSetter(field)
+	Quiet[method] = function(self, ...)
+		set(self, ...)
+		local last = self._lastCooldown
+		if last then
+			last.field, last.args = field, self._state[field]
+		else
+			self._lastCooldown = { field = field, args = self._state[field] }
+		end
 	end
 end
 

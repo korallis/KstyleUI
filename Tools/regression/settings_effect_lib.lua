@@ -107,7 +107,8 @@ end
 
 -- Every read leaves out what the game draws nothing of, so a write that changes only that is dead:
 --   blank: a font string that holds no text (none given, or nil or "" last, plainly or once formatted), whatever its
---     font, size or place, reads as the nothing it draws; a cooldown's countdown is not blank, the cooldown fills it;
+--     font, size or place, reads as the nothing it draws; a cooldown's countdown is blank while the cooldown does not run
+--     (never set, cleared, set to duration 0 or ended), since the cooldown fills it only while it runs;
 --   empty: an unnamed frame that does not take the mouse, with no shown region that draws and no shown child frame that
 --     draws anything, draws and catches nothing, so it is left out: a box kept only to size a backdrop that is now
 --     hidden, or a holder a layout keeps shown and emptied for its next use (its ID, stacking and clipping kept), reads
@@ -181,11 +182,29 @@ local function Numberless(frame, region)
 	return hide ~= nil and hide ~= false and hide[1] == true
 end
 
+-- Runs(env, cooldown) -> true while the cooldown runs, as the game decides: a setter started it and nothing cleared it
+-- since (the stub's _lastCooldown), and a SetCooldown start has a duration above 0 and has not ended by the env's
+-- GetTime, where it has one. A secret start or duration runs: the game draws it, it only hides it from Lua. Any other
+-- setter (a duration object, an expiration time) runs until Clear.
+local function Runs(env, cooldown)
+	local last = rawget(cooldown, "_lastCooldown")
+	if not last then return false end
+	if last.field ~= "Cooldown" then return true end
+	local start, duration = last.args[1], last.args[2]
+	if env.issecretvalue(start) or env.issecretvalue(duration) then return true end
+	if type(duration) ~= "number" or duration <= 0 then return false end
+	local now = type(env.GetTime) == "function" and env.GetTime()
+	if type(start) ~= "number" or type(now) ~= "number" or env.issecretvalue(now) then return true end
+	return start + duration > now
+end
+
 -- Blank(env, frame, region) -> true for a font string that shows no text: never given any, or last given nil or "",
 -- plainly or once formatted. Text that holds a secret is drawn: the game shows it, it only hides it from Lua. A
--- cooldown's countdown font string is never blank: the cooldown writes its numbers, not SetText.
+-- cooldown's countdown font string is blank exactly while the cooldown does not run: the cooldown writes its numbers,
+-- not SetText, and only while it runs.
 local function Blank(env, frame, region)
-	if region._type ~= "FontString" or rawget(frame, "_countdown") == region then return false end
+	if region._type ~= "FontString" then return false end
+	if rawget(frame, "_countdown") == region then return not Runs(env, frame) end
 	local text = rawget(region, "_lastText")
 	if not text then return true end
 	for i = 1, text.n do
