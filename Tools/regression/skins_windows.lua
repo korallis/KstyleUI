@@ -15,6 +15,7 @@
 -- AddonList.xml:121, CommunitiesFrame.xml:304, FriendsFrame.xml:391, Blizzard_LegacySystem.xml:5, LootFrame.xml:117,
 -- GroupLootFrame.xml:292, GameDialog.xml:52, ReadyCheck.xml:16.
 local S = dofile("Tools/regression/skins_env.lua")
+local Fonts = dofile("Tools/regression/blizzard_fonts.lua")
 
 local Windows = { S = S }
 
@@ -195,6 +196,28 @@ local function EditBox(B, parent, text, w, h, name)
 	Text(value, text, "LEFT", box, "LEFT", 6, 0)
 	box.Instructions = value
 	return box
+end
+
+-- SearchBox(B, parent, w) -> an edit box on SearchBoxTemplate (InputBoxTemplates.xml:209-220 at 9dc84f0) with its
+-- searchIcon: a 10 by 10 magnifier in the OVERLAY layer, 1 in from the box's left and 1 down.
+local function SearchBox(B, parent, w)
+	local box = EditBox(B, parent, "", w)
+	box.searchIcon = B.texture(box, "OVERLAY")
+	box.searchIcon:SetAtlas("common-search-magnifyingglass")
+	box.searchIcon:SetSize(10, 10)
+	box.searchIcon:SetPoint("LEFT", box, "LEFT", 1, -1)
+	return box
+end
+
+-- XmlDrawn(frame) starts every texture under frame drawn. Forever draws what its XML anchors, though a window loads
+-- hidden; only an anchoring in Lua while a texture is hidden leaves it undrawn (stubs/wow.lua, noteAnchor). A stand-in
+-- anchors in Lua, so without this each of its textures would read undrawn, and a test could not tell what a skin left
+-- undrawn among Blizzard's own art.
+local function XmlDrawn(frame)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:GetObjectType() == "Texture" then rawset(region, "_rectInvalid", nil) end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do XmlDrawn(child) end
 end
 
 -- Typed(B, parent, text, w, h, name, font) -> an edit box holding typed text, which the box draws itself inside its
@@ -1049,6 +1072,7 @@ function build.worldmap(env, B)
 	return map, { show = { map, log }, bounds = { map, log }, maps = { canvas } }
 end
 
+
 -- The game menu (Shared/GameMenuFrame.xml:7): a header and pooled buttons.
 function build.gamemenu(env, B)
 	local menu = B.frame("Frame", nil, "GameMenuFrame")
@@ -1067,22 +1091,149 @@ function build.gamemenu(env, B)
 	function menu.Header.Setup(self, text)
 		self.Text:SetText(text)
 	end
-	local buttons = {}
-	for i, label in ipairs({ "Options", "Support", "Macros", "AddOns", "Edit Mode", "Logout", "Exit Game", "Return to Game" }) do
-		local button = Button(B, menu, label, 180, 28)
-		At(button, menu, 20, 30 + (i - 1) * 36 + (i == 8 and 12 or 0))
-		buttons[i] = button
+	-- MainMenuFrameButtonTemplate (MainMenuFrameTemplates.xml:11-16): each button's normal and highlight fonts are
+	-- GameFontHighlightLarge and its disabled font GameFontDisableLarge, FRIZQT__ at 16 in white and grey with a black
+	-- shadow (blizzard_fonts.lua), and its label starts in the normal font.
+	local large, grey = Fonts.Make(env, "GameFontHighlightLarge"), Fonts.Make(env, "GameFontDisableLarge")
+	-- The button pool (MainMenuFrameMixin:OnLoad, MainMenuFrameTemplates.lua:13): Acquire takes the button released
+	-- last, else makes one; ReleaseAll hides each active button and clears its anchors and layoutIndex (:3-6). The
+	-- client's pool walks its active buttons in hash order; the stand-in walks them in the order it took them.
+	local active, released = {}, {}
+	local pool = {}
+	function pool.Acquire()
+		local button = table.remove(released)
+		if not button then
+			button = Button(B, menu, "", 180, 28)
+			button:GetFontString():SetFontObject(large)
+			button:SetNormalFontObject(large)
+			button:SetHighlightFontObject(large)
+			button:SetDisabledFontObject(grey)
+		end
+		active[#active + 1] = button
+		return button
 	end
-	menu.buttonPool = {
-		EnumerateActive = function()
-			local i = 0
-			return function()
-				i = i + 1
-				return buttons[i]
+	function pool.ReleaseAll()
+		for i = 1, #active do
+			local button = active[i]
+			button:Hide()
+			button:ClearAllPoints()
+			button.layoutIndex = nil
+			released[#released + 1] = button
+		end
+		for i = #active, 1, -1 do
+			active[i] = nil
+		end
+	end
+	function pool.EnumerateActive()
+		local i = 0
+		return function()
+			i = i + 1
+			return active[i]
+		end
+	end
+	-- SecureObjectPoolMixin:DoesObjectBelongToPool (Blizzard_SharedXMLBase/Pools.lua:253-259 at Forever 9dc84f0): true
+	-- for a button the pool holds, active or released.
+	function pool.DoesObjectBelongToPool(_, object)
+		for _, list in ipairs({ active, released }) do
+			for _, button in ipairs(list) do
+				if button == object then
+					return true
+				end
 			end
-		end,
-	}
-	function menu.InitButtons() end
+		end
+		return false
+	end
+	menu.buttonPool = pool
+	-- MainMenuFrameMixin (MainMenuFrameTemplates.lua:17-84), what the stand-in needs of it. Reset releases the pool.
+	-- AddButton takes the next button and numbers it, sets its text and click, clears its OnEnter and OnLeave or, for a
+	-- disabled button with a reason, sets them to a tooltip, sets whether it is enabled, shows it and marks the menu
+	-- for layout. AddSection puts space above the next button.
+	local mixin = {}
+	function mixin.Reset(self)
+		self.buttonPool:ReleaseAll()
+		self.sectionSpacing = nil
+		self.nextLayoutIndex = 1
+		self.buttonCount = 0
+	end
+	function mixin.AddButton(self, text, callback, isDisabled, disabledText)
+		local button = self.buttonPool:Acquire()
+		button.layoutIndex = self.nextLayoutIndex
+		self.nextLayoutIndex = self.nextLayoutIndex + 1
+		button.topPadding = self.sectionSpacing
+		self.sectionSpacing = nil
+		button:SetText(text)
+		button:SetScript("OnClick", callback)
+		self.buttonCount = self.buttonCount + 1
+		button:SetEnabled(not isDisabled)
+		if isDisabled and disabledText then
+			button:SetScript("OnEnter", function()
+				self.tooltip = disabledText
+			end)
+			button:SetScript("OnLeave", function()
+				self.tooltip = nil
+			end)
+		else
+			button:SetScript("OnEnter", nil)
+			button:SetScript("OnLeave", nil)
+		end
+		button:Show()
+		self:MarkDirty()
+		return button
+	end
+	function mixin.AddSection(self, customSpacing)
+		self.sectionSpacing = customSpacing or 20
+	end
+	function mixin.AddCloseButton(self, customText, customSpacing)
+		self:AddSection(customSpacing)
+		return self:AddButton(customText or "Close", function()
+			self:Hide()
+		end)
+	end
+	env.MainMenuFrameMixin = mixin
+	-- VerticalLayoutFrame (MainMenuFrameTemplates.xml:18, LayoutFrame.lua:78-88): MarkDirty lays the menu out on the next
+	-- frame's OnUpdate. Layout stacks the buttons by layoutIndex, a section's space above the button after it.
+	function menu.MarkDirty(self)
+		self.dirty = true
+		self:SetScript("OnUpdate", self.OnUpdate)
+	end
+	function menu.OnUpdate(self)
+		if self.dirty then
+			self:Layout()
+		end
+	end
+	function menu.Layout(self)
+		local top = 30
+		for _, button in ipairs(active) do
+			top = top + (button.topPadding or 0)
+			At(button, self, 20, top)
+			top = top + 36
+		end
+		self.dirty = false
+		self:SetScript("OnUpdate", nil)
+	end
+	for name, method in pairs(mixin) do
+		menu[name] = method
+	end
+	-- GameMenuFrameMixin (GameMenuFrame.lua:40-101): each show builds the list, InitButtons, then lays it out, and
+	-- STORE_STATUS_CHANGED and TRIAL_STATUS_UPDATE build it again in place while it is shown.
+	function menu.InitButtons(self)
+		self:Reset()
+		for _, label in ipairs({ "Options", "Support", "Macros", "AddOns", "Edit Mode", "Logout", "Exit Game" }) do
+			self:AddButton(label)
+		end
+		self:AddSection(12)
+		self:AddButton("Return to Game")
+	end
+	menu:SetScript("OnShow", function(self)
+		self:InitButtons()
+		self:Layout()
+	end)
+	menu:SetScript("OnEvent", function(self)
+		self:InitButtons()
+	end)
+	menu:RegisterEvent("STORE_STATUS_CHANGED")
+	menu:RegisterEvent("TRIAL_STATUS_UPDATE")
+	menu:Reset()
 	menu:Hide()
 	return menu, {}
 end
@@ -1946,6 +2097,35 @@ function build.friends(env, B)
 	return f, { bounds = { f, f.Tabs[1] } }
 end
 
+-- The player's Legacy points and the reward track from the DC-20261207-19 report: one milestone earned, three ahead.
+local LEGACY_POINTS = 18
+local LEGACY_REWARDS = {
+	{ level = 15, name = "Holstered Replica Ironforge Air Rifle" },
+	{ level = 25, name = "Spectral Bear Cub" },
+	{ level = 40, name = "Spectral Bear Tabard" },
+	{ level = 55, name = "Reins of the Spectral Bear" },
+}
+-- DISABLED_FONT_COLOR, the grey the report's screenshot shows on unearned names and levels (128 of 255).
+local DISABLED_GREY = 0.5
+
+-- The level square's atlases, Legacy-Rewards-Tracker-Diamond earned and -Disable ahead
+-- (Blizzard_LegacyRewardTrack.xml:14-16), are both 56 by 56 in the client's atlas table.
+local LEVEL_SQUARE_ATLAS = 56
+
+-- RenownLevelMixin:Refresh (RewardTrackTemplates.lua:389), with LegacyRewardCardTemplate's colours
+-- (Blizzard_LegacyRewardTrack.xml:18-22): an earned card's level and name in WHITE_FONT_COLOR and its icon in colour,
+-- an unearned one's in DISABLED_FONT_COLOR and desaturated, and the check mark on earned cards. Refresh also sizes the
+-- level square from its atlas (SetAtlas with UseAtlasSize, RewardTrackTemplates.lua:452-454 at 9dc84f0).
+local function RefreshRewardCard(card, _, displayLevel)
+	local earned = card.level <= displayLevel
+	local shade = earned and 1 or DISABLED_GREY
+	card.LevelSquare:SetSize(LEVEL_SQUARE_ATLAS, LEVEL_SQUARE_ATLAS)
+	card.Icon:SetDesaturated(not earned)
+	card.Level:SetTextColor(shade, shade, shade)
+	card.RewardName:SetTextColor(shade, shade, shade)
+	card.EarnedCheckmark:SetShown(earned)
+end
+
 -- The Legacy window (Blizzard_LegacySystem.xml:5, 920 by 575) on its reward track page.
 function build.legacy(env, B)
 	local f = Window(B, "LegacySystemFrame", nil, 920, 575, "Legacy")
@@ -1971,8 +2151,8 @@ function build.legacy(env, B)
 	track.Icon = Colour(B, track, "ARTWORK", 0.2, 0.18, 0.12, 1)
 	track.Icon:SetSize(64, 64)
 	Anchor(track.Icon, track, "TOP", 0, -50)
-	track.Points = Text(B.text(track), "1,240", "CENTER", track.Icon, "CENTER", 0, -10)
-	track.PointsLabel = Text(B.text(track), "Legacy points", "TOP", track.Icon, "BOTTOM", 0, 0)
+	track.Points = Text(B.text(track), tostring(LEGACY_POINTS), "CENTER", track.Icon, "CENTER", 0, -10)
+	track.PointsLabel = Text(B.text(track), "Legacy Points", "TOP", track.Icon, "BOTTOM", 0, 0)
 	track.ProgressBarBackground = B.texture(track)
 	track.ProgressBarBackground:SetSize(850, 12)
 	track.ProgressBarBackground:SetPoint("TOP", track.PointsLabel, "BOTTOM", 0, -55)
@@ -1985,15 +2165,22 @@ function build.legacy(env, B)
 	bar.ProgressBarFrame = B.texture(bar, "OVERLAY")
 	-- SetupProgressDetails (Blizzard_LegacyRewardTrack.lua:234) never writes the bar's text, so it stays empty.
 	bar.Text = Text(B.text(bar), "", "CENTER", bar)
+	-- The progress frame is hidden in XML (Blizzard_LegacyRewardTrack.xml:120 at 9dc84f0) until the page sets it up.
 	local progress = B.frame("Frame", track)
 	track.LegacyRewardProgressFrame = progress
+	progress:Hide()
 	progress:SetSize(849, 270)
 	progress:SetPoint("TOP", bar, "BOTTOM", 0, 2)
 	progress.ClipFrame = B.frame("Frame", progress)
 	progress.ClipFrame:SetAllPoints(progress)
+	-- The track's pool (CreateFramePool, RewardTrackTemplates.lua 23 at 9dc84f0) makes a card only when Init acquires one
+	-- and none is free (ObjectPoolBaseMixin:Acquire, Blizzard_SharedXMLBase/Pools.lua 41 to 50), so the clip frame holds
+	-- no card before the first Init. A card's art comes from its XML template, so it starts drawn.
 	local cards = {}
-	for i, name in ipairs({ "Tabard of the Legacy", "Riding Crocolisk", "Title: Enduring", "Bag of Relics" }) do
+	local function NewCard(i)
+		local reward = LEGACY_REWARDS[i]
 		local card = B.frame("Frame", progress.ClipFrame)
+		card.level = reward.level
 		card:SetSize(216, 241)
 		card:SetPoint("TOPLEFT", progress.ClipFrame, "TOPLEFT", 4 + (i - 1) * 211, -24)
 		card.RewardCardBG = Colour(B, card, "BACKGROUND", 0.08, 0.09, 0.1, 0.9)
@@ -2007,28 +2194,56 @@ function build.legacy(env, B)
 		card.IconBorder = Colour(B, card, "OVERLAY", 0.6, 0.5, 0.3, 0.6)
 		card.IconBorder:SetSize(80, 80)
 		card.IconBorder:SetPoint("CENTER", card.Icon, "CENTER")
+		-- The template gives the level square a top anchor and no size (Blizzard_LegacyRewardTrack.xml:39-43); Refresh sizes it.
 		card.LevelSquare = Colour(B, card, "OVERLAY", 0.5, 0.42, 0.25, 1)
-		card.LevelSquare:SetSize(36, 36)
 		card.LevelSquare:SetPoint("TOP", card, "TOP", 0, 18)
-		card.Level = Text(B.text(card), tostring(i + 1), "CENTER", card.LevelSquare, "CENTER", 0, 0)
+		card.Level = Text(B.text(card), tostring(reward.level), "CENTER", card.LevelSquare, "CENTER", 0, 0)
 		card.EarnedCheckmark = B.texture(card, "OVERLAY")
-		card.EarnedCheckmark:SetShown(i <= 2)
-		card.RewardName = Text(B.text(card), name, "TOP", card.IconBorder, "BOTTOM", 0, -10)
+		card.EarnedCheckmark:SetAtlas("worldquest-tracker-checkmark")
+		card.EarnedCheckmark:SetSize(40, 35)
+		card.EarnedCheckmark:SetPoint("TOPRIGHT", card, "TOPRIGHT", -20, -15)
+		card.RewardName = Text(B.text(card), reward.name, "TOP", card.IconBorder, "BOTTOM", 0, -10)
 		card.RewardName:SetWidth(120)
 		card.Textures = { card.RewardCardBG, card.Highlight, card.Icon, card.LevelSquare, card.EarnedCheckmark, card.IconBorder }
-		cards[i] = card
+		card.Refresh = RefreshRewardCard
+		XmlDrawn(card)
+		return card
 	end
-	function progress.GetElements()
-		return cards
+	-- RewardTrackFrameMixin:Init (RewardTrackTemplates.lua 34 to 55 at 9dc84f0) releases every card, then acquires and
+	-- shows one per reward; until the first Init, GetElements answers nil. progress.stock is how many cards Init hands
+	-- out, so a test can keep the last one back for a later Init.
+	progress.stock = #LEGACY_REWARDS
+	function progress.GetElements(self)
+		return self.Elements
 	end
-	function progress.Init() end
+	function progress.Init(self)
+		self.Elements = {}
+		for _, card in ipairs(cards) do
+			card:Hide()
+		end
+		for i = 1, self.stock do
+			cards[i] = cards[i] or NewCard(i)
+			cards[i]:Show()
+			self.Elements[i] = cards[i]
+		end
+	end
+	-- LegacyRewardTrackPageMixin:OnShow (Blizzard_LegacyRewardTrack.lua:18 at 9dc84f0) refreshes the page: SetupRewardTrack
+	-- (:35) calls Init while the progress frame is still hidden and then shows it, and selecting a level runs
+	-- OnTrackUpdate (:128), which refreshes each card at the player's points.
+	track:SetScript("OnShow", function()
+		progress:Init()
+		progress:Show()
+		for _, card in ipairs(progress:GetElements()) do
+			card:Refresh(LEGACY_POINTS, LEGACY_POINTS, false)
+		end
+	end)
 	local challenges = B.frame("Frame", f)
 	f.ChallengesPage = challenges
 	challenges:Hide()
 	challenges.Background = B.texture(challenges, "BACKGROUND")
 	challenges.CategoryList = B.frame("Frame", challenges)
 	challenges.CategoryList.FilterDropdown = Dropdown(B, challenges.CategoryList, "All", 100)
-	challenges.CategoryList.SearchBox = EditBox(B, challenges.CategoryList, "", 100)
+	challenges.CategoryList.SearchBox = SearchBox(B, challenges.CategoryList, 100)
 	challenges.CategoryList.ScrollBar = ScrollBar(B, challenges.CategoryList)
 	challenges.DetailPane = B.frame("Frame", challenges)
 	challenges.DetailPane.ScrollBar = ScrollBar(B, challenges.DetailPane)
@@ -2055,10 +2270,11 @@ function build.legacy(env, B)
 	tree.VerticalDivider = B.frame("Frame", tree)
 	tree.LegacyTreeTraitPanel = B.frame("Frame", tree)
 	tree.LegacyTreeTraitPanel.ApplyButton = Button(B, tree.LegacyTreeTraitPanel, "Apply", 80)
-	tree.LegacyTreeTraitPanel.SearchBox = EditBox(B, tree.LegacyTreeTraitPanel, "", 100)
+	tree.LegacyTreeTraitPanel.SearchBox = SearchBox(B, tree.LegacyTreeTraitPanel, 100)
 	tree.LegacyTreePointSummary = B.frame("Frame", tree)
 	tree.LegacyTreePointSummary.Border = B.texture(tree.LegacyTreePointSummary)
 	tree.LegacyTreePointSummary.AvailablePointsLabel = B.text(tree.LegacyTreePointSummary)
+	XmlDrawn(f)
 	return f, { bounds = { f, f.Tabs[1] } }
 end
 
@@ -2255,8 +2471,12 @@ function build.readycheck(env, B)
 end
 
 -- Build(key, env, B) -> frame, parts for one window of Windows.LIST.
+-- The stand-in text takes GameFontNormal (skins_env's B.text) or GameFontNormalSmall as its template, so both are made
+-- first.
 function Windows.Build(key, env, B)
 	local builder = assert(build[key], "no stand-in window " .. tostring(key))
+	Fonts.Make(env, "GameFontNormal")
+	Fonts.Make(env, "GameFontNormalSmall")
 	local frame, parts = builder(env, B)
 	parts = parts or {}
 	parts.show = parts.show or { frame }

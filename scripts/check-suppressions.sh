@@ -11,14 +11,15 @@ if [ -z "$base" ]; then
   base=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)
 fi
 mb=$(git merge-base "$base" HEAD)
-source "$(dirname "${BASH_SOURCE[0]}")/../Tools/regression/run-all.sh"
+here=$(dirname "${BASH_SOURCE[0]}")
+source "$here/../Tools/regression/run-all.sh"
 pick_python || exit 2
 status=0
 
-git diff -U0 --no-color --diff-filter=ACMR "$mb" HEAD -- . \
+git diff -U0 --no-color --no-ext-diff --no-textconv --diff-filter=ACMR "$mb" HEAD -- . \
   ':(exclude)*.md' ':(exclude)*.mdx' ':(exclude)*.txt' ':(exclude)*.lock' ':(exclude)*.resolved' \
   ':(exclude)**/check-suppressions.sh' |
-"${py[@]}" "$(dirname "${BASH_SOURCE[0]}")/../Tools/hooks/mask_gallery_images.py" |
+"${py[@]}" "$here/../Tools/hooks/mask_gallery_images.py" |
 awk '
   BEGIN {
     pat = "((^|[^a-z0-9])hack([^a-z0-9]|$)|(\\/\\/|#|\\/\\*|\\*|--) *xxx([^a-z0-9]|$)|workaround|work around|eslint-disable|biome-ignore|@ts-ignore|@ts-expect-error|@ts-nocheck|# *noqa|type: *ignore|pyright: *ignore|pylint: *disable|swiftlint:disable|nolint|@suppresswarnings|phpstan-ignore|rubocop:disable|luacheck: *ignore|shellcheck +disable|noinspection|nosec|#\\[allow\\(|@suppress)"
@@ -70,22 +71,46 @@ new_entries() {
       END { print added + 0 }
     ' "$1" "$2"
   else
-    sort "$1" | grep . > "$1.s" || true
-    sort "$2" | grep . > "$2.s" || true
-    comm -13 "$1.s" "$2.s" | grep -c . || true
+    sort "$1" | sed '/^$/d' > "$1.s" || return
+    sort "$2" | sed '/^$/d' > "$2.s" || return
+    comm -13 "$1.s" "$2.s" | awk '/./ { n++ } END { print n + 0 }'
   fi
+}
+
+# A git error stops the check: an unread baseline or commit message must not read as an absent file or a missing trailer.
+unreadable() {
+  echo "check-suppressions: git cannot read $1" >&2
+  exit 2
+}
+
+# present <rev> <file>: whether the file is in that revision.
+present() {
+  local listed
+  listed=$(git ls-tree --full-tree --name-only "$1" -- "$2") || unreadable "$2 at $1"
+  [ -n "$listed" ]
 }
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 baselines="eslint-suppressions.json .swiftlint-baseline.json swiftlint-baseline.json .swiftlint.baseline ${SUPPRESSION_BASELINES:-}"
+trailer='^Baseline-Growth: *[A-Z][A-Z0-9]+-[0-9]+'
 for f in $baselines; do
-  git cat-file -e "HEAD:$f" 2>/dev/null || continue
-  git show "HEAD:$f" > "$tmp/head"
-  if git cat-file -e "$mb:$f" 2>/dev/null; then git show "$mb:$f" > "$tmp/base"; else : > "$tmp/base"; fi
-  added=$(new_entries "$tmp/base" "$tmp/head" "$f")
+  present HEAD "$f" || continue
+  git show "HEAD:$f" > "$tmp/head" || unreadable "$f at HEAD"
+  if present "$mb" "$f"; then git show "$mb:$f" > "$tmp/base" || unreadable "$f at $mb"; else : > "$tmp/base"; fi
+  if ! added=$(new_entries "$tmp/base" "$tmp/head" "$f") || ! [[ $added =~ ^[0-9]+$ ]]; then
+    echo "check-suppressions: cannot count the entries in $f" >&2
+    exit 2
+  fi
   [ "$added" -gt 0 ] || continue
-  growth_ticket=$(git log --format=%B "$mb"..HEAD -- "$f" | grep -oE '^Baseline-Growth: *[A-Z][A-Z0-9]+-[0-9]+' | head -1 || true)
+  messages=$(git log --format=%B "$mb"..HEAD -- "$f") || unreadable "the commits that change $f"
+  growth_ticket=
+  while IFS= read -r line; do
+    if [[ $line =~ $trailer ]]; then
+      growth_ticket=${BASH_REMATCH[0]}
+      break
+    fi
+  done <<<"$messages"
   if [ -n "$growth_ticket" ]; then
     echo "$f: $added new suppression(s), allowed by $growth_ticket."
   else

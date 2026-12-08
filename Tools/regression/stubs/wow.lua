@@ -16,6 +16,19 @@ local function pack(...)
 	return { n = select("#", ...), ... }
 end
 
+-- Insecure(env, hook, ...): an addon's hook runs with the addon's own taint, outside any secure context its caller ran
+-- in, as the client runs a hooksecurefunc or HookScript hook; the caller's context comes back after it, also when the
+-- hook throws, whose error then reaches the caller unchanged.
+local function Insecure(env, hook, ...)
+	local secure = env._secure
+	env._secure = false
+	local ok, err = pcall(hook, ...)
+	env._secure = secure
+	if not ok then
+		error(err, 0)
+	end
+end
+
 -- origin() -> the addon file whose code made the object being created, or false when a test, a scene or a fake made
 -- it. Only an environment made while the global PIXEL_AUDIT is set records it (pixel_audit_lib.lua).
 -- The kit's placement helpers (Widgets.Point, Fill and Size) place for their caller, so a region they place is the
@@ -569,6 +582,19 @@ local function isProtected(object)
 	return type(object._template) == "string" and object._template:find("Secure", 1, true) ~= nil
 end
 
+-- IsProtected answers whether the frame is protected and whether it is so explicitly
+-- (SimpleScriptRegionAPIDocumentation.lua:540 at Forever 9dc84f0). Protection a frame takes from the protected frames
+-- anchored to it is not modelled: a test that needs it gives that frame its own IsProtected.
+function Object:IsProtected()
+	local protected = isProtected(self)
+	return protected, protected
+end
+
+-- SetForbidden marks an object forbidden for good, and IsForbidden says so (SimpleFrameScriptObjectAPIDocumentation.lua:242
+-- and :288).
+function Object:SetForbidden() self._forbidden = true end
+function Object:IsForbidden() return self._forbidden == true end
+
 local function anchorTarget(object, relative)
 	if type(relative) == "string" then
 		relative = object._env and object._env[relative]
@@ -836,11 +862,11 @@ end
 function Object:SetScript(name, fn) self._scripts[name] = fn end
 function Object:GetScript(name) return self._scripts[name] end
 function Object:HookScript(name, fn)
-	local original = self._scripts[name]
-	self._scripts[name] = original and function(...)
-		original(...)
-		fn(...)
-	end or fn
+	local original, env = self._scripts[name], self._env
+	self._scripts[name] = function(...)
+		if original then original(...) end
+		Insecure(env, fn, ...)
+	end
 end
 
 function Object:RegisterEvent(event) self._events[event] = true end
@@ -896,6 +922,44 @@ function Object:GetRegions() return unpack(self._regions) end
 function Object:GetNumChildren() return #self._kids end
 function Object:GetNumRegions() return #self._regions end
 
+-- A button draws its label in one of its state fonts, over any font set on the label itself: the disabled font while
+-- disabled, the highlight font while the pointer is over it, else the normal font (a template's DisabledFont,
+-- HighlightFont and NormalFont, as MainMenuFrameTemplates.xml:13-15 gives the game menu's buttons). The client swaps
+-- it as the state changes. Whether it does so before or after the button's own scripts is not measured, so the
+-- stand-in swaps it after them, and a script that sets the label's font back cannot pass for a fix. The client swaps it
+-- inside the button, not through the label's Lua method, so a hook on that method does not run. A frame with no state
+-- font is left alone without a call, so the call logs other tests read do not change.
+local function stateFont(self, field)
+	local stored = self._state[field]
+	return stored and stored[1]
+end
+
+-- A font object's look beyond its face. In a strict environment SetFontObject hands a string every field of it the font
+-- object defines (handOverLook), which is why SetRegionFamily (Core/Widgets/Base.lua) saves and restores it;
+-- CopyFontObject copies it to a Font.
+local FONT_LOOK = { "TextColor", "ShadowColor", "ShadowOffset", "Spacing", "JustifyH", "JustifyV", "IndentedWordWrap" }
+local function copyStored(to, from, field)
+	local stored = from._state[field]
+	to._state[field] = stored and pack(unpack(stored, 1, stored.n)) or nil
+end
+
+local function showStateFont(self, over)
+	local font
+	if self._enabled == false then
+		font = stateFont(self, "DisabledFontObject")
+	elseif over then
+		font = stateFont(self, "HighlightFontObject")
+	end
+	font = font or stateFont(self, "NormalFontObject")
+	if not font then
+		return
+	end
+	local text = self:GetFontString()
+	if text then
+		getmetatable(text).__index(text, "SetFontObject")(text, font)
+	end
+end
+
 -- Buttons and other controls are enabled until Disable. A change runs OnEnable or OnDisable.
 local function setEnabled(self, enabled)
 	enabled = not not enabled
@@ -907,6 +971,7 @@ local function setEnabled(self, enabled)
 	if script then
 		script(self)
 	end
+	showStateFont(self, false)
 end
 function Object:Enable() setEnabled(self, true) end
 function Object:Disable() setEnabled(self, false) end
@@ -919,6 +984,70 @@ function Object:IsMouseOver() return self._mouseOver == true end
 -- A frame takes the mouse once EnableMouse asked for it (RestedXP passes 1 for true), and IsMouseEnabled says so.
 function Object:EnableMouse(enabled) self._mouse = enabled == true or enabled == 1 end
 function Object:IsMouseEnabled() return self._mouse == true end
+
+-- EnableKeyboard and EnableMouseWheel are protected functions that refuse a secret argument
+-- (SimpleFrameAPIDocumentation.lua:247, SimpleScriptRegionAPIDocumentation.lua:95 at Forever 9dc84f0): addon code
+-- calling one on a protected frame in combat is blocked. Otherwise the frame keeps the choice for IsKeyboardEnabled and
+-- IsMouseWheelEnabled.
+local function protectedChoice(self, method, enable)
+	local env = self._env
+	if isProtected(self) and env.InCombatLockdown() and not env._secure then
+		error("ADDON_ACTION_BLOCKED: " .. self._type .. ":" .. method .. "()", 3)
+	end
+	if secretValues[enable] then
+		error(self._type .. ":" .. method .. "(): secret values are not allowed from addon code", 3)
+	end
+	return enable ~= nil and enable ~= false
+end
+function Object:EnableKeyboard(enable) self._keyboard = protectedChoice(self, "EnableKeyboard", enable) end
+function Object:IsKeyboardEnabled() return self._keyboard == true end
+function Object:EnableMouseWheel(enable) self._mouseWheel = protectedChoice(self, "EnableMouseWheel", enable) end
+function Object:IsMouseWheelEnabled() return self._mouseWheel == true end
+
+-- One edit box at a time has the keyboard focus. SetFocus takes it from the box that had it and ClearFocus gives it up,
+-- each change running OnEditFocusLost and OnEditFocusGained, and HasFocus says which box has it
+-- (SimpleEditBoxAPIDocumentation.lua:20, :408 and :668 at Forever 9dc84f0).
+local function runFocusScript(box, script)
+	local handler = box._scripts[script]
+	if handler then
+		handler(box)
+	end
+end
+function Object:SetFocus()
+	local env = self._env
+	local previous = env._focus
+	if previous == self then
+		return
+	end
+	env._focus = self
+	if previous then
+		runFocusScript(previous, "OnEditFocusLost")
+	end
+	runFocusScript(self, "OnEditFocusGained")
+end
+function Object:ClearFocus()
+	local env = self._env
+	if env._focus ~= self then
+		return
+	end
+	env._focus = nil
+	runFocusScript(self, "OnEditFocusLost")
+end
+function Object:HasFocus() return self._env._focus == self end
+
+-- RegisterForClicks names the clicks a button takes (SimpleButtonAPIDocumentation.lua:271 at Forever 9dc84f0);
+-- env.TakesClick(button, mouseButton) answers whether a press and release of that mouse button fires its OnClick. A button
+-- that never registered takes every click here, where the client's takes only LeftButtonUp.
+function Object:RegisterForClicks(...)
+	local clicks = self._clicks or {}
+	for click in pairs(clicks) do
+		clicks[click] = nil
+	end
+	for i = 1, select("#", ...) do
+		clicks[(select(i, ...))] = true
+	end
+	self._clicks = clicks
+end
 
 -- An object's own alpha times its parent's effective alpha, unless it ignores its parent's alpha. A test sets
 -- env._stalled to model animations the client never steps: a playing Alpha animation holds its frame at its start alpha.
@@ -969,14 +1098,36 @@ local function madeByAddon(makers)
 	local source = info and info.source or ""
 	return source:find("^@Core/") ~= nil or source:find("^@KstyleUI_") ~= nil
 end
+-- GetSourceLocation answers where the object was made, as the client does (SimpleScriptRegionAPIDocumentation.lua:294,
+-- a string that is never nil): the file and line of the first caller outside the stub. A test's stand-in for a Blizzard
+-- frame answers its fixture's file, which, like Blizzard's own, names no other addon. The answer lives beside the object,
+-- not on it, so a test that lists an object's fields does not change when a fixture's lines move.
+local STUB_FILE = "Tools/regression/stubs/"
+local sources = setmetatable({}, { __mode = "k" })
+local function madeAt()
+	for level = 3, 60 do
+		local info = debug.getinfo(level, "Sl")
+		if not info then
+			break
+		end
+		local source = info.source
+		if source:sub(1, 1) == "@" and not source:find(STUB_FILE, 1, true) then
+			return source:sub(2):gsub("^%./", "") .. ":" .. info.currentline
+		end
+	end
+	return STUB_FILE .. "wow.lua"
+end
+function Object:GetSourceLocation() return sources[self] end
 
 local function newObject(env, objectType, name, parent)
-	return setmetatable({
+	local object = setmetatable({
 		_env = env, _type = objectType, _name = name, _parent = parent, _calls = {}, _state = {}, _lastAlpha = false,
 		_scripts = {}, _events = {}, _attributes = {}, _points = {}, _scale = 1, _shown = true,
 		_kids = {}, _regions = {}, _enabled = true, _origin = env._trackOrigin and originFile(),
 		_denied = parent and type(rawget(parent, "_denied")) == "function" and parent._denied or nil,
 	}, ObjectMeta)
+	sources[object] = madeAt()
+	return object
 end
 
 -- An AnimationGroup plays from the stub clock (env._now) when Play is called, so a render can sample its
@@ -1087,9 +1238,24 @@ local function fontGiven(self, method, font, height)
 		self._font = font ~= nil
 	end
 end
+-- buttonLabel(self) -> the font string a button shows its text in, nil for any other object or a button with none.
+-- As in the client, a button's text is its label's: the button's SetText writes the label's text and its GetText
+-- reads it (the game menu names its rows through the button, MainMenuFrameTemplates.lua:32 at Forever 9dc84f0). The
+-- engine writes the label itself, so, as with the state font swap, the stub runs no hook on the label's own SetText.
+local function buttonLabel(self)
+	local stored = self._state.FontString
+	return stored and stored[1]
+end
+local function labelMethod(label, method)
+	return getmetatable(label).__index(label, method)
+end
 for _, method in ipairs({ "SetText", "SetFormattedText" }) do
 	local field = method:sub(4)
 	Object[method] = function(self, ...)
+		local label = buttonLabel(self)
+		if label then
+			return labelMethod(label, method)(label, ...)
+		end
 		needFont(self, method)
 		for i = 1, select("#", ...) do
 			if secretValues[(select(i, ...))] then
@@ -1102,9 +1268,15 @@ for _, method in ipairs({ "SetText", "SetFormattedText" }) do
 end
 -- The text last given, as the game answers it: the first argument, formatting arguments and all.
 function Object:GetText()
+	local label = buttonLabel(self)
+	if label then
+		return labelMethod(label, "GetText")(label)
+	end
 	local stored = self._state.Text
 	return stored and stored[1]
 end
+local handOverLook
+
 -- SetFontObject hands the object's font to the string, over a font SetFont gave it before; SetFont gives it a font of
 -- its own, over the object's. GetFont answers the string's own font, else its font object's, as the game does.
 for _, method in ipairs({ "SetFont", "SetFontObject" }) do
@@ -1114,17 +1286,29 @@ for _, method in ipairs({ "SetFont", "SetFontObject" }) do
 		self._state[field] = pack(...)
 		if method == "SetFontObject" then
 			self._state.Font = nil
+			handOverLook(self)
 		end
 	end
 end
+-- fontObjectOf(object) -> the Font a string, edit box or Font takes its face and look from, by object or by name.
+local function fontObjectOf(object)
+	local from = object._state.FontObject
+	from = from and from[1]
+	if type(from) == "string" then
+		from = object._env and object._env[from]
+	end
+	if type(from) == "table" and from ~= object and type(from.GetFont) == "function" then
+		return from
+	end
+end
+
 function Object:GetFont()
 	local own = self._state.Font
 	if own then
 		return unpack(own, 1, own.n)
 	end
-	local from = self._state.FontObject
-	from = from and from[1]
-	if type(from) == "table" and from ~= self and type(from.GetFont) == "function" then
+	local from = fontObjectOf(self)
+	if from then
 		return from:GetFont()
 	end
 end
@@ -1197,7 +1381,38 @@ end
 local REGIONS = { Texture = true, FontString = true, MaskTexture = true, Line = true }
 
 -- A documented method with no hand-written behaviour: Create<Type> makes a child, Set<X> stores its
--- arguments for Get<X>, and any other method does nothing.
+-- arguments for Get<X>, and any other method does nothing. In an environment made with strict = true, a method that
+-- would do nothing raises instead, naming the method to model here.
+local function unmodelled(self, key)
+	if self._env and self._env._strict then
+		error("stub method " .. key .. " on a " .. tostring(self._type) .. " is not modelled; give it behaviour in Tools/regression/stubs/wow.lua", 3)
+	end
+end
+
+-- unmeasured(self, key, measuredBy): the client answers key with a value the pinned source does not document and no one
+-- has measured. In a strict environment that raises, naming the line that measures it in the client; any other
+-- environment carries on, and the caller answers what it stores.
+local function unmeasured(self, key, measuredBy)
+	if self._env and self._env._strict then
+		error(key .. " on a " .. tostring(self._type) .. " answers a value that is not documented or measured; measure it in the client with: " .. tostring(measuredBy), 3)
+	end
+end
+
+-- A string made from a Font template takes that Font as its font object: Blizzard's covenant upgrades compare
+-- GetFontObject() with the SystemFont_Shadow_Med2 their XML string inherits (Blizzard_CovenantSanctumUpgrades.lua:621,
+-- .xml:380). In a strict environment a template the stand-in made no Font for raises, naming it.
+local function templateFont(child, template)
+	if type(template) ~= "string" or template == "" then
+		return
+	end
+	local font = child._env and child._env[template]
+	if type(font) == "table" and rawget(font, "_type") == "Font" then
+		child._state.FontObject = pack(font)
+	elseif child._env and child._env._strict then
+		error("CreateFontString(): the template " .. template .. " is no Font in this environment; give the stand-in one", 4)
+	end
+end
+
 local function genericMethod(key)
 	local childType = key:match("^Create(%u%w*)$")
 	if childType then
@@ -1216,6 +1431,7 @@ local function genericMethod(key)
 			if childType == "FontString" then
 				child._font = type(c) == "string" and c ~= ""
 				child._template = type(c) == "string" and c or nil
+				templateFont(child, c)
 			end
 			if REGIONS[childType] then
 				if rawget(_G, "STUB_FRAME_ORIGINS") then
@@ -1245,7 +1461,130 @@ local function genericMethod(key)
 			return DEFAULTS[getField]
 		end
 	end
-	return function() end
+	return function(self)
+		unmodelled(self, key)
+	end
+end
+
+-- TEST_DEFAULT_LOOK: the look a fresh Font, FontString or EditBox shows before anything sets it. These are test-only
+-- defaults, not yet measured in the client: the engine's standard look, taken on the owner's decision
+-- (DC-20261207-11) so the harness answers instead of blocking. UI.xsd at Forever 9dc84f0 documents only a <Font>'s spacing and
+-- justification (FontType :505-509) and a <FontString>'s (:763-771) with its indented wrap (:771); the colour, the
+-- shadow, a Font's or EditBox's indented wrap and an EditBox's justification are the standard look, unmeasured.
+-- Engine holds the value of an engine colour Blizzard's XML names (engineLooks): NORMAL_FONT_COLOR is Blizzard's normal
+-- yellow, which FontStyles.xml writes as 1.0, 0.82, 0 where it spells it out (:173, :312). Shipped code must not depend
+-- on any of them. A field, type or engine value this table lacks stays unmeasured and raises in a strict environment.
+-- The hand-over rule is a test-only default too: SetFontObject replaces every field the font object defines
+-- (handOverLook) and leaves the string's own value for a field it does not. This look model (the table, the engine
+-- colours and the hand-over) answers only in a strict environment. A loose one answers as it did before the model: nil
+-- for a look nothing set, and SetFontObject hands over only the face. So these unmeasured values reach only the tests
+-- that run strict, and no pin or ceiling of a loose test rests on them.
+local function standardLook(justifyH)
+	return {
+		TextColor = pack(1, 1, 1, 1), ShadowColor = pack(0, 0, 0, 0), ShadowOffset = pack(0, 0), Spacing = pack(0),
+		JustifyH = pack(justifyH), JustifyV = pack("MIDDLE"), IndentedWordWrap = pack(false),
+	}
+end
+local TEST_DEFAULT_LOOK = {
+	Font = standardLook("CENTER"), FontString = standardLook("CENTER"), EditBox = standardLook("LEFT"),
+	Engine = { NORMAL_FONT_COLOR = pack(1, 0.82, 0, 1) },
+}
+
+-- The client lines that measure TEST_DEFAULT_LOOK, each short enough for the chat box (255 characters). A fresh
+-- object's look: the make line for its type, then print. The hand-over rule: make.FontString, ownLook, nextFont, then
+-- print, which shows GameFontHighlight's look if SetFontObject replaces the string's own, or green, red, 3 -3, 4,
+-- RIGHT, TOP and true if it does not. An engine value: its line prints the colour and a Font that names it.
+local MEASURE_LOOK_LINES = {
+	make = {
+		Font = '/run KP = CreateFont("KstyleUIProbe" .. GetTime())',
+		FontString = "/run KP = UIParent:CreateFontString()",
+		EditBox = '/run KP = CreateFrame("EditBox")',
+	},
+	print = "/run print(KP:GetTextColor()) print(KP:GetShadowColor()) print(KP:GetShadowOffset()) print(KP:GetSpacing(), KP:GetJustifyH(), KP:GetJustifyV(), KP:GetIndentedWordWrap())",
+	ownLook = '/run KP:SetFontObject(GameFontNormal) KP:SetTextColor(0, 1, 0) KP:SetShadowColor(1, 0, 0) KP:SetShadowOffset(3, -3) KP:SetSpacing(4) KP:SetJustifyH("RIGHT") KP:SetJustifyV("TOP") KP:SetIndentedWordWrap(true)',
+	nextFont = "/run KP:SetFontObject(GameFontHighlight)",
+	engine = { NORMAL_FONT_COLOR = "/run print(NORMAL_FONT_COLOR:GetRGBA()) print(GameFontNormal:GetTextColor())" },
+}
+
+-- engineLooks[object][field] -> { engine = name }: the object's XML defines the field through a value only the engine
+-- holds, such as GameFontNormal's <Color color="NORMAL_FONT_COLOR"/>, which Blizzard_SharedXMLBase/Color.lua:82 reads
+-- from C_UIColor.GetColors() at Forever 9dc84f0. In a strict environment the object defines the field, so
+-- SetFontObject hands it over and a fresh object's default never answers it; a loose one ignores it. It reads
+-- TEST_DEFAULT_LOOK.Engine[name], and raises in a strict environment for a name the table lacks. It lives beside the object, not in _state, so nothing that reads stored values takes it
+-- for one, and a setter replaces it.
+local engineLooks = setmetatable({}, { __mode = "k" })
+
+-- inStrictEnv(object) -> whether the object was made in a strict environment, the only kind the look model answers in.
+local function inStrictEnv(object)
+	return object._env and object._env._strict
+end
+
+-- definedLook(object, field) -> the look an object holds for a field, else its font object's, through the chain. With
+-- neither, nil and the object at the chain's end.
+local function definedLook(object, field)
+	local own = object._state[field]
+	if own then
+		return own
+	end
+	local engine = inStrictEnv(object) and engineLooks[object]
+	if engine and engine[field] then
+		return engine[field]
+	end
+	local from = fontObjectOf(object)
+	if from then
+		return definedLook(from, field)
+	end
+	return nil, object
+end
+
+-- lookOf(object, field) -> the look an object shows for a field: the one it defines, else, in a strict environment,
+-- the test-only default for the object at the end of its chain. With none, nil and that object.
+local function lookOf(object, field)
+	local look, fresh = definedLook(object, field)
+	if look then
+		return look
+	end
+	local default = inStrictEnv(fresh) and TEST_DEFAULT_LOOK[fresh._type]
+	return default and default[field], fresh
+end
+
+handOverLook = function(self)
+	local from = inStrictEnv(self) and fontObjectOf(self)
+	if not from then
+		return
+	end
+	local engine = engineLooks[self]
+	for _, field in ipairs(FONT_LOOK) do
+		if definedLook(from, field) then
+			self._state[field] = nil
+			if engine then
+				engine[field] = nil
+			end
+		end
+	end
+end
+
+-- A string, edit box or Font shows its own look, else its font object's, else, in a strict environment,
+-- TEST_DEFAULT_LOOK's; any other object has no modelled look, and an engine look (engineLooks) has no measured value,
+-- both of which raise in a strict environment.
+for _, field in ipairs(FONT_LOOK) do
+	local getter = "Get" .. field
+	Object[getter] = function(self)
+		local look, fresh = lookOf(self, field)
+		local engine = look and look.engine
+		if engine then
+			look = TEST_DEFAULT_LOOK.Engine[engine]
+			if not look then
+				unmeasured(self, getter, MEASURE_LOOK_LINES.engine[engine] or "/run print(" .. engine .. ":GetRGBA())")
+				return nil
+			end
+		end
+		if look then
+			return unpack(look, 1, look.n)
+		end
+		unmeasured(self, getter, '/run print(CreateFrame("' .. tostring(fresh._type) .. '"):' .. getter .. "())")
+		return nil
+	end
 end
 
 -- Quiet mode (env.SetQuiet) is for the performance check: a lookup returns one shared function per
@@ -1295,6 +1634,128 @@ function Object:SetVerticalScroll(offset)
 	setVerticalScroll(self, offset)
 	if plain(offset) ~= plain(old) then
 		Object.UpdateScrollChildRect(self)
+	end
+end
+
+-- The look setters. Each needs its required numbers, and refuses a secret from addon code ("AllowedWhenUntainted"),
+-- as Blizzard_APIDocumentationGenerated at Forever 9dc84f0 documents for a Font (SimpleFontAPIDocumentation.lua:264,
+-- 277, 298), a FontString (SimpleFontStringAPIDocumentation.lua:620, 633) and an EditBox
+-- (SimpleEditBoxAPIDocumentation.lua:857, 870, 902). A FontString's SetTextColor takes a secret ("AllowedWhenTainted",
+-- SimpleFontStringAPIDocumentation.lua:675).
+local LOOK_NUMBERS = {
+	SetTextColor = { "colorR", "colorG", "colorB" },
+	SetShadowColor = { "colorR", "colorG", "colorB" },
+	SetShadowOffset = { "offsetX", "offsetY" },
+}
+local CHECKS_LOOK = { Font = true, FontString = true, EditBox = true }
+local TAKES_SECRET = { FontString = { SetTextColor = true } }
+local function checkLook(self, method, ...)
+	local takesSecret = TAKES_SECRET[self._type]
+	takesSecret = takesSecret and takesSecret[method]
+	if not takesSecret then
+		for i = 1, select("#", ...) do
+			if secretValues[(select(i, ...))] then
+				error(self._type .. ":" .. method .. "(): secret values are not allowed from addon code", 4)
+			end
+		end
+	end
+	for i, name in ipairs(LOOK_NUMBERS[method]) do
+		local value = select(i, ...)
+		if type(value) ~= "number" and not (takesSecret and secretValues[value]) then
+			error(self._type .. ":" .. method .. "(): " .. name .. " must be a number", 4)
+		end
+	end
+end
+for _, field in ipairs(FONT_LOOK) do
+	local method = "Set" .. field
+	local store = quietSetter(field)
+	local numbers = LOOK_NUMBERS[method]
+	Object[method] = function(self, ...)
+		if numbers and CHECKS_LOOK[self._type] then
+			checkLook(self, method, ...)
+		end
+		store(self, ...)
+	end
+end
+
+-- CopyFontObject(source) gives a Font the face, look and alpha the source shows, and a font family's members
+-- (ModelFontFamilies). That the client's copy keeps a family's members is assumed, not measured:
+-- /run local f = CreateFont("KstyleUIProbeCopy") f:CopyFontObject(GameFontNormal)
+-- print(GameFontNormal:GetFontObjectForAlphabet("russian") ~= GameFontNormal, f:GetFontObjectForAlphabet("russian") ~= f)
+-- prints true true if it does.
+function Object:CopyFontObject(source)
+	local font = pack(source:GetFont())
+	self._state.Font = font[1] ~= nil and font or nil
+	self._state.FontObject = nil
+	local engine = {}
+	for _, field in ipairs(FONT_LOOK) do
+		local look = lookOf(source, field)
+		if look and look.engine then
+			engine[field], self._state[field] = look, nil
+		else
+			self._state[field] = look and pack(unpack(look, 1, look.n)) or nil
+		end
+	end
+	engineLooks[self] = next(engine) and engine or nil
+	copyStored(self, source, "Alpha")
+	rawset(self, "_members", rawget(source, "_members"))
+end
+
+-- A font family answers its member for the alphabet, any other Font itself (SimpleFontAPIDocumentation.lua:75: the
+-- return is never nil). Only a Font has the method (ONLY_ON).
+function Object:GetFontObjectForAlphabet(alphabet)
+	local members = rawget(self, "_members")
+	return members and members[alphabet] or self
+end
+
+-- A slider always has a thumb texture: GetThumbTexture never answers nil (SimpleSliderAPIDocumentation.lua:79-88), and
+-- SetThumbTexture(asset) draws a texture asset in it (:195-202). The stub makes the thumb on first use. A texture
+-- object is not a documented asset; what the client does with one is unmeasured, and otherwise it becomes the thumb.
+local MEASURE_THUMB = '/run local s = CreateFrame("Slider") local t = s:CreateTexture() s:SetThumbTexture(t) print(s:GetThumbTexture() == t)'
+local function thumbOf(self)
+	local thumb = rawget(self, "_thumb")
+	if not thumb then
+		thumb = newObject(self._env, "Texture", nil, self)
+		self._regions[#self._regions + 1] = thumb
+		self._thumb = thumb
+	end
+	return thumb
+end
+function Object:GetThumbTexture()
+	return thumbOf(self)
+end
+function Object:SetThumbTexture(asset)
+	if type(asset) == "table" then
+		unmeasured(self, "SetThumbTexture", MEASURE_THUMB)
+		self._thumb = asset
+		return
+	end
+	thumbOf(self):SetTexture(asset)
+end
+
+-- A status bar fills from its start until SetReverseFill(true): UI.xsd at Forever 9dc84f0 gives a <StatusBar>
+-- reverseFill="false" (:1007), and CreateFrame makes the same object. The flag is a bool
+-- (SimpleStatusBarAPIDocumentation.lua), so nil reads as false, as the client's bool arguments do.
+local storeReverseFill = quietSetter("ReverseFill")
+function Object:SetReverseFill(isReverseFill)
+	storeReverseFill(self, isReverseFill and true or false)
+end
+function Object:GetReverseFill()
+	local stored = self._state.ReverseFill
+	return stored ~= nil and stored[1] or false
+end
+
+-- GetResizeBounds answers the four SetResizeBounds gave, a minimum and an optional maximum
+-- (SimpleFrameAPIDocumentation.lua:591, 1447). What it answers for bounds never set, or a maximum never given, is not
+-- documented or measured.
+local MEASURE_BOUNDS = '/run local f = CreateFrame("Frame") print(f:GetResizeBounds()) f:SetResizeBounds(10, 20) print(f:GetResizeBounds())'
+function Object:GetResizeBounds()
+	local bounds = rawget(self, "_resizeBounds")
+	if not (bounds and bounds[3] ~= nil and bounds[4] ~= nil) then
+		unmeasured(self, "GetResizeBounds", MEASURE_BOUNDS)
+	end
+	if bounds then
+		return bounds[1], bounds[2], bounds[3], bounds[4]
 	end
 end
 
@@ -1388,6 +1849,10 @@ for _, method in ipairs({ "SetText", "SetFormattedText" }) do
 	local field = method:sub(4)
 	local set = quietSetter(field)
 	Quiet[method] = function(self, ...)
+		local label = buttonLabel(self)
+		if label then
+			return labelMethod(label, method)(label, ...)
+		end
 		needFont(self, method)
 		for i = 1, select("#", ...) do
 			if secretValues[(select(i, ...))] then
@@ -1438,8 +1903,21 @@ for name in ([[CopyFontObject GetAlpha GetFont GetFontHeight GetFontObject GetFo
 	FONT_METHODS[name] = true
 end
 
+-- Methods only one widget type documents (Blizzard_APIDocumentationGenerated at Forever 9dc84f0): the Font's in
+-- SimpleFontAPIDocumentation.lua, the Slider's thumb in SimpleSliderAPIDocumentation.lua and the StatusBar's reverse
+-- fill in SimpleStatusBarAPIDocumentation.lua. On any other object they read as nil, as on the client's.
+local ONLY_ON = {
+	CopyFontObject = "Font",
+	GetFontObjectForAlphabet = "Font",
+	GetThumbTexture = "Slider",
+	SetThumbTexture = "Slider",
+	GetReverseFill = "StatusBar",
+	SetReverseFill = "StatusBar",
+}
+
 ObjectMeta.__index = function(object, key)
-	if not METHODS[key] or (rawget(object, "_type") == "Font" and not FONT_METHODS[key]) then
+	local objectType = rawget(object, "_type")
+	if not METHODS[key] or (objectType == "Font" and not FONT_METHODS[key]) or (ONLY_ON[key] and ONLY_ON[key] ~= objectType) then
 		return nil
 	end
 	if object._env and object._env._quiet then
@@ -1476,6 +1954,7 @@ end
 -- Environment -----------------------------------------------------------------------------------
 
 local Stubs = {}
+Stubs.TEST_DEFAULT_LOOK, Stubs.MEASURE_LOOK_LINES = TEST_DEFAULT_LOOK, MEASURE_LOOK_LINES
 
 -- Stubs.NewEnv(opts) -> env. opts: width, height (physical pixels, default 1920x1080), uiScale (1), and size, the
 -- Appearance page's Interface size the addon starts at: 1 by default, so a unit is a whole number of pixels and a
@@ -1495,6 +1974,7 @@ function Stubs.NewEnv(opts)
 		made[#made + 1] = env
 	end
 	env._combat = false
+	env._strict = opts.strict == true
 	env._frames = {}
 	env._showScripts = shownScripts
 	local timers = {}
@@ -1524,6 +2004,11 @@ function Stubs.NewEnv(opts)
 		rawset(frame, "_sizeUnseen", true)
 	end
 
+	-- PointerOver(button, over) swaps the button's label into the state font for the pointer entering or leaving it.
+	function env.PointerOver(button, over)
+		showStateFont(button, over)
+	end
+
 	-- CreateFont(name) makes a Font object, which SetFontObject and templates use.
 	function env.CreateFont(name)
 		local font = newObject(env, "Font", name, nil)
@@ -1531,6 +2016,31 @@ function Stubs.NewEnv(opts)
 			env[name] = font
 		end
 		return font
+	end
+
+	-- EngineLook(object, field, name): the object's XML defines field through the engine value name (engineLooks).
+	function env.EngineLook(object, field, name)
+		local looks = engineLooks[object] or {}
+		looks[field] = { engine = name }
+		engineLooks[object] = looks
+	end
+
+	-- ModelFontFamilies() gives the client CreateFontFamily: a Font whose members answer GetFontObjectForAlphabet for
+	-- their alphabet, and whose GetFont is its roman member's face. The client picks the member from the alphabet of the
+	-- text it draws. Call it in a test's setup: the kit looks for CreateFontFamily once, when it loads.
+	function env.ModelFontFamilies()
+		function env.CreateFontFamily(name, members)
+			local family = env.CreateFont(name)
+			local byAlphabet = {}
+			for _, member in ipairs(members) do
+				local font = env.CreateFont()
+				font:SetFont(member.file, member.height, member.flags)
+				byAlphabet[member.alphabet] = font
+			end
+			rawset(family, "_members", byAlphabet)
+			family:SetFont(byAlphabet.roman:GetFont())
+			return family
+		end
 	end
 
 	function env.FireEvent(event, ...)
@@ -1568,6 +2078,17 @@ function Stubs.NewEnv(opts)
 
 	function env.InCombatLockdown()
 		return env._combat == true
+	end
+
+	-- TakesClick(button, mouseButton) -> whether a press and release of mouseButton ("LeftButton" when nil) fires the
+	-- button's OnClick, by the clicks it registered with RegisterForClicks.
+	function env.TakesClick(button, mouseButton)
+		local clicks = rawget(button, "_clicks")
+		if not clicks then
+			return true
+		end
+		mouseButton = mouseButton or "LeftButton"
+		return clicks.AnyUp or clicks.AnyDown or clicks[mouseButton .. "Up"] or clicks[mouseButton .. "Down"] or false
 	end
 
 	-- SecretAnchoring(false) makes secret aspects stop veiling geometry, for a test that compares with the plain answers.
@@ -1718,7 +2239,7 @@ function Stubs.NewEnv(opts)
 		assert(type(original) == "function", "hooksecurefunc: no function " .. tostring(name))
 		target[name] = function(...)
 			local results = pack(original(...))
-			hook(...)
+			Insecure(env, hook, ...)
 			return unpack(results, 1, results.n)
 		end
 	end

@@ -63,7 +63,7 @@ Skins.WINDOWS = {
 		caption = "FriendsFrame: window glass; the battle tag bar on a surface tile; the status dropdown, buttons and the tab strip on the button body; friend rows keep Blizzard's tints under an accent highlight.",
 		match = "Window grade as the chat panel; the tag bar as the mockup's glass tiles." },
 	legacy = { grade = "window", reference = "chat",
-		caption = "LegacySystemFrame: window glass; the three side tabs on button-body rims; the reward progress bar in the bar grade. Reward cards keep Blizzard's art (stand-ins here).",
+		caption = "LegacySystemFrame: window glass over a solid page panel while page art is off; the three side tabs on button-body rims; the reward progress bar in the bar grade; milestone numbers dark on an earned gem and white on one ahead. Reward cards keep Blizzard's icons (stand-ins here).",
 		match = "Window grade as the chat panel; the progress bar as the buff bars." },
 	loot = { grade = "window", reference = "chat",
 		caption = "LootFrame: window glass; each row on a surface tile with its icon on a button-body rim in the quality colour and the quality label in that colour.",
@@ -223,6 +223,21 @@ function Skins.Scene(key)
 	end
 	if key == "loot" and os.getenv("RENDER_ROW_HOVER") == "1" then
 		env.LootFrame.ScrollBox._rows[1].HighlightNameFrame:Show()
+	end
+	-- RENDER_POINTER_PASS=1 passes the pointer over every game menu button and rests it on Exit Game.
+	if key == "gamemenu" and os.getenv("RENDER_POINTER_PASS") == "1" then
+		local resting
+		for button in env.GameMenuFrame.buttonPool:EnumerateActive() do
+			S.W.Enter(button)
+			S.W.Settle(env)
+			S.W.Leave(button)
+			S.W.Settle(env)
+			if button:GetFontString():GetText() == "Exit Game" then
+				resting = button
+			end
+		end
+		S.W.Enter(resting)
+		S.W.Settle(env)
 	end
 	local scene = Gallery.Build(env)
 	if portraitNote then

@@ -213,6 +213,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Crest.<key>`.
 | Key | Type | Default | Allowed | Label | Help |
 | --- | --- | --- | --- | --- | --- |
 | `look` | dropdown | `"full"` | `"full"` Full, `"minimal"` Minimal, `"off"` Off | Show the crest | Minimal draws a smaller crest. Off builds none and closes the gap between bars 1 and 2. |
+| `face` | dropdown | `"you"` | `"you"` You, `"target"` Your target | Crest shows | Your target shows the crest, class colour and level of a player you target. Any other time, yours. |
 | `placement` | dropdown | `"slab"` | `"slab"` In the slab, `"free"` Free to move | Where the crest sits | In the slab sits it between bars 1 and 2. Free to move closes the gap and lets you move it. |
 | `centrepiece` | slider | `1` | 0.6 to 1.3, step 0.05 | Centrepiece size | Grows or shrinks the orb inside the crest's opening. |
 | `rail` | dropdown | `"crest"` | `"crest"` On the crest, `"free"` Free to move | Where the rail sits | On the crest keeps it over the crest. Free to move lets you move it in Layout Mode. |
@@ -2838,7 +2839,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Skins.<key>`.
 | `mail.qualityRims` | toggle | `true` | `true` or `false` | Quality rims | Rings each item in the item's quality colour. |
 | `merchant.qualityRims` | toggle | `true` | `true` or `false` | Quality rims | Rings each item in the item's quality colour. |
 | `professions.qualityRims` | toggle | `true` | `true` or `false` | Quality rims | Rings each item in the item's quality colour. |
-| `legacy.pageArt` | toggle | `false` | `true` or `false` | Page art | Shows Blizzard's art behind the Legacy pages instead of plain glass. |
+| `legacy.pageArt` | toggle | `false` | `true` or `false` | Page art | Shows Blizzard's art behind the Legacy pages instead of a plain dark panel. |
 | `loot.qualityBorders` | toggle | `true` | `true` or `false` | Quality borders | Colours each loot icon's border by its item's quality. |
 | `loot.qualityFrom` | dropdown | `2` | `0` Poor and better, `1` Common and better, `2` Uncommon and better, `3` Rare and better, `4` Epic and better | Colour borders from | The lowest item quality that colours a border. |
 | `lootRolls.qualityBorders` | toggle | `true` | `true` or `false` | Quality borders | Colours each roll's item border by its quality. |

@@ -149,8 +149,8 @@ Check(function()
 		end
 	end
 	assert(#gems == 4, "each reward card has its level diamond, got " .. #gems)
-	local name = Text(scene, "Tabard of the Legacy")
-	assert(math.abs((name.rect[1] + name.rect[3] / 2) - (gems[1].rect[1] + gems[1].rect[3] / 2)) < 1, "the reward's name is centred under its card")
+	local name = Text(scene, "Spectral Bear Cub")
+	assert(math.abs((name.rect[1] + name.rect[3] / 2) - (gems[2].rect[1] + gems[2].rect[3] / 2)) < 1, "the reward's name is centred under its card")
 end)
 
 -- Trainer (item 26): the rank reads beside the skill bar, so no digit sits on the bar's fill edge.

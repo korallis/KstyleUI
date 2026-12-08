@@ -13,6 +13,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from Tools.tests.subprocess_budget import runner_environment
+
 REGRESSION = Path(__file__).resolve().parents[1] / "regression"
 sys.path.insert(0, str(REGRESSION))
 import affected  # noqa: E402
@@ -590,9 +592,9 @@ class RunAllAffectedTest(GitRepoCase):
         }, "base")
         self.cache = self.repo / "cache.json"
 
-    def affected(self, base="HEAD", jobs="2", verify=None, traced=None):
-        full = dict(os.environ, LUA=lua(), JOBS=jobs, KSTYLEUI_DEPS_CACHE=str(self.cache), KSTYLEUI_SLOTS="0")
-        full.pop("CI", None)
+    def affected(self, base="HEAD", jobs="2", verify=None, traced=None, **settings):
+        full = runner_environment(**{"LUA": lua(), "JOBS": jobs, "KSTYLEUI_DEPS_CACHE": str(self.cache), "KSTYLEUI_SLOTS": "0",
+                                     **settings})
         full.pop("KSTYLEUI_DEPS_VERIFY", None)
         full.pop("KSTYLEUI_DEPS_TRACED", None)
         if verify:
@@ -734,8 +736,8 @@ class RunAllAffectedTest(GitRepoCase):
         import run_all
         shared = tempfile.TemporaryDirectory()
         self.addCleanup(shared.cleanup)
-        environment = {key: value for key, value in os.environ.items() if key not in ("CI", "KSTYLEUI_DEPS_CACHE")}
-        environment.update(GIT_ENV, LUA=lua(), JOBS="2", KSTYLEUI_SLOTS="0", XDG_CACHE_HOME=shared.name)
+        environment = runner_environment(**GIT_ENV, LUA=lua(), JOBS="2", KSTYLEUI_SLOTS="0", XDG_CACHE_HOME=shared.name)
+        environment.pop("KSTYLEUI_DEPS_CACHE", None)
         output, start = io.StringIO(), os.getcwd()
         with mock.patch.dict(os.environ, environment, clear=True):
             os.chdir(self.repo)
@@ -770,10 +772,20 @@ class RunAllAffectedTest(GitRepoCase):
         self.assertIn("cannot compare with origin/nowhere", result.stdout)
         self.assertIn("passed 4, failed 0", result.stdout)
 
-    def test_the_jobs_default_to_a_third_of_the_cpus_and_never_more_than_six(self):
-        result = self.affected(jobs="")
-        expected = max(2, min((os.cpu_count() or 2) // 3, 6))
-        self.assertRegex(result.stdout, r"in [\d.]+ s, {0} at a time".format(expected))
+    def test_an_affected_run_without_jobs_is_as_wide_as_the_worker_slots_from_the_environment_or_the_gate_config(self):
+        # Intent: DC-20261207-18, an --affected gate was held to a third of the CPUs, at most 6, whatever KSTYLEUI_SLOTS
+        # said, and an agent whose shell predates an exported count reads it from this machine's gate config.
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        config = Path(folder.name, "gate.env")
+        config.write_bytes(b"export KSTYLEUI_SLOTS=7\n")
+        slots = str(Path(folder.name, "slots"))
+        for environment, width in (({"KSTYLEUI_SLOTS": "40"}, 40), ({"KSTYLEUI_SLOTS": "", "KSTYLEUI_GATE_CONFIG": str(config)}, 7)):
+            with self.subTest(environment=environment):
+                result = self.affected(jobs="", KSTYLEUI_SLOT_DIR=slots, **environment)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("worker slots: {0} for every run on this machine".format(width), result.stdout)
+                self.assertRegex(result.stdout, r"in [\d.]+ s, {0} at a time".format(width))
 
 
     def fake_strings(self, exit_code):
