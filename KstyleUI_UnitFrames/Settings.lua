@@ -911,6 +911,12 @@ local function TextRows(schema, kind, element)
 	end
 end
 
+local LEADERLESS = { pet = true, boss = true }
+
+local function CanShow(kind, icon)
+	return not (icon == "leader" and LEADERLESS[kind])
+end
+
 local ICON_ROWS = {
 	{ "raidMarker", L["Raid marker"], L["Shows the raid marker set on the unit."] },
 	{ "leader", L["Leader icon"], L["Shows a crown when the unit leads the group."] },
@@ -938,7 +944,7 @@ IconRows = function(schema, kind)
 			local parent = spec[5]
 			local choice = spec[6] and CHOICES[spec[6]]
 			schema[#schema + 1] = Row(kind, { type = choice and "dropdown" or "toggle", key = spec[1], label = spec[2], help = spec[3], options = choice },
-				parent and function() return Settings.Value(kind, parent) == true end or nil)
+				function() return CanShow(kind, spec[1]) and (not parent or Settings.Value(kind, parent) == true) end)
 		end
 	end
 	schema[#schema + 1] = Row(kind, {
@@ -957,7 +963,7 @@ IconRows = function(schema, kind)
 	end
 	local function add(icon, row, second)
 		schema[#schema + 1] = Row(kind, row, function()
-			return (not icon or Settings.Value(kind, icon) == true) and (not second or Settings.Value(kind, second) == true)
+			return (not icon or CanShow(kind, icon) and Settings.Value(kind, icon) == true) and (not second or Settings.Value(kind, second) == true)
 		end)
 	end
 	local specs = { { "Size", L["Size"], L["0 follows Icon size."], 0, ICON_SIZE_MAX }, { "X", L["Horizontal offset"], L["Moves it left or right."], -NUDGE, NUDGE },
