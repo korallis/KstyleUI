@@ -122,6 +122,9 @@ end
 --   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
 --     by SetAlpha or a colour or vertex alpha of 0, is left out and credits nothing: a fully transparent texture does
 --     not make its holder drawn;
+--   empty bars: a status bar the addon made paints nothing, and its fill texture draws nothing, unless it has a bar
+--     texture and its value is above its minimum (a secret value reads as filled); its other regions, such as a
+--     background, draw by the region rules;
 --   empty regions: a font string whose text colour alpha is 0, a texture sized 0 wide or 0 high where its anchors do
 --     not span that edge pair, and a texture whose file or atlas was cleared with no colour draw nothing (Empty); a
 --     secret alpha, size or file reads as drawn;
@@ -286,6 +289,23 @@ local function Empty(env, region)
 	return cleared and true or false
 end
 
+-- Filled(env, bar) -> true while a status bar draws its fill: it has a bar texture and its value is above its minimum
+-- (both 0 until set, as the game starts them). A secret value or range reads as filled: the game draws it.
+local function Filled(env, bar)
+	if not rawget(bar, "_barTexture") then return false end
+	local value, range = bar._state.Value, bar._state.MinMaxValues
+	local current, low = value and value[1] or 0, range and range[1] or 0
+	if env.issecretvalue(current) or env.issecretvalue(low) then return true end
+	if type(current) ~= "number" or type(low) ~= "number" then return true end
+	return current > low
+end
+
+-- Unfilled(env, frame) -> true for a status bar the addon made that draws no fill; one a stub or test env made stands
+-- in for a bar the game fills.
+local function Unfilled(env, frame)
+	return frame._type == "StatusBar" and rawget(frame, "_madeByAddon") == true and not Filled(env, frame)
+end
+
 local function Unseen(object)
 	while object do
 		if rawget(object, "_alpha") == 0 then return true end
@@ -371,13 +391,15 @@ function Effect.Snapshot(env, observe)
 			return false
 		end
 		local frame = region._parent
+		if rawget(frame, "_barTexture") == region and Unfilled(env, frame) then return false end
 		return not (Blank(env, frame, region) or Numberless(frame, region) or Empty(env, region))
 	end
-	-- Paints(frame) -> the frame draws from its own state: a cooldown while it runs, a stand-in a stub or test env named
-	-- for one of Blizzard's frames, and any other widget type than a plain Frame whose setters hold what it draws (a
-	-- status bar's fill, a button's text, an edit box's text).
+	-- Paints(frame) -> the frame draws from its own state: a cooldown while it runs, a status bar the addon made while
+	-- it is filled, a stand-in a stub or test env named for one of Blizzard's frames, and any other widget type than a
+	-- plain Frame whose setters hold what it draws (a stand-in status bar's fill, a button's text, an edit box's text).
 	local function Paints(frame)
 		if frame._type == "Cooldown" then return Runs(env, frame) end
+		if Unfilled(env, frame) then return false end
 		if frame:GetName() ~= nil and not rawget(frame, "_madeByAddon") then return true end
 		return frame._type ~= "Frame" and StateText(env, frame._state, labels, ALPHA_SETTERS) ~= ""
 	end
