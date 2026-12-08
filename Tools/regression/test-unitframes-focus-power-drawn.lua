@@ -29,6 +29,17 @@ local function Rect(env, region, frame)
 	return { left = left * k - origin, right = right * k - origin, top = top * k, bottom = bottom * k, k = k }
 end
 
+-- The stub keeps the last text SetText wrote and measures it for IsTruncated; SetFormattedText, which writes a
+-- percentage, leaves that text behind, so IsTruncated is read only when SetText wrote the shown text.
+local function SetTextWrote(text)
+	for i = #text._calls, 1, -1 do
+		local method = text._calls[i].method
+		if method == "SetText" then return true end
+		if method == "SetFormattedText" then return false end
+	end
+	return false
+end
+
 -- What a shown FontString draws: its text, its box and the glyph run inside it, or nil when it draws nothing.
 local function Run(env, text, frame)
 	if not (text and text:IsVisible()) then return nil end
@@ -43,7 +54,7 @@ local function Run(env, text, frame)
 	local x = justify == "LEFT" and r.left or justify == "RIGHT" and r.right - w or (r.left + r.right - w) / 2
 	local centre, band = (r.top + r.bottom) / 2, 0.35 * size * r.k
 	return { x0 = x, x1 = x + w, y0 = centre - band, y1 = centre + band, text = shown, box = box, need = need,
-		truncated = text:IsTruncated(), path = path, size = size, k = r.k }
+		truncated = SetTextWrote(text) and text:IsTruncated(), path = path, size = size, k = r.k }
 end
 
 local function Meet(a, b)
@@ -116,17 +127,20 @@ local function Judge(b, nameOff, whole)
 			faults[#faults + 1] = string.format("%q's box is %.3f, under the %.3f its first value %q needs", number.text, number.box, least, first)
 		end
 	end
-	-- The number crosses the frame's edge only at a power or level font of 28 or more, where a narrow frame has no room
-	-- beside the name's floor (the decision of 2026-12-08: a smaller font for it is a follow-up), and then only on the
-	-- side away from the name and its level.
+	-- The number crosses the frame's edge only where a name, power or level font of 28 or more leaves a narrow frame
+	-- no room beside the name's floor (the decisions of 2026-12-08: a smaller font for it is a follow-up), and then only
+	-- on the side away from the name and its level; or where it rides a detached bar the player made wider than the
+	-- frame, inside that bar.
 	local width = fr.right - fr.left
 	if number.x0 < -EPS or number.x1 > width + EPS then
 		local name = Run(env, view.name, frame)
 		local level = view.slabLevel and Run(env, view.slabLevel, frame)
 		if name and level then name = { x0 = math.min(name.x0, level.x0), x1 = math.max(name.x1, level.x1) } end
-		local large = math.max(b.K.Options.Read("UnitFrames", "focus.fonts.power.size"), b.K.Options.Read("UnitFrames", "focus.fonts.level.size")) >= 28
+		local function Font(element) return b.K.Options.Read("UnitFrames", "focus.fonts." .. element .. ".size") end
+		local large = math.max(Font("name"), Font("power"), Font("level")) >= 28
 		local away = name and (number.x0 >= name.x1 - EPS or number.x1 <= name.x0 + EPS)
-		if not (large and away) then
+		local onWideBar = bar and (bar.left < -EPS or bar.right > width + EPS) and number.x0 >= bar.left - EPS and number.x1 <= bar.right + EPS
+		if not ((large and away) or onWideBar) then
 			faults[#faults + 1] = string.format("%q runs %.2f to %.2f, outside the frame's 0 to %.2f", number.text, number.x0, number.x1, width)
 		end
 	end
@@ -208,6 +222,14 @@ local CASES = {
 	{ id = "A1-F5", form = 4, w = 120, h = 104, what = "current and max", writes = { { "focus.powerText", "currentMax" } } },
 	{ id = "A1-F6", form = 6, w = 200, h = 32, what = "defaults" },
 	{ id = "A1-K2", form = 4, w = 129, h = 28, what = "format both", writes = { { "focus.powerText", "both" } } },
+	{ id = "R4-2", form = 7, w = 120, h = 30, setup = Fixed, font = "PTSerifRegular",
+		what = "cast bar and health text off, name font 32, power font PT Serif 24: no place inside beside the name's floor",
+		writes = { { "focus.castbar", false }, { "focus.healthText", "none" }, { "focus.fonts.name.size", 32 }, { "focus.fonts.power.size", 24 } } },
+	{ id = "R4-2b", form = 9, w = 200, h = 90, setup = Fixed, what = "the bar detached above, 600 units wide",
+		writes = { { "focus.powerDetachWidth", 600 } } },
+	{ id = "R4-3", form = 1, w = 120, h = 40, font = "PTSerifRegular", what = "health and level fonts 32, the focus casting Frostbolt",
+		writes = { { "focus.fonts.health.size", 32 }, { "focus.fonts.level.size", 32 } },
+		setup = function(b) local fixed, cast = Fixed(b), Cast(b); return function() cast(); fixed() end end },
 	{ id = "A2-8", form = 6, w = 180, h = 55, what = "power font 32, the focus casting Frostbolt",
 		writes = { { "focus.fonts.power.size", 32 } }, setup = Cast },
 }

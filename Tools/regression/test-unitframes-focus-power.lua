@@ -116,11 +116,13 @@ local function HealthKeepsWidth(env, K, view, what)
 end
 
 -- Where the glass is shorter than the font draws, the box keeps the font's height, centred on its bar, and crosses
--- the glass edge (Codex r2 of PR #1163: a box cut to the glass was shorter than its text).
-local function InsideGlass(g, what, font)
+-- the glass edge (Codex r2 of PR #1163: a box cut to the glass was shorter than its text). With a cast bar under the
+-- frame, the box may sit higher than the bar's centre line, held clear of the cast's label (review r4).
+local function InsideGlass(g, what, font, castLane)
 	local box, glass, bar = g.powerText, g.glass, g.power
 	if glass.h + 1e-6 < font then
-		assert(box.h + 1e-6 >= font and math.abs(box.y + box.h / 2 - (bar.y + bar.h / 2)) < 1e-6, what .. ": the number's box "
+		local offset = box.y + box.h / 2 - (bar.y + bar.h / 2)
+		assert(box.h + 1e-6 >= font and (math.abs(offset) < 1e-6 or castLane and offset < 0), what .. ": the number's box "
 			.. box.y .. " to " .. box.y + box.h .. " keeps the " .. font .. "-unit font's height on the bar's centre line, past the "
 			.. glass.h .. "-unit glass")
 		return
@@ -286,7 +288,7 @@ local function SweepCompact(style, room, bodies)
 			assert(g.compact, what .. ": the plate is compact")
 			local shown = box and view.powerText:IsVisible() and U.Shown(env, view.powerText) or "nothing"
 			assert(shown == "66%" or shown == "66", what .. ": the number reads 66% or 66, got " .. shown)
-			InsideGlass(g, what, font)
+			InsideGlass(g, what, font, view.s.castLane)
 			assert(box.h + 1e-6 >= font, what .. ": the box is " .. box.h .. " units tall for a " .. font .. "-unit font")
 			BesideNumber(g, what)
 			HealthKeepsWidth(env, K, view, what)
