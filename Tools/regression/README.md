@@ -325,6 +325,7 @@ Each `test-*.lua` file is one test. The other files are shared by the tests:
 | `affected.py` | Reads `trace.lua`'s record of what a test loads, keeps it in a cache and chooses the files a change can reach. `Tools/tests/test_affected.py` covers it. |
 | `trace.lua` | Records the files a test opens and the commands it runs, for `--affected`. It changes no result a test sees. |
 | `render_locales_lib.lua` | The settings-scene render check for one locale; the four `test-render-scenes-locale-*.lua` files call it so they run in parallel. |
+| `focus_power_lib.lua` | The focus forms, layout capture and judge of the focus frame's mana number; `test-unitframes-focus-power-axes.lua`, `-scale.lua` and `-fonts.lua` call it so they run in parallel. |
 | `weights.json` | Each test file's time in seconds on the hosted runners, which `--shard` balances by. |
 | `peaks.json` | Each test file's peak memory in MB on the hosted runners, which a run's memory pool reserves. |
 | `toc_files.lua` | Lists the files the game loads, in load order, from the TOCs and their XML includes. |
