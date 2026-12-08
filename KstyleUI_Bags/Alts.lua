@@ -101,7 +101,6 @@ local function Describe(items, id, record)
 	entry.icon = Plain(record.icon, "number") or entry.icon
 	entry.quality = Plain(record.quality, "number") or entry.quality
 	entry.name = Plain(record.name, "string") or entry.name
-	entry.cat = Plain(Data.Category(record), "string") or entry.cat
 end
 
 local function Count(bags, into, items)
@@ -257,8 +256,10 @@ local function Entries(counts, items, rank)
 	for id, count in pairs(counts) do
 		local entry = type(items) == "table" and items[id] or nil
 		if type(entry) == "table" and Plain(count, "number") then
-			local cat = rank[entry.cat] and entry.cat or Data.BuiltinCategory({ itemID = id, junk = Data.IsJunk(entry) })
-			list[#list + 1] = { id = id, count = count, icon = entry.icon, quality = entry.quality, name = entry.name, cat = cat, rank = rank[cat] }
+			local item = { id = id, count = count, icon = entry.icon, quality = entry.quality, name = entry.name }
+			item.cat = Data.Category(Data.SavedRecord(item))
+			item.rank = rank[item.cat]
+			list[#list + 1] = item
 		end
 	end
 	sort(list, function(a, b)

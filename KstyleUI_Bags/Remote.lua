@@ -69,18 +69,11 @@ function Remote:Group(index, label)
 	return group
 end
 
-local function Record(entry)
-	return {
-		empty = false, itemID = entry.id, name = entry.name, icon = entry.icon, count = entry.count,
-		quality = entry.quality, junk = entry.quality == 0, locked = false, isNew = false,
-	}
-end
-
 local function Groups(view, data)
 	local list = {}
 	local byCat = {}
 	for _, entry in ipairs(data.bags) do
-		local key = entry.cat or "other"
+		local key = entry.cat
 		if not byCat[key] then
 			byCat[key] = {}
 		end
@@ -175,7 +168,7 @@ function Remote:Layout(data, parent, top, width, geometry, capBlock, gap, room)
 			button:SetPoint("TOPLEFT", group.frame, "TOPLEFT", x, dy)
 			Slot.Style(tile)
 			Slot.Layout(tile, size, true)
-			local record = Record(entry)
+			local record = Data.SavedRecord(entry)
 			Slot.Update(tile, record, nil, Data.Matches(record, query))
 			button:Show()
 		end
@@ -210,7 +203,7 @@ function Remote:SetQuery(query)
 	for i = 1, self.shown do
 		local tile = self.tiles[i]
 		if tile.entry then
-			Slot.SetMatch(tile, Data.Matches(Record(tile.entry), query))
+			Slot.SetMatch(tile, Data.Matches(Data.SavedRecord(tile.entry), query))
 		end
 	end
 end

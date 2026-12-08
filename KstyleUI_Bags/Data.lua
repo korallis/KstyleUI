@@ -255,6 +255,13 @@ function Data.Categories()
 	return list
 end
 
+function Data.SavedRecord(entry)
+	return {
+		empty = false, itemID = entry.id, name = entry.name, icon = entry.icon, count = entry.count,
+		quality = entry.quality, junk = entry.quality == 0, locked = false, isNew = false,
+	}
+end
+
 function Data.Category(record)
 	if not record.empty then
 		for _, category in ipairs(Custom() or NONE) do
