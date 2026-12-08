@@ -88,6 +88,88 @@ do
 	assert(table.concat(order, ",") == "first,third,late", "got " .. table.concat(order, ","))
 end
 
+-- Settle and Change: work asked for during a change runs once when the change returns, in the order first asked, and
+-- at once outside a change. A change is the outermost Fire, or a Change block.
+do
+	local env, K = CoreEnv.New()
+	local C = K.Callbacks
+	local ran = {}
+	local function Note(name)
+		return function(owner) ran[#ran + 1] = name .. ":" .. tostring(owner) end
+	end
+	C.Settle("now", Note("now"))
+	assert(table.concat(ran, ",") == "now:now", "outside a change, settled work runs at once")
+
+	ran = {}
+	C.Register("ThemeChanged", "outer", function()
+		C.Settle("a", Note("a"))
+		C.Fire("ScaleChanged")
+		C.Settle("a", Note("a2"))
+		assert(#ran == 0, "nothing settles while the change runs, nested dispatches included")
+	end)
+	C.Register("ScaleChanged", "inner", function()
+		C.Settle("b", Note("b"))
+	end)
+	C.Fire("ThemeChanged")
+	assert(table.concat(ran, ",") == "a2:a,b:b", "each owner's work runs once as the outermost dispatch returns, in the order first asked, with its last function: " .. table.concat(ran, ","))
+
+	-- Work asked for while settling runs in the same settle, once per owner.
+	ran = {}
+	C.Change(function()
+		C.Settle("first", function()
+			ran[#ran + 1] = "first"
+			C.Fire("ScaleChanged")
+			C.Settle("first", Note("again"))
+		end)
+	end)
+	assert(table.concat(ran, ",") == "first,b:b,again:first", "work asked for while settling runs before the settle ends: " .. table.concat(ran, ","))
+
+	-- Change returns the block's results; a failing block still settles what it asked for, and its error reaches the caller.
+	ran = {}
+	local sum, word = C.Change(function(p, q)
+		C.Settle("c", Note("c"))
+		return p + q, "done"
+	end, 1, 2)
+	assert(sum == 3 and word == "done" and table.concat(ran, ",") == "c:c", "Change returns the block's results and settles after it")
+	ran = {}
+	Raises(function()
+		C.Change(function()
+			C.Settle("d", Note("d"))
+			error("bad block")
+		end)
+	end, "bad block", "a failing Change")
+	assert(table.concat(ran, ",") == "d:d", "work asked for before the block failed still settles")
+	C.Settle("after", Note("after"))
+	assert(ran[#ran] == "after:after", "after a failing Change, settled work runs at once again")
+
+	-- A failing settled function goes to the error handler, and the next one still runs.
+	ran = {}
+	local errors = #env._errors
+	C.Change(function()
+		C.Settle("bad", function() error("settle boom") end)
+		C.Settle("good", Note("good"))
+	end)
+	assert(table.concat(ran, ",") == "good:good", "the work after a failing one runs")
+	assert(#env._errors == errors + 1 and tostring(env._errors[#env._errors]):find("settle boom", 1, true), "the failure goes to the error handler")
+
+	-- Work that keeps asking for itself is stopped and reported, so a settle always ends.
+	local passes = 0
+	local function Again(owner)
+		passes = passes + 1
+		C.Settle(owner, Again)
+	end
+	errors = #env._errors
+	C.Change(function() C.Settle("loop", Again) end)
+	assert(passes > 1 and passes <= 20, "a settle ends after a bounded number of passes, ran " .. passes)
+	assert(#env._errors == errors + 1 and tostring(env._errors[#env._errors]):find("loop", 1, true), "the owner that kept asking is reported")
+	C.Settle("later", Note("later"))
+	assert(ran[#ran] == "later:later", "after the stopped settle, settled work runs at once again")
+
+	Raises(function() C.Settle(nil, Note("x")) end, "an owner is required", "Settle without an owner")
+	Raises(function() C.Settle("x", 1) end, "fn must be a function", "Settle without a function")
+	Raises(function() C.Change(1) end, "fn must be a function", "Change without a function")
+end
+
 -- Events ---------------------------------------------------------------------------------------
 
 do

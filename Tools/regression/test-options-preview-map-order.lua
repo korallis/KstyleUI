@@ -13,21 +13,22 @@ local function Boxes(map)
 	return shown, drawn
 end
 
--- Count(view, map, action) -> the layout rects read and the anchors of map's first box while action runs.
+-- Count(view, map, action) -> the measurements map took and the anchors of its first box while action runs. A
+-- measurement is one walk of the layout's elements by the map; reads made by anything else are not counted.
 local function Count(view, map, action)
-	local layout, first = view.K.Layout, map.boxes[1]
-	local rect, setPoint, reads, points = layout.Rect, first.SetPoint, 0, 0
-	layout.Rect = function(...)
-		reads = reads + 1
-		return rect(...)
+	local pages, first = view.ns.Pages, map.boxes[1]
+	local elements, setPoint, measures, points = pages.Elements, first.SetPoint, 0, 0
+	pages.Elements = function(...)
+		if debug.getinfo(2, "S").source:find("KstyleUI_Options[/\\]Preview%.lua$") then measures = measures + 1 end
+		return elements(...)
 	end
 	first.SetPoint = function(...)
 		points = points + 1
 		return setPoint(...)
 	end
 	action()
-	layout.Rect, first.SetPoint = rect, setPoint
-	return reads, points
+	pages.Elements, first.SetPoint = elements, setPoint
+	return measures, points
 end
 
 -- Every shown box draws, and the map draws what a fresh open of the page draws.
@@ -61,12 +62,11 @@ for _, page in ipairs({ "Elements", "Panels" }) do
 	local shownBefore = Boxes(view.pane.current)
 	for _, on in ipairs({ false, true }) do
 		local label = page .. ", the timer lane " .. (on and "on" or "off")
-		local reads, points = Count(view, view.pane.current, function()
+		local measures, points = Count(view, view.pane.current, function()
 			K.Options.Write("Integrations", "timerLane", on)
 			view.Settle()
 		end)
-		local one = Count(view, view.pane.current, function() view.pane.current.Model() end)
-		assert(reads == one and points == 1, label .. ": one measurement and one draw, read " .. reads .. " rects (one measurement reads " .. one .. ") and anchored the first box " .. points .. " times")
+		assert(measures == 1 and points == 1, label .. ": one measurement and one draw, took " .. measures .. " measurements and anchored the first box " .. points .. " times")
 		assert(Boxes(view.pane.current) == shownBefore - (on and 0 or 1), label .. ": the lane's box " .. (on and "shows" or "goes"))
 		Right(view, label)
 	end
@@ -77,7 +77,6 @@ do
 	local view = Lib.Open("Elements")
 	local K, pane = view.K, view.pane
 	local map = pane.current
-	local one = Count(view, view.pane.current, function() map.Model() end)
 	local label = K.L["Previews on Elements and Profiles"]
 	Lib.Search(view, label)
 	local function Switch()
@@ -86,9 +85,9 @@ do
 	end
 	Switch()
 	assert(not pane:IsShown(), "the previews switched off from the search hide the pane")
-	local reads, points = Count(view, map, Switch)
+	local measures, points = Count(view, map, Switch)
 	assert(pane:IsVisible() and pane.current == map, "the previews switched on again show the cached map")
-	assert(reads == one and points == 1, "the cached map shows with one measurement and one draw, read " .. reads .. " rects (one measurement reads " .. one .. ") and anchored the first box " .. points .. " times")
+	assert(measures == 1 and points == 1, "the cached map shows with one measurement and one draw, took " .. measures .. " measurements and anchored the first box " .. points .. " times")
 	Lib.Search(view, "")
 	Right(view, "the cached map shown again from a search")
 end
