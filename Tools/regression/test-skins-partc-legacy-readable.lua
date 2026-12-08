@@ -437,8 +437,8 @@ for _, name in ipairs({ "Panel opacity", "HUD style", "scale" }) do
 	Check(#env._errors == 0, tostring(env._errors[1]))
 end
 
--- Forever shows a list's scroll thumb on its own once the list outgrows its box (ScrollBarMixin.Update, ScrollBar.lua
--- 227 to 244 at 9dc84f0), so the thumb shows while its scroll bar stays open.
+-- Forever shows a list's scroll thumb on its own once the list outgrows its box (ScrollBarMixin:Update, ScrollBar.lua
+-- 255 at 9dc84f0), so the thumb shows while its scroll bar stays open.
 do
 	local thumb
 	local env, _, frame, B = Open("medallions", { before = function(e)
