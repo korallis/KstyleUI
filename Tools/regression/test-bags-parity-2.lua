@@ -440,8 +440,8 @@ do
 		end
 		return false
 	end
-	local function rows(shown, context)
-		assert(drawn("sidebarAdd") == shown and drawn("sidebarEmpty") == shown, context .. ": the settings window draws both rows " .. (shown and "shown" or "hidden")
+	local function rows(expected, context)
+		assert(drawn("sidebarAdd") == expected and drawn("sidebarEmpty") == expected, context .. ": the settings window draws both rows " .. (expected and "shown" or "hidden")
 			.. "; Add category entry " .. tostring(drawn("sidebarAdd")) .. ", Empty categories " .. tostring(drawn("sidebarEmpty")))
 	end
 	assert(settings.State().page == "Bags" and drawn("sidebar"), "positive control: the settings window draws the Bags page, Category list included")
