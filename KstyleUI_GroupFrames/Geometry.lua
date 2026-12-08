@@ -420,6 +420,10 @@ local function Lanes(out, area, o, gap, laneGap)
 	out.health = Rect(barLeft, area.top, barRight - barLeft, barHeight)
 end
 
+function Geometry.PortraitFits(w, h)
+	return w - h - 2 * Tokens.Size("gapSmall") >= h
+end
+
 function Geometry.Button(w, h, o)
 	if o.overlay and o.nameAbove then
 		return Overlay(w, h, o)
@@ -427,7 +431,7 @@ function Geometry.Button(w, h, o)
 	local pad, gap = Tokens.Size("gapSmall"), Tokens.Size("gapTiny")
 	local out = { nameInside = true }
 	local left = pad
-	if o.portrait and w - h - 2 * pad >= h then
+	if o.portrait and Geometry.PortraitFits(w, h) then
 		out.portrait = Rect(0, 0, h, h)
 		left = h + pad
 	end

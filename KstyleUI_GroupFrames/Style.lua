@@ -216,6 +216,11 @@ function Style.MemberWidth(kind)
 	return k.width
 end
 
+function Style.PartyPortraitFits()
+	local k = Settings.current.party
+	return k.portrait == true and Geometry.PortraitFits(Style.MemberWidth("party"), k.height)
+end
+
 local POWER_ROLES = { TANK = "tanks", HEALER = "healers", DAMAGER = "damagers" }
 function Style.PowerShown(f)
 	local power = Settings.current.power

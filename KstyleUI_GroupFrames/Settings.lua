@@ -352,6 +352,9 @@ function Settings.Schema(includeText)
 			schema[#schema + 1] = row
 		end
 		local p = kind .. "."
+		local function fits()
+			return kind == "party" and ns.Style.PartyPortraitFits()
+		end
 		add({ type = "header", label = label })
 		add(Slider(p .. "width", L["Frame width"], L["How wide each frame is."], 40, 400, 1))
 		add(Slider(p .. "height", L["Frame height"], L["How tall each frame is."], 16, 120, 1))
@@ -359,7 +362,7 @@ function Settings.Schema(includeText)
 		add(Dropdown(p .. "growth", L["Growth"], L["Which way the next frame goes."], GROWTH))
 		add(Toggle(p .. "card", L["Card"], L["Seats the frames in a card with a title, as the quest tracker is."]))
 		add(Toggle(p .. "roleRing", L["Role rings"], L["A ring in the class colour with the role's letter where the portrait would be."]))
-		schema[#schema].showWhen = Portraits(kind)
+		schema[#schema].showWhen = fits
 		add(Toggle(p .. "classLine", L["Class and level"], L["A small caption with the member's class and level at the right."]))
 		schema[#schema].showWhen = Portraits(kind)
 		if kind == "party" then
@@ -370,12 +373,12 @@ function Settings.Schema(includeText)
 			add(Toggle(p .. "smallRaid", L["Party frames in small raids"], L["In a raid of under 10 players, shows group 1 as party frames. Not in battlegrounds."]))
 			add(Toggle(p .. "portrait", L["Portraits"], L["Shows each member's portrait beside the bar."]))
 			add(Slider(p .. "portraitZoom", L["Portrait zoom"], L["Crops into each portrait so the face fills more of it."], 0, 0.3, 0.05))
-			schema[#schema].showWhen = Is(p .. "portrait", true)
+			schema[#schema].showWhen = fits
 			add(Slider(p .. "portraitRingAlpha", L["Ring opacity"], L["How solid the class ring round each portrait or role ring is."], 0, 1, 0.05))
-			schema[#schema].showWhen = function(settings) return Is(p .. "portrait", true)(settings) or ns.Medallions.Active() end
+			schema[#schema].showWhen = fits
 			add(Toggle(p .. "line", L["Thin-line party frames"], L["Each row shows a medallion disc and the name over a thin health line, like Thin-line frames."]))
 			schema[#schema].showWhen = function(settings)
-				return Is(p .. "portrait", true)(settings) and Is(p .. "textLayout", "ABOVE")(settings) and not Is("health.orientation", "VERTICAL")(settings) and ns.Medallions.Active()
+				return fits() and Is(p .. "textLayout", "ABOVE")(settings) and not Is("health.orientation", "VERTICAL")(settings) and ns.Medallions.Active()
 			end
 		else
 			add(Dropdown(p .. "sortBy", L["Sort by"], L["Groups side by side, or everyone in role or class order."], RAID_SORT))
