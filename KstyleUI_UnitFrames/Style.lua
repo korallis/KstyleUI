@@ -841,8 +841,18 @@ local function MeasureNumber(view, s)
 	if not digit then return nil end
 	local signedTexts, bareTexts = ns.Format.Widest(s.powerText, digit, lead)
 	local signed, bare = WidestOf(view, ruler, signedTexts), WidestOf(view, ruler, bareTexts)
-	if not (signed and bare and bare > 0) then return nil end
-	return { size = size, signed = signed, bare = bare }
+	local first = WidestOf(view, ruler, (ns.Format.Widest("current", digit, lead)))
+	if not (signed and bare and first and bare > 0) then return nil end
+	return { size = size, signed = signed, bare = bare, first = first }
+end
+
+local function DrawnSizes(view)
+	local drawn = {}
+	for element, text in pairs({ name = view.name, health = view.healthText, sub = view.healthSub, level = view.slabLevel or view.levelText, caption = view.caption }) do
+		local _, size = text:GetFont()
+		if type(size) == "number" then drawn[element] = size end
+	end
+	return drawn
 end
 
 function Style.Layout(view, s, width, height)
@@ -850,10 +860,11 @@ function Style.Layout(view, s, width, height)
 	local barH, gap, top = 0, 0, false
 	if s.textBar then barH, gap, top = BarRoom(s, height) end
 	local bodyH = height - barH - gap
-	s.textFloor, s.number = nil, nil
+	s.textFloor, s.number, s.drawn = nil, nil, nil
 	if s.power and ns.Format.Widest(s.powerText) then
 		s.textFloor = Widgets.FontSize(view.powerText, 0)
 		s.number = MeasureNumber(view, s)
+		s.drawn = DrawnSizes(view)
 	end
 	local g = Geometry.Frame(s, width, bodyH, K.Theme.FontScale())
 	view.barRect = nil

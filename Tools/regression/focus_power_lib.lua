@@ -89,8 +89,12 @@ function L.Need(text, path, size)
 	return widths[key]
 end
 
+-- The wide formats a player opts into may be shortened by the client where no place beside a readable name holds them,
+-- but their box still holds the first value.
+local SHORTENS = { currentMax = true, both = true }
+
 -- The first fault of one geometry, or nil: the bar must show, and the number's box hold its widest value at the size
--- it is drawn in and be as tall as that size.
+-- it is drawn in (for a wide format, at least its first value) and be as tall as that size.
 function L.Fault(g, s, cap)
 	if not Shows(s) or g.form == "line" then return nil end
 	if not (g.power and g.power.w > 0 and g.power.h > 0) then return "the power bar does not show" end
@@ -99,7 +103,8 @@ function L.Fault(g, s, cap)
 	local texts = L.WIDEST[s.powerText]
 	local widest = (s.powerPercentSign and not g.powerBare) and texts[1] or texts[2]
 	local need = L.Need(widest, cap.path, cap.size)
-	if box.w + 1e-6 < need then return string.format("%s needs %.2f units, its box is %.2f", widest, need, box.w) end
+	local least = SHORTENS[s.powerText] and L.Need(L.WIDEST.current[1], cap.path, cap.size) or need
+	if box.w + 1e-6 < least then return string.format("%s needs %.2f units, its box is %.2f", widest, least, box.w) end
 	if box.h + 1e-6 < cap.size then return string.format("the box is %.2f units tall for a %.2f-unit font", box.h, cap.size) end
 	return nil
 end

@@ -15,9 +15,9 @@ local REGISTRY = {
 	auraPosition = { "CENTER", "BELOW", "ABOVE", "RIGHT", "LEFT", "SIDE" }, auras = { true, false }, rowsAbove = { true, false },
 	auraSize = { 12, 28, 48 }, auraColumns = { 1, 6, 12 }, auraSpacing = { 0, 4, 12 },
 	castbar = { true, false }, cardCast = { 8, 16, 32 }, castbarWidth = { 0, 40, 400 }, singleSlabLevel = { true, false },
-	["fonts.power.size"] = "measured", ["fonts.level.size"] = "measured", ["fonts.name.size"] = "schema", ["fonts.health.size"] = "schema",
-	fonts = "layout", ["fonts.power"] = "layout", ["fonts.level"] = "layout", ["fonts.name"] = "layout", ["fonts.health"] = "layout",
-	form = "layout", kind = "layout", fittedSlabs = "layout", powerChosen = "layout", textFloor = "layout", number = "layout",
+	["fonts.power.size"] = "measured", ["fonts.level.size"] = "measured", ["fonts.name.size"] = "schema", ["fonts.health.size"] = "schema", ["fonts.cast.size"] = { 8, 12, 20, 32 },
+	fonts = "layout", ["fonts.power"] = "layout", ["fonts.level"] = "layout", ["fonts.name"] = "layout", ["fonts.health"] = "layout", ["fonts.cast"] = "layout",
+	form = "layout", kind = "layout", fittedSlabs = "layout", powerChosen = "layout", textFloor = "layout", number = "layout", drawn = "layout",
 }
 local PRODUCT = 2000
 

@@ -302,7 +302,17 @@ for _, frames in ipairs({ false, true }) do
 				if box and bar and form ~= "slab" and box.x < bar.x + bar.w then
 					riding[form] = true
 					local centre = mid(box)
-					assert(centre >= bar.y - 1e-6 and centre <= bar.y + bar.h + 1e-6, where .. "the number's centre " .. centre .. " lies on its bar, " .. bar.y .. " to " .. bar.y + bar.h)
+					local function Meets(at)
+						for key, element in pairs({ name = "name", healthText = "health", healthSub = "health", levelText = "level", caption = "level" }) do
+							local r = f[key]
+							local reach = 0.35 * (s.fonts.power.size + s.fonts[element].size)
+							if r and r.w > 0 and r.h > 0 and r.x < box.x + box.w and box.x < r.x + r.w and math.abs(at - mid(r)) < reach - 1e-6 then return key end
+						end
+						return false
+					end
+					local onBar = centre >= bar.y - 1e-6 and centre <= bar.y + bar.h + 1e-6
+					assert(onBar or Meets(mid(bar)), where .. "the number's centre " .. centre .. " lies on its bar, " .. bar.y .. " to " .. bar.y + bar.h .. ", unless it would meet a text there")
+					assert(not Meets(centre), where .. "the number's glyphs meet the " .. tostring(Meets(centre)))
 					if f.chrome and bar.y >= frameGlass.y and bar.y + bar.h <= frameGlass.y + frameGlass.h then
 						held = held + 1
 						assert(box.y >= frameGlass.y - 1e-6 and box.y + box.h <= frameGlass.y + frameGlass.h + 1e-6, where .. "the number's box "
