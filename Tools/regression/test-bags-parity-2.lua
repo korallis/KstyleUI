@@ -637,7 +637,7 @@ do
 	clean(viewer, K5)
 	-- A saved character's sections hold their items in the order the live bags would, for items the viewing character
 	-- never carried too: the game knows every item's class, so a saved bandage is a consumable, ahead of the potion.
-	local SUPPLIES = { Item("potion", { itemID = 6949, name = "Linen Bandage", icon = 134414, subtype = "Bandage" }), Item("potion"), Item("cloth") }
+	local SUPPLIES = { Item("bandage"), Item("potion"), Item("cloth") }
 	local IN_SECTIONS = { version = 51, profiles = { Default = { Bags = { enabled = true, compactBags = true } } } }
 	local carrier, carried, carrierWin = login("Sample", IN_SECTIONS, SUPPLIES)
 	local caps = {}
