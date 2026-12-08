@@ -409,14 +409,24 @@ for _, part in pairs(S.FAMILIES) do
 	end
 end
 
-function S.Judge(label, style, bags, spec)
+local function Fill(label, style, bags, spec)
 	local settings = { enabled = true }
 	for key, value in pairs(bags) do settings[key] = value end
 	spec.module, spec.label, spec.show = MODULE, "Bags under " .. style .. ", " .. label, spec.show or Open
 	spec.boot = spec.visits and VisitBoot or Boot
 	spec.profile, spec.values, spec.resolved = { HudStyle = { style = style }, Bags = settings }, Values, true
 	spec.control = spec.control or "slotSize"
-	return Effect.Judge(spec)
+	return spec
+end
+
+function S.Judge(label, style, bags, spec)
+	return Effect.Judge(Fill(label, style, bags, spec))
+end
+
+-- Exact(label, style, bags, spec) -> results: Effect.Exact on the spec Judge loads, so a row the layout hides must also
+-- change nothing there.
+function S.Exact(label, style, bags, spec)
+	return Effect.Exact(Fill(label, style, bags, spec))
 end
 
 -- Families(part, label): judges one part's families under both HUD styles and fails on any problem.

@@ -58,7 +58,7 @@ local function Items(win)
 			end
 		end
 	end
-	if Settings.Get("sidebarAdd") then
+	if Settings.Get("sidebarAdd") and Settings.Sections() then
 		add("add", nil, L["Add category"])
 	end
 	return items

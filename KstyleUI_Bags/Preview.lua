@@ -66,7 +66,7 @@ function Preview.Build(...)
 				items[#items + 1] = { kind = "only", label = category.label, count = counts[category.key] or 0 }
 			end
 		end
-		if Settings.Get("sidebarAdd") then
+		if Settings.Get("sidebarAdd") and Settings.Sections() then
 			items[#items + 1] = { kind = "add", label = L["Add category"] }
 		end
 		return items

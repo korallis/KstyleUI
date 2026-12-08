@@ -308,6 +308,33 @@ do
 	clean(env, K)
 end
 
+-- The add entry opens the custom categories, which show only with sections. Wherever the window or the preview offers
+-- the entry, its jump must land on a shown row, so in One grid neither offers it (Codex round 2 #16).
+do
+	local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+	local function offered(scroll, label)
+		for _, item in ipairs(scroll and scroll:GetData() or {}) do
+			if item.label == label then return item end
+		end
+	end
+	local made = 0
+	for _, layout in ipairs({ "categories", "grid" }) do
+		local env, K, _, win = new({ enabled = true, compactBags = true, sidebar = true, layout = layout },
+			{ bags = { [0] = { size = 6, items = { Item("sword"), Item("potion") } } } })
+		K.Options.Open = function() made = made + 1 return true end
+		local jumps = Effect.Jumps(K)
+		local add = entry(win, K.L["Add category"])
+		if add then click(env, add) end
+		assert(#jumps == 0, layout .. ": " .. table.concat(jumps, "; "))
+		local sections = layout == "categories"
+		assert((add ~= nil) == sections, layout .. ": the window offers the add entry only with sections")
+		local preview = K.Options.Preview("Bags")(env.CreateFrame("Frame", nil, K.Scale.Root()))
+		assert((offered(preview.list, K.L["Add category"]) ~= nil) == sections, layout .. ": the preview offers it as the window does")
+		clean(env, K)
+	end
+	assert(made == 1, "positive control: the add entry jumped once, from sections; it jumped " .. made .. " times")
+end
+
 -- The bank's list shows its tabs; a tab shows alone; Bank tabs in the list off drops them.
 do
 	local env, K, ns = new({ enabled = true, sidebar = true }, { bank = { [6] = { size = 4, items = { Item("helm") } }, [7] = { size = 3, items = { Item("potion") } } } })
