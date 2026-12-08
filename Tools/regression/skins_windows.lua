@@ -198,6 +198,28 @@ local function EditBox(B, parent, text, w, h, name)
 	return box
 end
 
+-- SearchBox(B, parent, w) -> an edit box on SearchBoxTemplate (InputBoxTemplates.xml:209-220 at 9dc84f0) with its
+-- searchIcon: a 10 by 10 magnifier in the OVERLAY layer, 1 in from the box's left and 1 down.
+local function SearchBox(B, parent, w)
+	local box = EditBox(B, parent, "", w)
+	box.searchIcon = B.texture(box, "OVERLAY")
+	box.searchIcon:SetAtlas("common-search-magnifyingglass")
+	box.searchIcon:SetSize(10, 10)
+	box.searchIcon:SetPoint("LEFT", box, "LEFT", 1, -1)
+	return box
+end
+
+-- XmlDrawn(frame) starts every texture under frame drawn. Forever draws what its XML anchors, though a window loads
+-- hidden; only an anchoring in Lua while a texture is hidden leaves it undrawn (stubs/wow.lua, noteAnchor). A stand-in
+-- anchors in Lua, so without this each of its textures would read undrawn, and a test could not tell what a skin left
+-- undrawn among Blizzard's own art.
+local function XmlDrawn(frame)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:GetObjectType() == "Texture" then rawset(region, "_rectInvalid", nil) end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do XmlDrawn(child) end
+end
+
 -- Typed(B, parent, text, w, h, name, font) -> an edit box holding typed text, which the box draws itself inside its
 -- text insets, as the game does, in the font object named font.
 local function Typed(B, parent, text, w, h, name, font)
@@ -2075,6 +2097,35 @@ function build.friends(env, B)
 	return f, { bounds = { f, f.Tabs[1] } }
 end
 
+-- The player's Legacy points and the reward track from the DC-20261207-19 report: one milestone earned, three ahead.
+local LEGACY_POINTS = 18
+local LEGACY_REWARDS = {
+	{ level = 15, name = "Holstered Replica Ironforge Air Rifle" },
+	{ level = 25, name = "Spectral Bear Cub" },
+	{ level = 40, name = "Spectral Bear Tabard" },
+	{ level = 55, name = "Reins of the Spectral Bear" },
+}
+-- DISABLED_FONT_COLOR, the grey the report's screenshot shows on unearned names and levels (128 of 255).
+local DISABLED_GREY = 0.5
+
+-- The level square's atlases, Legacy-Rewards-Tracker-Diamond earned and -Disable ahead
+-- (Blizzard_LegacyRewardTrack.xml:14-16), are both 56 by 56 in the client's atlas table.
+local LEVEL_SQUARE_ATLAS = 56
+
+-- RenownLevelMixin:Refresh (RewardTrackTemplates.lua:389), with LegacyRewardCardTemplate's colours
+-- (Blizzard_LegacyRewardTrack.xml:18-22): an earned card's level and name in WHITE_FONT_COLOR and its icon in colour,
+-- an unearned one's in DISABLED_FONT_COLOR and desaturated, and the check mark on earned cards. Refresh also sizes the
+-- level square from its atlas (SetAtlas with UseAtlasSize, RewardTrackTemplates.lua:452-454 at 9dc84f0).
+local function RefreshRewardCard(card, _, displayLevel)
+	local earned = card.level <= displayLevel
+	local shade = earned and 1 or DISABLED_GREY
+	card.LevelSquare:SetSize(LEVEL_SQUARE_ATLAS, LEVEL_SQUARE_ATLAS)
+	card.Icon:SetDesaturated(not earned)
+	card.Level:SetTextColor(shade, shade, shade)
+	card.RewardName:SetTextColor(shade, shade, shade)
+	card.EarnedCheckmark:SetShown(earned)
+end
+
 -- The Legacy window (Blizzard_LegacySystem.xml:5, 920 by 575) on its reward track page.
 function build.legacy(env, B)
 	local f = Window(B, "LegacySystemFrame", nil, 920, 575, "Legacy")
@@ -2100,8 +2151,8 @@ function build.legacy(env, B)
 	track.Icon = Colour(B, track, "ARTWORK", 0.2, 0.18, 0.12, 1)
 	track.Icon:SetSize(64, 64)
 	Anchor(track.Icon, track, "TOP", 0, -50)
-	track.Points = Text(B.text(track), "1,240", "CENTER", track.Icon, "CENTER", 0, -10)
-	track.PointsLabel = Text(B.text(track), "Legacy points", "TOP", track.Icon, "BOTTOM", 0, 0)
+	track.Points = Text(B.text(track), tostring(LEGACY_POINTS), "CENTER", track.Icon, "CENTER", 0, -10)
+	track.PointsLabel = Text(B.text(track), "Legacy Points", "TOP", track.Icon, "BOTTOM", 0, 0)
 	track.ProgressBarBackground = B.texture(track)
 	track.ProgressBarBackground:SetSize(850, 12)
 	track.ProgressBarBackground:SetPoint("TOP", track.PointsLabel, "BOTTOM", 0, -55)
@@ -2114,15 +2165,22 @@ function build.legacy(env, B)
 	bar.ProgressBarFrame = B.texture(bar, "OVERLAY")
 	-- SetupProgressDetails (Blizzard_LegacyRewardTrack.lua:234) never writes the bar's text, so it stays empty.
 	bar.Text = Text(B.text(bar), "", "CENTER", bar)
+	-- The progress frame is hidden in XML (Blizzard_LegacyRewardTrack.xml:120 at 9dc84f0) until the page sets it up.
 	local progress = B.frame("Frame", track)
 	track.LegacyRewardProgressFrame = progress
+	progress:Hide()
 	progress:SetSize(849, 270)
 	progress:SetPoint("TOP", bar, "BOTTOM", 0, 2)
 	progress.ClipFrame = B.frame("Frame", progress)
 	progress.ClipFrame:SetAllPoints(progress)
+	-- The track's pool (CreateFramePool, RewardTrackTemplates.lua 23 at 9dc84f0) makes a card only when Init acquires one
+	-- and none is free (ObjectPoolBaseMixin:Acquire, Blizzard_SharedXMLBase/Pools.lua 41 to 50), so the clip frame holds
+	-- no card before the first Init. A card's art comes from its XML template, so it starts drawn.
 	local cards = {}
-	for i, name in ipairs({ "Tabard of the Legacy", "Riding Crocolisk", "Title: Enduring", "Bag of Relics" }) do
+	local function NewCard(i)
+		local reward = LEGACY_REWARDS[i]
 		local card = B.frame("Frame", progress.ClipFrame)
+		card.level = reward.level
 		card:SetSize(216, 241)
 		card:SetPoint("TOPLEFT", progress.ClipFrame, "TOPLEFT", 4 + (i - 1) * 211, -24)
 		card.RewardCardBG = Colour(B, card, "BACKGROUND", 0.08, 0.09, 0.1, 0.9)
@@ -2136,28 +2194,56 @@ function build.legacy(env, B)
 		card.IconBorder = Colour(B, card, "OVERLAY", 0.6, 0.5, 0.3, 0.6)
 		card.IconBorder:SetSize(80, 80)
 		card.IconBorder:SetPoint("CENTER", card.Icon, "CENTER")
+		-- The template gives the level square a top anchor and no size (Blizzard_LegacyRewardTrack.xml:39-43); Refresh sizes it.
 		card.LevelSquare = Colour(B, card, "OVERLAY", 0.5, 0.42, 0.25, 1)
-		card.LevelSquare:SetSize(36, 36)
 		card.LevelSquare:SetPoint("TOP", card, "TOP", 0, 18)
-		card.Level = Text(B.text(card), tostring(i + 1), "CENTER", card.LevelSquare, "CENTER", 0, 0)
+		card.Level = Text(B.text(card), tostring(reward.level), "CENTER", card.LevelSquare, "CENTER", 0, 0)
 		card.EarnedCheckmark = B.texture(card, "OVERLAY")
-		card.EarnedCheckmark:SetShown(i <= 2)
-		card.RewardName = Text(B.text(card), name, "TOP", card.IconBorder, "BOTTOM", 0, -10)
+		card.EarnedCheckmark:SetAtlas("worldquest-tracker-checkmark")
+		card.EarnedCheckmark:SetSize(40, 35)
+		card.EarnedCheckmark:SetPoint("TOPRIGHT", card, "TOPRIGHT", -20, -15)
+		card.RewardName = Text(B.text(card), reward.name, "TOP", card.IconBorder, "BOTTOM", 0, -10)
 		card.RewardName:SetWidth(120)
 		card.Textures = { card.RewardCardBG, card.Highlight, card.Icon, card.LevelSquare, card.EarnedCheckmark, card.IconBorder }
-		cards[i] = card
+		card.Refresh = RefreshRewardCard
+		XmlDrawn(card)
+		return card
 	end
-	function progress.GetElements()
-		return cards
+	-- RewardTrackFrameMixin:Init (RewardTrackTemplates.lua 34 to 55 at 9dc84f0) releases every card, then acquires and
+	-- shows one per reward; until the first Init, GetElements answers nil. progress.stock is how many cards Init hands
+	-- out, so a test can keep the last one back for a later Init.
+	progress.stock = #LEGACY_REWARDS
+	function progress.GetElements(self)
+		return self.Elements
 	end
-	function progress.Init() end
+	function progress.Init(self)
+		self.Elements = {}
+		for _, card in ipairs(cards) do
+			card:Hide()
+		end
+		for i = 1, self.stock do
+			cards[i] = cards[i] or NewCard(i)
+			cards[i]:Show()
+			self.Elements[i] = cards[i]
+		end
+	end
+	-- LegacyRewardTrackPageMixin:OnShow (Blizzard_LegacyRewardTrack.lua:18 at 9dc84f0) refreshes the page: SetupRewardTrack
+	-- (:35) calls Init while the progress frame is still hidden and then shows it, and selecting a level runs
+	-- OnTrackUpdate (:128), which refreshes each card at the player's points.
+	track:SetScript("OnShow", function()
+		progress:Init()
+		progress:Show()
+		for _, card in ipairs(progress:GetElements()) do
+			card:Refresh(LEGACY_POINTS, LEGACY_POINTS, false)
+		end
+	end)
 	local challenges = B.frame("Frame", f)
 	f.ChallengesPage = challenges
 	challenges:Hide()
 	challenges.Background = B.texture(challenges, "BACKGROUND")
 	challenges.CategoryList = B.frame("Frame", challenges)
 	challenges.CategoryList.FilterDropdown = Dropdown(B, challenges.CategoryList, "All", 100)
-	challenges.CategoryList.SearchBox = EditBox(B, challenges.CategoryList, "", 100)
+	challenges.CategoryList.SearchBox = SearchBox(B, challenges.CategoryList, 100)
 	challenges.CategoryList.ScrollBar = ScrollBar(B, challenges.CategoryList)
 	challenges.DetailPane = B.frame("Frame", challenges)
 	challenges.DetailPane.ScrollBar = ScrollBar(B, challenges.DetailPane)
@@ -2184,10 +2270,11 @@ function build.legacy(env, B)
 	tree.VerticalDivider = B.frame("Frame", tree)
 	tree.LegacyTreeTraitPanel = B.frame("Frame", tree)
 	tree.LegacyTreeTraitPanel.ApplyButton = Button(B, tree.LegacyTreeTraitPanel, "Apply", 80)
-	tree.LegacyTreeTraitPanel.SearchBox = EditBox(B, tree.LegacyTreeTraitPanel, "", 100)
+	tree.LegacyTreeTraitPanel.SearchBox = SearchBox(B, tree.LegacyTreeTraitPanel, 100)
 	tree.LegacyTreePointSummary = B.frame("Frame", tree)
 	tree.LegacyTreePointSummary.Border = B.texture(tree.LegacyTreePointSummary)
 	tree.LegacyTreePointSummary.AvailablePointsLabel = B.text(tree.LegacyTreePointSummary)
+	XmlDrawn(f)
 	return f, { bounds = { f, f.Tabs[1] } }
 end
 

@@ -673,11 +673,24 @@ local function PaintButtonMaterial(parts)
 	W().Tint(parts.topLine, "medTopLine")
 end
 
+local function DrawInView(texture)
+	local visible = texture:IsVisible()
+	if not W().IsSecret(visible) and visible then
+		W().ReanchorRegion(texture)
+	end
+end
+
 function Skin.SetButtonMaterial(on)
 	Skin.buttonMaterial = W().IsSecret(on) or on ~= false
 	for frame in pairs(watched) do
 		local parts = ns.Safe.Side(frame).skin
-		if parts and parts.kinds.Button then Restyle(parts) end
+		if parts and parts.kinds.Button then
+			Restyle(parts)
+			if W().MayMove(parts.backdrop) then
+				DrawInView(parts.material)
+				DrawInView(parts.topLine)
+			end
+		end
 	end
 end
 

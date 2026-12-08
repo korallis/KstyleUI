@@ -2831,7 +2831,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Skins.<key>`.
 | `mail.qualityRims` | toggle | `true` | `true` or `false` | Quality rims | Rings each item in the item's quality colour. |
 | `merchant.qualityRims` | toggle | `true` | `true` or `false` | Quality rims | Rings each item in the item's quality colour. |
 | `professions.qualityRims` | toggle | `true` | `true` or `false` | Quality rims | Rings each item in the item's quality colour. |
-| `legacy.pageArt` | toggle | `false` | `true` or `false` | Page art | Shows Blizzard's art behind the Legacy pages instead of plain glass. |
+| `legacy.pageArt` | toggle | `false` | `true` or `false` | Page art | Shows Blizzard's art behind the Legacy pages instead of a plain dark panel. |
 | `loot.qualityBorders` | toggle | `true` | `true` or `false` | Quality borders | Colours each loot icon's border by its item's quality. |
 | `loot.qualityFrom` | dropdown | `2` | `0` Poor and better, `1` Common and better, `2` Uncommon and better, `3` Rare and better, `4` Epic and better | Colour borders from | The lowest item quality that colours a border. |
 | `lootRolls.qualityBorders` | toggle | `true` | `true` or `false` | Quality borders | Colours each roll's item border by its quality. |
