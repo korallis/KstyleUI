@@ -172,7 +172,8 @@ do
 	local me = saved.characters["Lordaeron-Valerin"]
 	assert(saved.version == Alts.VERSION and Alts.VERSION >= 2, "the store carries the version that added the item catalogue")
 	local potion = me.items and me.items[POTION]
-	assert(type(potion) == "table" and potion.icon == 134829 and potion.quality == 1 and potion.cat == "consumables" and potion.name == "Minor Healing Potion", "the scan keeps each item's icon, quality, category and name")
+	assert(type(potion) == "table" and potion.icon == 134829 and potion.quality == 1 and potion.name == "Minor Healing Potion", "the scan keeps each item's icon, quality and name")
+	assert(potion.cat == nil, "and no category: a saved view sorts the items by the categories in force as it shows them")
 	assert(me.free == 24 - 4 and me.total == 24, "and the bags' free and total slots, got " .. tostring(me.free) .. "/" .. tostring(me.total))
 	assert(type(me.money) == "number", "and the character's money")
 	B.Put(env, 0, 2, nil)
@@ -180,7 +181,7 @@ do
 	assert(me.items[SWORD] == nil, "an item that leaves the bags leaves the catalogue")
 	env.SetBank(true)
 	Run(env)
-	assert(me.items[1001] and me.items[1001].cat == "equipment", "the bank's items join the catalogue")
+	assert(me.items[1001] and me.items[1001].name == "Nightslayer Cover", "the bank's items join the catalogue")
 	assert(me.bankFree == 24 - 2 and me.bankTotal == 24, "with the bank's free and total slots")
 	env.SetBank(false)
 	Run(env)

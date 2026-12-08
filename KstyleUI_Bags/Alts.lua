@@ -10,7 +10,7 @@ local Alts = {}
 ns.Alts = Alts
 
 Alts.SECTION = "inventory"
-Alts.VERSION = 2
+Alts.VERSION = 3
 Alts.FORGET_AFTER = 60 * 24 * 60 * 60
 Alts.MAX_LINES = 8
 local SCAN_DELAY = 0.5
@@ -29,6 +29,24 @@ local function Now()
 	return type(time) == "function" and Plain(time(), "number") or 0
 end
 
+local function SellValueFromCategory(characters)
+	local builtin = {}
+	for _, category in ipairs(Data.CATEGORIES) do
+		builtin[category.key] = true
+	end
+	for _, character in pairs(characters) do
+		local items = type(character) == "table" and character.items
+		for _, item in pairs(type(items) == "table" and items or {}) do
+			if type(item) == "table" then
+				if Plain(item.quality, "number") == 0 and builtin[item.cat] and item.cat ~= "junk" then
+					item.noValue = true
+				end
+				item.cat = nil
+			end
+		end
+	end
+end
+
 local function Table()
 	local account = K.Store.Account()
 	local saved = account[Alts.SECTION]
@@ -36,10 +54,13 @@ local function Table()
 		saved = {}
 		account[Alts.SECTION] = saved
 	end
-	saved.version = Alts.VERSION
 	if type(saved.characters) ~= "table" then
 		saved.characters = {}
 	end
+	if (Plain(saved.version, "number") or Alts.VERSION) < 3 then
+		SellValueFromCategory(saved.characters)
+	end
+	saved.version = Alts.VERSION
 	if type(saved.warband) ~= "table" then
 		saved.warband = {}
 	end
@@ -101,7 +122,9 @@ local function Describe(items, id, record)
 	entry.icon = Plain(record.icon, "number") or entry.icon
 	entry.quality = Plain(record.quality, "number") or entry.quality
 	entry.name = Plain(record.name, "string") or entry.name
-	entry.cat = Plain(Data.Category(record), "string") or entry.cat
+	entry.noValue = record.noValue or nil
+	entry.bound = record.bound or nil
+	entry.level = Data.ItemLevel(record) or entry.level
 end
 
 local function Count(bags, into, items)
@@ -257,8 +280,12 @@ local function Entries(counts, items, rank)
 	for id, count in pairs(counts) do
 		local entry = type(items) == "table" and items[id] or nil
 		if type(entry) == "table" and Plain(count, "number") then
-			local cat = rank[entry.cat] and entry.cat or Data.BuiltinCategory({ itemID = id, junk = Data.IsJunk(entry) })
-			list[#list + 1] = { id = id, count = count, icon = entry.icon, quality = entry.quality, name = entry.name, cat = cat, rank = rank[cat] }
+			local item = { id = id, count = count, icon = entry.icon, quality = entry.quality, name = entry.name, bound = entry.bound, level = entry.level }
+			local record = Data.SavedRecord(item)
+			record.junk = Data.IsJunk(entry)
+			item.cat = Data.Category(record)
+			item.rank = rank[item.cat]
+			list[#list + 1] = item
 		end
 	end
 	sort(list, function(a, b)
