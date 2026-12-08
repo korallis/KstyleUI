@@ -190,7 +190,7 @@ function Settings.Schema()
 		{
 			type = "toggle", key = "clearLanesFrames", label = L["Keep combat text clear"],
 			help = L["Starts numbers on the target frame above it, so they never cover its name, health or cast bar."],
-			showWhen = function() return not Medallions() end,
+			showWhen = function(settings) return not Medallions() and settings.units.target == true end,
 		},
 		{
 			type = "dropdown", key = "style", label = L["Animation"],

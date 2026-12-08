@@ -108,6 +108,27 @@ for _, style in ipairs({ "medallions", "frames" }) do
 	})
 end
 
+-- Under Frames, Keep combat text clear moves only the target frame's numbers (Display.lua), so with Where numbers
+-- show > Target frame off its row hides and no value written to it changes anything (Codex round 2 #14). Under
+-- Medallions the row also lifts your own numbers' field (Core/Setup/Layouts.lua), so it stays and acts there.
+local WANT = { medallions = { clearLanes = "shown", clearLanesFrames = "hidden" }, frames = { clearLanes = "hidden", clearLanesFrames = "hidden" } }
+local hidden = {}
+for _, style in ipairs({ "medallions", "frames" }) do
+	for _, result in ipairs(Effect.Exact({
+		module = MODULE, label = "Combat text under " .. style .. ", Target frame off", boot = Boot, show = Show, observe = Observe,
+		profile = { HudStyle = { style = style }, CombatText = { combat = true, power = true, calmNumbers = false, units = { target = false } } },
+		control = "healColor", keys = { "clearLanes", "clearLanesFrames" },
+	})) do
+		results[#results + 1] = result
+		for _, verdict in ipairs(result.rows) do
+			local want = WANT[style][verdict.key]
+			if verdict.shown ~= want then hidden[#hidden + 1] = result.label .. ": " .. verdict.key .. " is " .. verdict.shown .. ", not " .. want end
+		end
+	end
+end
+
 Effect.Print(results)
-Effect.Assert(results, Effect.Covered(results, CANDIDATES))
+local problems = Effect.Covered(results, CANDIDATES)
+for _, text in ipairs(hidden) do problems[#problems + 1] = text end
+Effect.Assert(results, problems)
 print("combat text settings effect ok")
