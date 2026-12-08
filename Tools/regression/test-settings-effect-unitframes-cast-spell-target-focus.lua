@@ -1,0 +1,2 @@
+-- test-settings-effect-unitframes-cast-spell-target-focus.lua: on the focus cast bar, the spell target size, colour, X and Y rows change the spell target's own text a player sees while the focus casts at someone, with cast targets and interrupts on and off, and on in the settings window's live preview, as test-settings-effect-unitframes-cast-spell-target.lua checks the target.
+assert(loadfile("Tools/regression/test-settings-effect-unitframes-cast-spell-target.lua"))("focus")
