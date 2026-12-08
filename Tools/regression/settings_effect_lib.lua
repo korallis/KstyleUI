@@ -123,7 +123,7 @@ end
 --     by SetAlpha or a colour or vertex alpha of 0, is left out and credits nothing: a fully transparent texture does
 --     not make its holder drawn;
 --   empty regions: a font string whose text colour alpha is 0, a texture sized 0 wide or 0 high where its anchors do
---     not span that edge pair, and a texture the addon laid with no file, atlas or colour draw nothing (Empty); a
+--     not span that edge pair, and a texture whose file or atlas was cleared with no colour draw nothing (Empty); a
 --     secret alpha, size or file reads as drawn;
 --   unplaced: a frame or region the game gives no rect is left out: an unnamed frame the addon made and never
 --     anchored, such as an event frame made on first use, a texture or text the addon laid and never anchored, and
@@ -272,17 +272,18 @@ end
 
 -- Empty(env, region) -> true for a region the game draws nothing of whatever its alpha and place: a font string whose
 -- text colour alpha is 0, a texture its width or height sets to 0 where its anchors do not span that edge pair, and a
--- texture the addon laid that holds no file, atlas or colour (one a stub or test env laid stands in for one whose
--- file Blizzard's XML gives).
+-- texture whose file or atlas was last set to nothing and that holds no colour. A texture never given a file stays
+-- drawn: the engine fills such textures with no Lua call the stubs see (SetPortraitTexture, an aura button's icon).
 local function Empty(env, region)
 	local state = region._state
 	if region._type == "FontString" then return state.TextColor ~= nil and Zero(env, state.TextColor[4]) end
 	if region._type ~= "Texture" then return false end
 	local wide, tall = Spans(region._points)
 	if (not wide and Zero(env, rawget(region, "_width"))) or (not tall and Zero(env, rawget(region, "_height"))) then return true end
-	if not rawget(region, "_madeByAddon") or state.ColorTexture then return false end
+	if state.ColorTexture then return false end
 	local file, atlas = state.Texture, state.Atlas
-	return not (file and file[1] ~= nil and file[1] ~= "") and not (atlas and atlas[1] ~= nil and atlas[1] ~= "")
+	local cleared = (file and (file[1] == nil or file[1] == "")) or (atlas and (atlas[1] == nil or atlas[1] == ""))
+	return cleared and true or false
 end
 
 local function Unseen(object)

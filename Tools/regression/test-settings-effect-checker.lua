@@ -1,4 +1,4 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, or a texture the addon gave nothing to draw, and certifies the same rows once they draw.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, or a texture whose file was cleared, and certifies the same rows once they draw.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
@@ -215,7 +215,8 @@ local function Masked(shown, path)
 	end
 end
 -- Inked(alpha, size) dresses a holder with a text in a font of size whose text colour alpha is alpha; Sized(width) one
--- with a white texture width wide; Unfilled(size) one with a texture a test env laid, given no file, size wide.
+-- with a white texture width wide; Unfilled(size) one with a texture given no file, size wide, which the engine may
+-- fill with no Lua call (a portrait, an aura icon), and Cleared(size) one whose file was cleared.
 local function Inked(alpha, size)
 	return function(env, holder)
 		local text = holder:CreateFontString(nil, "OVERLAY")
@@ -240,12 +241,21 @@ local function Unfilled(size)
 		texture:SetSize(size, size)
 	end
 end
+local function Cleared(size)
+	return function(_, holder)
+		local texture = holder:CreateTexture(nil, "ARTWORK")
+		texture:SetPoint("CENTER", holder, "CENTER")
+		texture:SetSize(size, size)
+		texture:SetTexture(nil)
+	end
+end
 local PAIRS = {
 	{ "a text whose colour alpha is secret, in a larger font", Inked("secret", 20), Inked("secret", 12), true },
 	{ "a text whose colour alpha is 0, in a larger font", Inked(0, 20), Inked(0, 12), false },
 	{ "a 0-wide texture against one 10 wide", Sized(0), Sized(10), true },
 	{ "a texture of secret width, its height alone changed", Sized("secret"), Sized(10), true },
-	{ "a texture a test env laid with no file, resized", Unfilled(20), Unfilled(10), true },
+	{ "a texture never given a file, resized", Unfilled(20), Unfilled(10), true },
+	{ "a texture whose file was cleared, resized", Cleared(20), Cleared(10), false },
 	{ "a texture the addon laid with no anchor, recoloured", Stray(LaidByAddon, 0.5), Stray(LaidByAddon, 1), false },
 	{ "a texture a test env laid with no anchor, recoloured", Stray(LaidByEnv, 0.5), Stray(LaidByEnv, 1), true },
 	{ "a mask over a hidden texture, redrawn", Masked(false, "Dot.png"), Masked(false, "Ring.png"), false },
@@ -294,8 +304,8 @@ local PROBE = "EffectProbe"
 -- cooldown's swipe, plaqueOffset moves an empty named frame the addon made and pulseOffset an empty frame that holds an
 -- animation; in the filled probe each texture is opaque, the cooldown runs and each frame holds a texture. clearTint
 -- recolours a texture whose colour alpha is 0, vertexTint one whose vertex alpha is 0, inkSize sizes a text whose text
--- colour alpha is 0, flatTint recolours a texture sized 0 x 0 and bareSize sizes a texture the addon laid and gave
--- nothing to draw; filled gives each an alpha of 1, a size, or a colour. filled makes each one draw.
+-- colour alpha is 0, flatTint recolours a texture sized 0 x 0 and bareSize sizes a texture whose file was cleared;
+-- filled gives each an alpha of 1, a size, or a colour. filled makes each one draw.
 local function Probe(filled)
 	return function(saved)
 		local env, K = W.New({ saved = saved, setup = function(e) e.SetCallLog(false) end })
@@ -392,7 +402,7 @@ local function Probe(filled)
 		flat:SetSize(filled and 10 or 0, filled and 10 or 0)
 		local unfilled = AddonLaid(box, nil, "ARTWORK")
 		unfilled:SetPoint("RIGHT", box, "RIGHT", -2, 0)
-		if filled then unfilled:SetColorTexture(1, 1, 1, 1) end
+		if filled then unfilled:SetColorTexture(1, 1, 1, 1) else unfilled:SetTexture(nil) end
 		local quiet = env.CreateFrame("Cooldown", nil, box)
 		quiet:SetAllPoints(box)
 		quiet:SetCooldown(1, 30)
