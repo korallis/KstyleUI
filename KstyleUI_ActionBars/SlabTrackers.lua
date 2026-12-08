@@ -115,8 +115,8 @@ function Trackers.Register(class, rows, hooks)
 	end
 end
 
-function Trackers.Drawn()
-	return state.form ~= nil
+function Trackers.Row()
+	return state.form ~= nil and state.form == state.forms.row
 end
 
 function Trackers.Has(key)

@@ -767,7 +767,7 @@ local function CrestBuilt(settings)
 end
 
 local function JewelsBuilt(settings)
-	return CrestBuilt(settings) and ns.SlabJewels.Jeweled(ns.class)
+	return ns.Slab.Pieces(settings) and ns.SlabJewels.Jeweled(ns.class)
 end
 
 local function Crest(key, label, help)
@@ -897,7 +897,7 @@ local function TextOutlined(key)
 end
 
 local function RailShown(settings)
-	return settings.crestRail ~= false and ns.SlabRail.data ~= nil and CrestBuilt(settings)
+	return settings.crestRail ~= false and ns.SlabRail.data ~= nil and ns.Slab.Pieces(settings)
 end
 
 local function EditOptions()
@@ -951,7 +951,7 @@ function ns.Schema()
 		{ type = "dropdown", key = "crestRailSeat4", label = string.format(L["Rail seat %d"], 4), help = L["The known ability this seat of the cooldown rail shows; Tree's choice follows your talents."],
 			showWhen = RailShown, options = function() return ns.SlabRail.Choices() end },
 		{ type = "toggle", key = "crestEmber", label = L["Expiring ember"], help = L["Turns the last fifth of the crest's timer rings and cooldown sigils amber and the last twelfth red."],
-			showWhen = function(settings) return CrestBuilt(settings) or ns.SlabTrackers.Drawn() end },
+			showWhen = function(settings) return ns.Slab.Pieces(settings) or ns.SlabTrackers.Row() end },
 		{ type = "note", label = L["Type /kb to hover a button and press a key to bind it. Save for your account or this character, or Discard your changes."] },
 		{ type = "header", label = L["Tray"], showWhen = function() return K.HudStyle.Current() ~= "medallions" end },
 		{ type = "toggle", key = "useTray", label = L["Use the tray"], help = L["Frames bars 1 and 2 in their HUD tray. Off frees the bars and removes the tray's button sizing."], showWhen = function() return K.HudStyle.Current() ~= "medallions" end },

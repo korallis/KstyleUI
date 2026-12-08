@@ -817,10 +817,22 @@ function Layouts.SlabJoined(saved)
 	return saved.slab ~= false
 end
 
+local function BarOn(bar)
+	return type(bar) ~= "table" or bar.enabled ~= false
+end
+
+function Layouts.CrestFlanked(saved)
+	return BarOn(saved.bar1) or BarOn(saved.bar2)
+end
+
+function Layouts.CrestBuilt(saved)
+	return saved.crest ~= false and Layouts.CrestFlanked(saved)
+end
+
 function Layouts.CrestFree(saved)
 	if not (ns.Store.IsLoaded() and ns.Store.Defaults("Crest")) then return false end
 	saved = saved or ns.Store.Defaults("ActionBars") and ns.Store.Module("ActionBars") or {}
-	return ns.Store.Module("Crest").placement == "free" and saved.crest ~= false and Layouts.SlabJoined(saved)
+	return ns.Store.Module("Crest").placement == "free" and Layouts.CrestBuilt(saved) and Layouts.SlabJoined(saved)
 end
 
 local COMPACT = { minimal = true, light = true }
@@ -849,7 +861,7 @@ end
 function Layouts.HubGap(class, saved)
 	saved = saved or ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
 	if not Layouts.SlabJoined(saved) then return Layouts.MEDALLIONS_HUB_GAP end
-	if Layouts.CrestFree(saved) or Layouts.CrestLook(saved) == "off" then
+	if Layouts.CrestFree(saved) or not Layouts.CrestBuilt(saved) then
 		return select(4, Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions"))
 	end
 	return Layouts.CrestSide(saved)
@@ -2632,7 +2644,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 	end
 	state.groupHeight = groupHeight + state.hubLift
 	state.slab = Layouts.SlabJoined(bars)
-	state.hub = bars.crest ~= false
+	state.hub = Layouts.CrestBuilt(bars)
 	state.free = Layouts.CrestFree(bars)
 	state.ring = Layouts.MEDALLIONS_RING * Layouts.CrestScale(bars)
 	state.crestY = Layouts.CrestPlace(class, name, bars).y + Layouts.CrestSide(bars) / 2

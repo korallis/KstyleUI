@@ -123,7 +123,8 @@ end
 -- as the control it proves the preview is on screen in this scene.
 local previews = setmetatable({}, { __mode = "k" })
 
-local function ShowWithPreview(env, K)
+-- Previewed(env, K) -> the settings window's preview, made on first use and refreshed as the window does.
+local function Previewed(env, K)
 	local preview = previews[env]
 	if not preview then
 		local parent = env.CreateFrame("Frame", nil, K.Scale.Root())
@@ -132,8 +133,13 @@ local function ShowWithPreview(env, K)
 		preview = K.Options.Preview(MODULE)(parent)
 		previews[env] = preview
 	end
-	Show(env)
 	preview:Refresh()
+	return preview
+end
+
+local function ShowWithPreview(env, K)
+	Show(env)
+	Previewed(env, K)
 end
 
 -- Preview() -> results: Effect.Exact for the bar text rows in the preview of the consumables bar while it is off, under
@@ -144,6 +150,47 @@ function Text.Preview()
 		label = "Bar text in the settings preview of the consumables bar, off, under medallions, Readable countdowns on",
 		profile = { HudStyle = { style = "medallions" }, ActionBars = { readableCountdown = true, editBar = "consumables",
 			consumables = { enabled = false, cooldown = true, hotkey = true, size = 38 } } },
+	})
+end
+
+-- With Action Bars off the page keeps every row and the preview is what they change: it draws the bar being edited as
+-- turning the module on draws it, by the same text rule, so the size rows the slab fixes stay hidden and inert there
+-- too (round 5 review: the preview of an off module drew bar 1's key and countdown at the player's sizes).
+local AB = dofile("Tools/regression/actionbars_env.lua")
+local SAVED_AFTER_51 = 51
+
+-- BootOff(saved) -> env, K: a load whose saved data has Action Bars off, bar 1's keys bound as the game's defaults.
+local function BootOff(saved)
+	saved.version = math.max(saved.version, SAVED_AFTER_51)
+	local env, K = AB.New({ saved = saved, setup = function(e)
+		e.SetCallLog(false)
+		e.GetTime = function() return 100 end
+		for i, key in ipairs(BAR1_KEYS) do e._game.bindings["ACTIONBUTTON" .. i] = { key } end
+	end })
+	env.RunTimers()
+	return env, K
+end
+
+-- ShowOff(env, K): the preview of the off module, with its positive control: on bar 1 it draws the key label and a
+-- running sample countdown the size rows would change.
+local function ShowOff(env, K)
+	local preview = Previewed(env, K)
+	if K.Store.Module(MODULE).editBar == "bar1" then
+		local key, sample = preview.buttons[1].hotkey, preview.buttons[3].cooldown
+		local hidden, set = sample._state.HideCountdownNumbers, sample._state.Cooldown
+		assert(preview:GetAlpha() > 0 and key:IsVisible() and key:GetText() ~= "" and sample:IsVisible() and not (hidden and hidden[1] == true)
+			and set and set[1] + set[2] > env.GetTime(), "positive control: the preview of the off module draws bar 1's key label and a running countdown")
+	end
+end
+
+-- PreviewOff() -> results: Effect.Exact for the bar text rows in the preview of bar 1 while Action Bars is off, under
+-- Medallions with Readable countdowns on and the consumables bar off.
+function Text.PreviewOff()
+	return Effect.Exact({
+		module = MODULE, resolved = true, boot = BootOff, show = ShowOff, control = "editBar", keys = KEYS, values = Values,
+		label = "Bar text in the settings preview of bar 1 with Action Bars off, under medallions, Readable countdowns on",
+		profile = { HudStyle = { style = "medallions" }, ActionBars = { enabled = false, readableCountdown = true, editBar = "bar1",
+			consumables = { enabled = false } } },
 	})
 end
 

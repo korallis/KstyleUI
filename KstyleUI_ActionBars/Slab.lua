@@ -68,11 +68,11 @@ function Slab.CrestOff()
 end
 
 function Slab.Flanked(cfg)
-	return not ns.gamepad and (cfg.bar1.enabled == true or cfg.bar2.enabled == true)
+	return not ns.gamepad and K.Setup.Layouts.CrestFlanked(cfg)
 end
 
 function Slab.Builds(cfg)
-	return K.HudStyle.Current() == STYLE and cfg.crest ~= false and Slab.Flanked(cfg)
+	return K.HudStyle.Current() == STYLE and not ns.gamepad and K.Setup.Layouts.CrestBuilt(cfg)
 end
 
 function Slab.CrestLive()
@@ -94,6 +94,10 @@ end
 local function ReadFlat()
 	local look = Layouts().CrestLook
 	state.flat = look ~= nil and look() == "light"
+end
+
+function Slab.Pieces(cfg)
+	return Slab.Builds(cfg) and Layouts().CrestLook(cfg) ~= "light"
 end
 
 function Slab.Flat()
@@ -138,11 +142,11 @@ function Slab.Spacing(def, cfg)
 	return select(4, Layouts().ActionBarGrid(K.Scale.Aspect(), def.element, cfg))
 end
 
-function Slab.TextRule(bar, cfg)
-	if not (bar and Plain(cfg.size) and cfg.size > 0) then
+function Slab.TextRule(def, cfg, sample)
+	if not (def and Plain(cfg.size) and cfg.size > 0) then
 		return nil
 	end
-	local cell = Grouped(bar.def) and bar.buttons[1] and bar.buttons[1].opts.size or cfg.size
+	local cell = Grouped(def) and sample and sample.opts.size or cfg.size
 	local fit = cell / cfg.size
 	return {
 		readable = ns.Config("readableCountdown"),

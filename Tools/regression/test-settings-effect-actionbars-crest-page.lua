@@ -1,4 +1,4 @@
--- test-settings-effect-actionbars-crest-page.lua: the Crest page follows whether the slab builds a crest (Slab.Builds), as the crest's rows on the Action Bars page do. With bars 1 and 2 off no crest is built: Show the crest stays on the page, greyed under a note that names the bars to turn on, every other row of the page hides, and no value written to any of them changes the screen; on the Action Bars page Show the crest and Join bars 1 and 2 in the slab hide with the bars' other rows. With bar 1 alone the crest is built apart and the rows show again, enabled, with Where the rail sits acting.
+-- test-settings-effect-actionbars-crest-page.lua: the Crest page follows whether the slab builds a crest (Slab.Builds), as the crest's rows on the Action Bars page do. With bars 1 and 2 off no crest is built: Show the crest stays on the page, greyed under a note that names the bars to turn on, every other row of the page hides, and no value written to any of them changes the screen; on the Action Bars page Show the crest and Join bars 1 and 2 in the slab hide with the bars' other rows. With bar 1 alone the crest is built apart and the rows show again, enabled, with Where the rail sits acting. The real settings window, left open, follows a switch to a gamepad and back at once.
 local R = dofile("Tools/regression/ranged_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
@@ -6,14 +6,15 @@ local KNOWN = { 12042, 12043, 12051, 11129, 11958, 12472, 2136, 11113, 120, 1142
 local BAR2_ON_BY_DEFAULT = 11
 local NOTE = "Turn on bar 1 or bar 2 to change the crest; while a gamepad is active, the bars and crest stay hidden."
 
--- Boot(saved) -> env, K: an Arcane mage logs in and fights once, as the rail tests boot. A first load's profile is read
--- as saved by a version that has bar 2 on by default: a profile with no version runs every migration, and migration 11
--- drops bar 2's off as that old default.
-local function Boot(saved)
+-- Boot(saved, before) -> env, K: an Arcane mage logs in and fights once, as the rail tests boot. A first load's profile
+-- is read as saved by a version that has bar 2 on by default: a profile with no version runs every migration, and
+-- migration 11 drops bar 2's off as that old default. before(env), when given, runs before the module is enabled.
+local function Boot(saved, before)
 	saved.version = math.max(saved.version, BAR2_ON_BY_DEFAULT)
 	local env, K = R.New("MAGE", { known = KNOWN, tree = 1, trinket = true, saved = saved, before = function(e)
 		e.SetCallLog(false)
 		e.C_Spell.GetSpellName = function(id) return "Spell " .. id end
+		if before then before(e) end
 	end })
 	env.SetCombat(true)
 	env.RunTimers()
@@ -101,7 +102,81 @@ end
 if NoteShown(K) then Problem(alone, "the note to turn on a bar shows while bar 1 is on") end
 alone.env, alone.K = nil, nil
 
-local results = { off, alone }
+-- The real settings window, left open, follows the input style at once. A gamepad hides KstyleUI's bars
+-- (Slab.Flanked), so the Crest page greys Show the crest under its note and hides its other rows, and gives them back
+-- on the keyboard; under Frames the crest trackers' row hides with the stance bar (SlabTrackers.Drawn), so Expiring
+-- ember leaves the Action Bars page and comes back (round 4 review M3: the open page kept its old rows).
+local O = dofile("Tools/regression/options_env.lua")
+local Load = dofile("Tools/regression/load_files.lua")
+local W = dofile("Tools/regression/actionbars_env.lua").W
+
+-- Open(style, page) -> view: a load under that HUD style with the settings window open on page; view reads what the
+-- window draws and switches the input style as the client does (INPUT_DEVICE_INTERFACE_TRANSITION).
+local function Open(style, page)
+	local env, K = Boot(Effect.FreshSaved({ HudStyle = { style = style } }), function(e)
+		e.C_AddOns.LoadAddOn = function(name)
+			if name == "KstyleUI_Options" and not e._addons[name] then Load(O.Files(), e) end
+			return true
+		end
+	end)
+	assert(K.Options.Open(page), "the settings window opens on " .. page)
+	local window = env._addons.KstyleUI_Options.Window
+	local function Settle()
+		env.RunTimers()
+		W.Settle(env)
+		env.RunTimers()
+	end
+	Settle()
+	local view = { K = K }
+	function view.Drawn(module, key)
+		for _, item in ipairs(window.State().items) do
+			if item.module == module and item.key == key then return true end
+		end
+		return false
+	end
+	function view.Note(label)
+		for _, item in ipairs(window.State().items) do
+			if item.kind == "note" and item.label == label then return true end
+		end
+		return false
+	end
+	function view.Enabled(key)
+		for _, row in ipairs(window.Parts().content.rows) do
+			if row:IsShown() and row.item and row.item.key == key then return row.controls[row.item.kind]:IsEnabled() ~= false end
+		end
+		return nil
+	end
+	function view.Input(gamepad)
+		local styles = env.Enum.InputDeviceInterfaceType
+		env._game.style = gamepad and styles.Gamepad or styles.Mkb
+		env.FireEvent("INPUT_DEVICE_INTERFACE_TRANSITION")
+		Settle()
+	end
+	return view
+end
+
+local window = { label = "the settings window left open", problems = {}, rows = {}, keys = {} }
+local function Expect(fact, text) if not fact then Problem(window, text) end end
+local OTHERS = { "placement", "centrepiece", "rail", "show.crestRail", "show.crestPower" }
+local page = Open("medallions", "Crest")
+local note = page.K.L[NOTE]
+Expect(page.Enabled("look") == true and not page.Note(note), "positive control: on the keyboard the Crest page draws Show the crest enabled and no note")
+for _, key in ipairs(OTHERS) do Expect(page.Drawn("Crest", key), "positive control: on the keyboard the Crest page draws " .. key) end
+page.Input(true)
+Expect(page.Enabled("look") == false, "on a gamepad Show the crest is not greyed on the open Crest page")
+Expect(page.Note(note), "on a gamepad the open Crest page draws no note naming the bars")
+for _, key in ipairs(OTHERS) do Expect(not page.Drawn("Crest", key), "on a gamepad the open Crest page still draws " .. key) end
+page.Input(false)
+Expect(page.Enabled("look") == true and not page.Note(note), "back on the keyboard the open Crest page keeps Show the crest greyed or its note")
+for _, key in ipairs(OTHERS) do Expect(page.Drawn("Crest", key), "back on the keyboard the open Crest page does not draw " .. key) end
+local bars = Open("frames", "ActionBars")
+Expect(bars.Drawn("ActionBars", "crestEmber"), "positive control: under Frames the Action Bars page draws Expiring ember for the trackers' row")
+bars.Input(true)
+Expect(not bars.Drawn("ActionBars", "crestEmber"), "on a gamepad the open Action Bars page still draws Expiring ember with no trackers' row")
+bars.Input(false)
+Expect(bars.Drawn("ActionBars", "crestEmber"), "back on the keyboard the open Action Bars page does not draw Expiring ember")
+
+local results = { off, alone, window }
 Effect.Print(results)
 Effect.Assert(results)
 print("test-settings-effect-actionbars-crest-page: ok")
