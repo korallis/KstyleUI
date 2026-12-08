@@ -669,7 +669,10 @@ function Skin.SetButtonMaterial(on)
 	Skin.buttonMaterial = W().IsSecret(on) or on ~= false
 	for frame in pairs(watched) do
 		local parts = ns.Safe.Side(frame).skin
-		if parts and parts.kinds.Button then Restyle(parts) end
+		if parts and parts.kinds.Button then
+			Restyle(parts)
+			W().ReanchorWhenMovable(parts.backdrop)
+		end
 	end
 end
 
