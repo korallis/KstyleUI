@@ -1,4 +1,4 @@
--- test-settings-effect-groupframes-class-first-rows.lua: Sort by class first, Sort by class first in, the class order, Own party class order and the party class order show and take input only where they can change the frames' order, measured by live writes on a party and a raid of ten under every Sort by; Sort by class first greys only while on, so a player is never kept from switching it on.
+-- test-settings-effect-groupframes-class-first-rows.lua: Sort by class first, Sort by class first in, the class order, Own party class order and the party class order show and take input only where they can change the frames' order, measured by live writes on a party and a raid of ten under every Sort by and scope; Sort by class first greys, in either value, unless Sort by class first in names a kind that would sort, and the scope row shows while that alone greys it, so a player can pick a scope that sorts and then switch class first on (Codex round 2 #9).
 local E = dofile("Tools/regression/groupframes_effect_env.lua")
 local Effect = E.Effect
 
@@ -98,10 +98,14 @@ for _, partySort in ipairs(Sorted(PARTY_SORTS)) do
 					saved.sort.classFirstIn, saved.sort.classFirst, saved.sort.partyOwn = target, first, own
 					local context = ("party %s, raid %s, class first %s in %s, own party order %s"):format(partySort, raidSort, tostring(first), target, tostring(own))
 					local p, r = For(party[partySort], "party", target), For(raid[raidSort], "raid", target)
-					-- Greyed by what the sorts allow, never by its own value: a row that greys only in the value just written
-					-- cannot be written back (Codex round 1 #22, both kinds sorted by Role).
-					Want("sort.classFirst", anyTarget and "shown" or "disabled", context)
-					Want("sort.classFirstIn", not first and "hidden" or anyTarget and "shown" or "disabled", context)
+					-- Greyed unless switching it on reorders a kind the saved scope names, never by its own value: a row that
+					-- greys only in the value just written cannot be written back (Codex round 1 #22), and one that a scope
+					-- leaving out every kind that can sort lets switch on sorts nothing (Codex round 2 #9).
+					Want("sort.classFirst", (p.first or r.first) and "shown" or "disabled", context)
+					-- The scope shows while class first is on, and while the scope alone greys class first, so a scope that
+					-- sorts can be picked; it greys while no scope sorts.
+					local scoped = first or not (p.first or r.first) and anyTarget
+					Want("sort.classFirstIn", not scoped and "hidden" or anyTarget and "shown" or "disabled", context)
 					local order = first and (p.first and not own or r.other) or raid[raidSort].other
 					for i = 1, #E.CLASSES do Want("sort.class" .. i, order and "shown" or "hidden", context) end
 					local ownActs = first and p.other
@@ -114,6 +118,32 @@ for _, partySort in ipairs(Sorted(PARTY_SORTS)) do
 	end
 end
 assert(checked == 144, "positive control: " .. checked .. " of 144 settings checked")
+
+-- Through the settings control, with each kind able to sort on its own: a scope naming only the other kind greys class
+-- first and leaves the scope row to pick, picking the kind's own scope lets class first switch on, which reorders that
+-- kind, and switching it off restores the order (Codex round 2 #9).
+local function Journey(load, kit, kind, own, other)
+	local entries = {}
+	for _, entry in ipairs(Effect.Rows(kit, MODULE)) do entries[entry.row.key] = entry end
+	local function State(key) return Effect.Shown(kit, MODULE, entries[key]) end
+	Write(load, kit, own[1], own[2])
+	Write(load, kit, other[1], other[2])
+	Write(load, kit, "sort.classFirst", false)
+	local elsewhere = kind == "party" and "RAID" or "PARTY"
+	Write(load, kit, "sort.classFirstIn", elsewhere)
+	local context = kind .. " alone can sort, scope " .. elsewhere .. ": "
+	Expect(State("sort.classFirst") == "disabled", context .. "class first is " .. State("sort.classFirst") .. ", not greyed")
+	Expect(State("sort.classFirstIn") == "shown", context .. "the scope row is " .. State("sort.classFirstIn") .. ", not shown to pick")
+	Write(load, kit, "sort.classFirstIn", kind:upper())
+	Expect(State("sort.classFirst") == "shown", kind .. " picked: class first is " .. State("sort.classFirst") .. ", not shown")
+	local before = Order(load)
+	Write(load, kit, "sort.classFirst", true)
+	Expect(Order(load) ~= before, kind .. " picked: class first switched on leaves the " .. kind .. " order as it was")
+	Write(load, kit, "sort.classFirst", false)
+	Expect(Order(load) == before, kind .. " picked: class first switched off does not restore the order")
+end
+Journey(partyEnv, partyK, "party", { "party.sortBy", "INDEX" }, { "raid.sortBy", "ROLE" })
+Journey(env, K, "raid", { "raid.sortBy", "GROUP" }, { "party.sortBy", "ROLE" })
 local shown = {}
 for i = 1, math.min(#problems, 12) do shown[i] = problems[i] end
 assert(#problems == 0, #problems .. " problems, first " .. #shown .. ":\n  " .. table.concat(shown, "\n  "))

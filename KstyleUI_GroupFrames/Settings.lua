@@ -193,9 +193,17 @@ local function ClassFirstCannotSort(settings)
 	return not (SortFollowsClassFirst(settings, "party") or SortFollowsClassFirst(settings, "raid"))
 end
 
+local function ScopeSorts(settings, kind)
+	local scope = settings.sort.classFirstIn
+	return (scope == "BOTH" or scope == kind:upper()) and SortFollowsClassFirst(settings, kind)
+end
+
+local function ScopeCannotSort(settings)
+	return not (ScopeSorts(settings, "party") or ScopeSorts(settings, "raid"))
+end
+
 local function ClassFirstSorts(settings, kind)
-	local sort = settings.sort
-	return sort.classFirst == true and (sort.classFirstIn == "BOTH" or sort.classFirstIn == kind:upper()) and SortFollowsClassFirst(settings, kind)
+	return settings.sort.classFirst == true and ScopeSorts(settings, kind)
 end
 
 function Settings.Schema(includeText)
@@ -584,8 +592,9 @@ function Settings.Schema(includeText)
 		Extra("boss.", boss)
 		add({ type = "header", label = L["Class order"] })
 		add(Toggle("sort.classFirst", L["Sort by class first"], L["Sorts each group's members by the class order below; role order still comes first."],
-			{ disableWhen = ClassFirstCannotSort }))
-		add(Dropdown("sort.classFirstIn", L["Sort by class first in"], L["Sorts party frames, raid frames or both by class first."], SHOW_ON, { showWhen = Is("sort.classFirst", true),
+			{ disableWhen = ScopeCannotSort }))
+		add(Dropdown("sort.classFirstIn", L["Sort by class first in"], L["Sorts party frames, raid frames or both by class first."], SHOW_ON, {
+			showWhen = function(settings) return settings.sort.classFirst == true or ScopeCannotSort(settings) and not ClassFirstCannotSort(settings) end,
 			disableWhen = ClassFirstCannotSort }))
 		local ordered = function(settings)
 			return settings.raid.sortBy == "CLASS" or ClassFirstSorts(settings, "raid") or (ClassFirstSorts(settings, "party") and settings.sort.partyOwn ~= true)
