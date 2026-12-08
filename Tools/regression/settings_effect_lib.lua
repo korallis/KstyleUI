@@ -118,10 +118,13 @@ end
 --   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
 --     is left out: a piece kept built at alpha 0 for a later pick reads as the nothing it draws;
 --   unplaced: a frame or region the game gives no rect is left out: an unnamed frame the addon made and never
---     anchored, such as an event frame made on first use, and whatever is anchored to it, its parent included where an
---     anchor names no frame, so a texture or text laid on such a frame, or on a child frame laid over it, draws nothing
---     whatever its colour or font. A named frame with no anchor stays, and so does one a stub or test env made: they
---     stand in for frames the game places without a Lua anchor (Blizzard's XML, nameplates, aura buttons);
+--     anchored, such as an event frame made on first use, a texture or text the addon laid and never anchored, and
+--     whatever is anchored to one of them, its parent included where an anchor names no frame, so a texture or text
+--     laid on such a frame, or on a child frame laid over it, draws nothing whatever its colour or font. A named frame
+--     with no anchor stays, and so does a frame or region a stub or test env made: they stand in for what the game
+--     places without a Lua anchor (Blizzard's XML, a template's textures, nameplates, aura buttons);
+--   masks: a mask texture draws nothing of its own, only through a shown texture it masks (AddMaskTexture), so a mask
+--     over hidden textures reads as nothing;
 --   numbers: a cooldown's countdown font string (GetCountdownFontString) is left out while the cooldown hides its
 --     numbers (SetHideCountdownNumbers(true)): the game draws no numbers then, whatever their font;
 --   hung: lines name an anchor by its path, not its place, so any piece left out above that something drawn hangs
@@ -227,7 +230,8 @@ local REGION_TYPES = { Texture = true, FontString = true, MaskTexture = true, Li
 -- its parent where the anchor names none, and a frame named by a string is one of the game's. A frame with no anchor
 -- has none when the addon made it unnamed (the stub's _madeByAddon); one a stub or test env made stands in for a frame
 -- the game places without a Lua anchor (a nameplate, an aura button, Blizzard's XML, a module the test leaves out),
--- and so does a named one. A region with no anchor takes its frame's. memo holds the answers of one snapshot; a loop
+-- and so does a named one. A region with no anchor has none when the addon laid it (the stub's _madeByAddon), and
+-- takes its frame's when a stub or test env laid it, as Blizzard's XML places a template's textures. memo holds the answers of one snapshot; a loop
 -- of anchors reads as placed.
 local function Placed(object, memo)
 	local known = memo[object]
@@ -237,7 +241,7 @@ local function Placed(object, memo)
 	if #object._points == 0 then
 		local parent = object._parent
 		if REGION_TYPES[object._type] then
-			placed = not parent or Placed(parent, memo)
+			placed = not rawget(object, "_madeByAddon") and (not parent or Placed(parent, memo))
 		else
 			placed = object:GetName() ~= nil or not rawget(object, "_madeByAddon")
 		end
@@ -311,7 +315,18 @@ function Effect.Snapshot(env, observe)
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
 	local children, draws = Children(env), {}
+	local masking = {}
+	for _, frame in ipairs(env._frames) do
+		if frame:IsVisible() then
+			for _, region in ipairs(frame._regions) do
+				if region._shown then
+					for _, mask in ipairs(rawget(region, "_masks") or {}) do masking[mask] = true end
+				end
+			end
+		end
+	end
 	local function Shows(frame, region)
+		if region._type == "MaskTexture" then return region._shown == true and masking[region] == true end
 		return region._shown == true and not Blank(env, frame, region)
 	end
 	local function Draws(frame)
