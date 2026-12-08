@@ -40,6 +40,15 @@ for _, style in ipairs({ "frames", "medallions" }) do
 	env.UnitPowerType = function() return env.Secret(0), env.Secret("MANA") end
 	env.FireEvent("UNIT_POWER_UPDATE", "player")
 	assert(U.Shown(env, view.powerText) == "37", "a secret power type takes the current-value fallback")
+	local fetched, checked, isSecret = env.Secret(0), false, env.issecretvalue
+	env.UnitPowerType = function() return fetched, env.Secret("MANA") end
+	env.issecretvalue = function(value)
+		checked = checked or rawequal(value, fetched)
+		return isSecret(value)
+	end
+	ns.Format.Power(view.powerText, "player", "auto", nil)
+	env.issecretvalue = isSecret
+	assert(checked and U.Shown(env, view.powerText) == "37", "a power type Format fetches itself is checked for a secret before it is compared")
 	env.UnitPowerType = powerType
 	ns.Format.Power(view.powerText, "player", "auto", env.Secret(3))
 	assert(U.Shown(env, view.powerText) == "37", "a supplied secret power type is not compared")
