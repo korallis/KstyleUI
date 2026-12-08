@@ -640,6 +640,8 @@ do
 	local shown = table.concat({ normal:GetTextColor() }, ",")
 	assert(shown == "1,0.82,0,1", "GameFontNormal shows NORMAL_FONT_COLOR, Blizzard's yellow, got " .. shown)
 	assert(select(2, Fonts.Make(e, "GameFontNormalSmall"):GetTextColor()) == 0.82, "so does GameFontNormalSmall")
+	local offset = table.concat({ Fonts.Make(e, "GameFontNormalSmall"):GetShadowOffset() }, ",")
+	assert(offset == "1,-1", "GameFontNormalSmall casts its family's shadow at 1,-1, as each member of SystemFont_Shadow_Small does (Fonts.xml:39-73), got " .. offset)
 	local line = Stubs.MEASURE_LOOK_LINES.engine.NORMAL_FONT_COLOR
 	assert(#line <= 255 and line:find("^/run "), "the line that measures it is one /run that fits the chat box: " .. line)
 	local own = e.UIParent:CreateFontString(nil, "OVERLAY")
@@ -666,7 +668,8 @@ end
 
 -- The look model (the test-only defaults, the engine colours and the hand-over) answers only in a strict environment,
 -- so no pin or ceiling of a loose test rests on its unmeasured values. A loose environment answers as before the model:
--- one nil for a look nothing set, no engine colour, and SetFontObject handing over the face alone.
+-- one nil for a look nothing set, no engine colour, and SetFontObject handing over the face alone. Both kinds read a
+-- look the string's font object chain sets through to a string with no look of its own, as the client draws it.
 do
 	local Fonts = dofile("Tools/regression/blizzard_fonts.lua")
 	local loose = Stubs.NewEnv()
@@ -682,6 +685,13 @@ do
 	assert(own:GetTextColor() == 0 and select(2, own:GetTextColor()) == 1, "a loose SetFontObject leaves the string's own colour, though the font object sets one")
 	own:SetFontObject(normal)
 	assert(own:GetFont() ~= nil and own:GetFont() == normal:GetFont(), "and hands over the face alone")
+	local source = loose.CreateFont()
+	source:SetTextColor(0.25, 0.5, 0.75, 1)
+	source:SetSpacing(3)
+	local plain = loose.UIParent:CreateFontString(nil, "OVERLAY")
+	plain:SetFontObject(source)
+	local through = table.concat({ plain:GetTextColor() }, ",") .. " spacing " .. tostring(plain:GetSpacing())
+	assert(through == "0.25,0.5,0.75,1 spacing 3", "a loose string with no colour or spacing of its own reads its font object's, got " .. through)
 end
 
 -- Each look setter needs its numbers and refuses a secret from addon code, except a FontString's text colour, which

@@ -3,7 +3,7 @@ local Windows = dofile("Tools/regression/skins_windows.lua")
 local S = Windows.S
 local W = S.W
 
-local ADDED = "Addon Settings"
+local ADDED, LATE = "Addon Settings", "Late Addon"
 
 local function Font(text)
 	local path, size, flags = text:GetFont()
@@ -80,8 +80,8 @@ local function AddOne(_, menu)
 end
 
 -- Open(setup, addButtons) builds the game menu with another addon's InitButtons hook (addButtons(env, menu), AddOne
--- when nil), turns Skins on and shows the menu. The stub runs strict: a method it has not modelled raises instead of
--- doing nothing.
+-- when nil), turns Skins on and shows the menu, which builds its list as each show does. The stub runs strict: a method
+-- it has not modelled raises instead of doing nothing.
 local function Open(setup, addButtons)
 	local env, K, ns = S.New({ strict = true, setup = setup, before = function(e)
 		local B = S.Blizzard(e)
@@ -100,10 +100,9 @@ local function Open(setup, addButtons)
 	return env, K, ns, env.GameMenuFrame
 end
 
--- Reopen(env, menu) closes the menu and opens it again, building its list as Blizzard does on each open.
+-- Reopen(env, menu) closes the menu and opens it again; the show builds its list again.
 local function Reopen(env, menu)
 	menu:Hide()
-	menu:InitButtons()
 	S.Show(menu)
 	env.RunTimers()
 	W.Settle(env)
@@ -171,12 +170,13 @@ local function PointerPasses(e, k, buttons, when, colourAtRest)
 end
 
 local first = Buttons(menu)
-assert(#first == 8, "the menu opens with its eight buttons, got " .. #first)
+assert(#first == 9 and Label(first[9]):GetText() == ADDED, "the menu opens with its eight buttons and another addon's, got " .. #first)
 local restFont = Font(Label(first[1]))
+assert(Font(Label(first[9])) == restFont, "the added button's label takes the skin's font, got " .. Font(Label(first[9])))
 PointerPasses(env, K, first, "on the first open")
 
--- The menu builds its list again on each open: AddButton clears the buttons' OnEnter and OnLeave and another addon's
--- hook adds its own button. A button still lit then has lost the OnLeave that would dim it, so the skin dims it. A button
+-- The menu builds its list again on each open: Reset releases every button and AddButton takes each back, clearing its
+-- OnEnter and OnLeave. A button still lit then has lost the OnLeave that would dim it, so the skin dims it. A button
 -- that already has its state fonts takes no font writes, and its state fonts take none.
 local lit = first[7]
 local installed = WatchStateFonts(env, first[1])
@@ -186,8 +186,7 @@ Reopen(env, menu)
 assert(K.Skin.Parts(lit).hoverT == 0, "a button lit when the menu builds its list again goes dark")
 assert(installed() == 0, "a button that has its state fonts takes no font writes when the menu opens again, and its fonts none, got " .. installed())
 local reopened = Buttons(menu)
-assert(#reopened == 9 and Label(reopened[9]):GetText() == ADDED, "another addon's button joins the list when the menu opens again")
-assert(Font(Label(reopened[9])) == restFont, "the added button's label takes the skin's font, got " .. Font(Label(reopened[9])))
+assert(#reopened == 9 and Label(reopened[9]):GetText() == ADDED, "another addon's button is in the list again when the menu opens again")
 PointerPasses(env, K, reopened, "after the menu opens again")
 
 -- A button Blizzard disables (Log Out and Exit Game while they are unavailable) shows its disabled font: the skin's face
@@ -278,7 +277,7 @@ local function Switch(e, k, which, on)
 end
 
 -- Turning the game menu skin or the Skins module off gives every button Blizzard's state fonts back and its label
--- Blizzard's font, and stops the skin's work on them: the reopened menu leaves a button another addon adds in Blizzard's
+-- Blizzard's font, and stops the skin's work on them: the reopened menu leaves a button a later addon adds in Blizzard's
 -- art, writes no font to the others, and a text size change leaves the labels alone. The bodies keep the skin until the
 -- reload. Turned back on, the skin puts its fonts back on every button at once, the one first seen while it was off
 -- included, in the text size set meanwhile, and again each time the menu opens.
@@ -294,10 +293,13 @@ for _, off in ipairs(SWITCHES) do
 	offK.Options.Write("Skins", "text.size", 1.2)
 	offEnv.RunTimers()
 	W.Settle(offEnv)
+	offEnv.hooksecurefunc(offMenu, "InitButtons", function(gameMenu)
+		gameMenu:AddButton(LATE)
+	end)
 	Reopen(offEnv, offMenu)
-	local added = Buttons(offMenu)[9]
-	assert(added and Label(added):GetText() == ADDED, off .. " off: another addon's button still joins the list")
-	assert(not offK.Skin.IsSkinned(added, "Button"), off .. " off: the skin leaves a button another addon adds in Blizzard's art")
+	local added = Buttons(offMenu)[10]
+	assert(added and Label(added):GetText() == LATE, off .. " off: a later addon's button joins the list")
+	assert(not offK.Skin.IsSkinned(added, "Button"), off .. " off: the skin leaves a button a later addon adds in Blizzard's art")
 	assert(watched() == 0, off .. " off: opening the menu again writes no font to a button, got " .. watched())
 	BlizzardPasses(offEnv, Buttons(offMenu), off .. " off after a text size change and another open")
 	Turn(true)
@@ -313,7 +315,6 @@ end
 -- Review 3 and the adversary review (DC-20261207-11) found ways the skin's hold on a label broke. Each case below builds
 -- its own menu; every case runs and each failure is reported before the test fails.
 local Fonts = dofile("Tools/regression/blizzard_fonts.lua")
-local LATE = "Late Addon"
 local LOOK_WRITES = { "SetTextColor", "SetFont", "SetShadowColor", "SetShadowOffset", "SetSpacing" }
 
 -- LabelWrites(buttons) -> a function that counts the look writes to the buttons' labels since.

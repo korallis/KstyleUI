@@ -270,9 +270,11 @@ do
 				end
 			end,
 		}
+		-- InitButtons adds each button again, and AddButton clears its OnEnter and OnLeave (MainMenuFrameTemplates.lua:56-57).
 		function menu.InitButtons()
 			for _, button in ipairs(buttons) do
-				button._scripts.OnEnter, button._scripts.OnLeave = nil, nil
+				button:SetScript("OnEnter", nil)
+				button:SetScript("OnLeave", nil)
 			end
 		end
 		menu:Hide()

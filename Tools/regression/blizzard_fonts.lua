@@ -6,8 +6,7 @@
 -- Each is read from Blizzard_Fonts_Shared/Shared/FontStyles.xml and Fonts.xml at Forever 9dc84f0 and flattened through
 -- its inherits: the font family's member faces, the member shadow, and the style's colour and justification. A shadow
 -- colour leaves alpha at UI.xsd's ColorType default of 1 (:311). What the XML leaves out stays unset, so a strict
--- environment answers its test-only default (TEST_DEFAULT_LOOK): SystemFont_Shadow_Small gives no shadow offset, and the
--- tooltip families give no shadow. GameFontNormal's and GameFontNormalSmall's NORMAL_FONT_COLOR is an engine colour the
+-- environment answers its test-only default (TEST_DEFAULT_LOOK): the tooltip families give no shadow. GameFontNormal's and GameFontNormalSmall's NORMAL_FONT_COLOR is an engine colour the
 -- source does not define, so their colour is an engine look (env.EngineLook): in a strict environment it is defined, so
 -- SetFontObject hands it over, and read from the stub's test-only table. A loose environment answers none of these.
 
@@ -26,10 +25,11 @@ end
 local BLACK = { 0, 0, 0, 1 }
 
 local FAMILIES = {
-	-- Fonts.xml:39
+	-- Fonts.xml:39-73
 	SystemFont_Shadow_Small = {
 		members = Members(10, 11, { "Fonts\\ARKai_T.ttf", 15 }, { "Fonts\\blei00d.TTF", 15 }, 10),
 		shadowColor = BLACK,
+		shadowOffset = { 1, -1 },
 	},
 	-- Fonts.xml:275
 	SystemFont_Shadow_Med1 = {

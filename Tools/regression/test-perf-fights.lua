@@ -27,6 +27,10 @@ local OWNER = {
 	SetWidth = function(t) return { t:GetWidth() } end,
 }
 
+-- Functions whose owner always passes arguments, so a bare call is no owner call: the fixture must make the owner's own
+-- call after KstyleUI hooks the function (the game menu's AddButton takes the button's text).
+local NEEDS_ARGUMENTS = { AddButton = true }
+
 -- The arguments the client passes each script, the frame first.
 local SCRIPTS = {
 	OnShow = {}, OnHide = {}, OnEnter = { true }, OnLeave = { true }, OnMouseDown = { "LeftButton" }, OnMouseUp = { "LeftButton" },
@@ -310,14 +314,17 @@ local function Settle(label, env, K, w)
 			replay()
 			env.RunTimers()
 		end
-		for _, candidate in ipairs(Replays(w, rec)) do
+		local unkept = not rec.script and not rec.args and NEEDS_ARGUMENTS[rec.name]
+		for _, candidate in ipairs(unkept and {} or Replays(w, rec)) do
 			replay = candidate
 			warm, err = pcall(Once)
 			if warm then
 				break
 			end
 		end
-		if not replay then
+		if unkept then
+			failures[#failures + 1] = where .. ", and the owner's own call was not kept: have the fixture make it after the hook is installed, so the replay passes the owner's arguments"
+		elseif not replay then
 			failures[#failures + 1] = where .. ", and no owner call was made to replay: have the fixture make the owner's call (or give the setter's client default in OWNER, or the script's arguments in SCRIPTS)"
 		elseif not warm then
 			failures[#failures + 1] = where .. ", and replaying the owner's call raised " .. tostring(err)
@@ -444,6 +451,9 @@ do
 	env.ProfessionsFrame.CraftingPage.RankBar:Update({ skillLevel = 262, maxSkillLevel = 300 })
 	env.RunTimers()
 	S.W.Settle(env)
+	-- The game menu starts building its list again, as each open does, so each replayed AddButton takes back a button
+	-- the skin already dressed, as the owner's own calls do on every open after the first.
+	env.GameMenuFrame:Reset()
 	Settle("Blizzard windows", env, K, w)
 end
 
