@@ -711,7 +711,31 @@ function Scene.WrappedLines(text, size, fontPath, width)
 	return lines
 end
 
-local function formatText(env, stored)
+-- describeValues(value, depth) -> a table's plain values as text, by sorted key, nested tables a level or two deep and
+-- functions left out: what a read can say of an addon object without calling it.
+local function describeValues(value, depth)
+	depth = depth or 0
+	if type(value) ~= "table" then
+		return type(value) == "function" and "" or tostring(value)
+	end
+	if depth > 2 then
+		return "{...}"
+	end
+	local keys = {}
+	for key, each in pairs(value) do
+		if type(each) ~= "function" then keys[#keys + 1] = tostring(key) end
+	end
+	table.sort(keys)
+	local parts = {}
+	for i, key in ipairs(keys) do
+		parts[i] = key .. "=" .. describeValues(value[key] == nil and value[tonumber(key)] or value[key], depth + 1)
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
+-- formatText(env, stored, formatted) -> the text a setter's stored arguments show: through string.format when they came
+-- from SetFormattedText (formatted, or a fixture's stored.format), else the first argument.
+local function formatText(env, stored, formatted)
 	if not stored then
 		return nil
 	end
@@ -719,7 +743,7 @@ local function formatText(env, stored)
 	for i = 1, stored.n do
 		args[i] = reveal(env, stored[i])
 	end
-	if stored.format then
+	if formatted or stored.format then
 		local ok, result = pcall(string.format, unpack(args, 1, stored.n))
 		if ok then
 			return result
@@ -740,10 +764,7 @@ local function textOf(env, region)
 	-- The stubs keep the last setter's arguments (_lastText); a fixture may set _state alone.
 	local formatted = region._state.FormattedText
 	local stored = region._lastText or formatted or region._state.Text
-	if stored then
-		stored.format = stored == formatted or nil
-	end
-	return formatText(env, stored) or ""
+	return formatText(env, stored, stored ~= nil and stored == formatted) or ""
 end
 
 -- fontSpec(env, object, log, depth) -> { path, size, flags, color } from a Font object, a font string
@@ -1251,7 +1272,8 @@ end
 -- Blank(item) -> true for an item Scene.Build returns that the page (Tools/render/render.js) draws nothing of, by kind:
 --   texture (drawTexture): a rect with no area, no alpha with its vertex colour's, a radial fill whose offsets and share
 --     sweep no turn, or nothing to paint: no file, flat colour, atlas, missing file, file ID or gradient;
---   text (drawText): no alpha or no text, a zoom with no size, or a colour with no alpha;
+--   text (drawText): no alpha, no ink (no text, or colour codes, links and spaces only, with no inline glyph), a zoom with
+--     no size, or a colour with no alpha unless an outline, a shadow or an inline glyph still draws;
 --   swipe (drawSwipe): a rect with no area, no alpha, or none of its parts drawn (Scene.SwipeParts): its sector only
 --     while the swipe draws, its edge only while the share is between 0 and 1, and its countdown numbers.
 -- With unpainted, a texture with nothing to paint still counts: one the engine paints with no Lua call the stubs see.
@@ -1272,9 +1294,17 @@ function Scene.Blank(item, unpainted)
 		end
 		return not unpainted and not (item.file or item.color or item.atlas or item.missing or item.fileID or item.gradient)
 	elseif kind == "text" then
-		local zoom = item.zoom
-		return item.text == nil or item.text == "" or (zoom ~= nil and not (zoom[1] > 0 and zoom[2] > 0))
-			or (type(item.color) == "table" and item.color[4] == 0)
+		local zoom, glyphs = item.zoom, item.glyphs ~= nil and #item.glyphs > 0
+		if item.text == nil or (not glyphs and not plainText(item.text):find("%S")) then
+			return true
+		end
+		if zoom ~= nil and not (zoom[1] > 0 and zoom[2] > 0) then
+			return true
+		end
+		local shadow = item.shadow
+		local outlined = item.font and type(item.font.flags) == "string" and item.font.flags:find("OUTLINE") ~= nil
+		local shaded = shadow and shadow.color and (shadow.color[4] or 1) > 0
+		return type(item.color) == "table" and item.color[4] == 0 and not (outlined or shaded or glyphs)
 	elseif kind == "swipe" then
 		local parts = Scene.SwipeParts(item)
 		return flat or not (parts.color or parts.edge or parts.countdown)
@@ -1283,19 +1313,21 @@ function Scene.Blank(item, unpainted)
 end
 
 -- SwipeParts(item) -> what the page draws of a swipe item (Tools/render/render.js drawSwipe): its sector, in its colour,
--- texture and direction, only while the swipe draws; its edge, at the hand the share sets, only while the share is
--- between 0 and 1; its countdown numbers in their font; and its alpha and rect. The seconds left draw nothing of
+-- texture and direction, only while the swipe draws, its colour has alpha and the sector sweeps something (the remaining
+-- share, or the elapsed share when reversed); its edge, at the hand the share sets, only while the share is between 0 and
+-- 1; its countdown numbers in their font and zoom; and its alpha, rect and clip. The seconds left draw nothing of
 -- themselves: the countdown text carries them.
 function Scene.SwipeParts(item)
-	local out = { kind = item.kind, rect = item.rect, alpha = item.alpha }
-	if item.drawSwipe ~= false then
-		out.fraction, out.reverse, out.color, out.path = item.fraction, item.reverse, item.color, item.path or item.file
+	local out = { kind = item.kind, rect = item.rect, alpha = item.alpha, clip = item.clip }
+	local colour, swept = item.color, item.reverse and 1 - item.fraction or item.fraction
+	if item.drawSwipe ~= false and swept > 0 and colour and (colour[4] or 1) > 0 then
+		out.fraction, out.reverse, out.color, out.path = item.fraction, item.reverse, colour, item.path or item.file
 	end
 	if item.edge and item.fraction > 0 and item.fraction < 1 then
 		out.fraction, out.edge, out.edgeScale, out.edgeFile = item.fraction, item.edge, item.edgeScale, item.edgeFile
 	end
 	if item.countdown then
-		out.countdown, out.font = item.countdown, item.font
+		out.countdown, out.font, out.zoom = item.countdown, item.font, item.zoom
 	end
 	return out
 end
@@ -1771,6 +1803,11 @@ function Scene.Build(env, opts)
 	-- frame when it has one, else whole seconds, or minutes past a minute.
 	local function countdownText(left, frame)
 		local formatter = frame and state(frame, "CountdownFormatter")
+		-- A read runs none of the addon's code: it names the formatter by its own values beside the default text, so a
+		-- change of formatter still reads as a change.
+		if opts.read and type(formatter) == "table" then
+			return describeValues(formatter) .. " " .. (left >= 60 and string.format("%dm", floor(left / 60 + 0.5)) or string.format("%d", floor(left + 0.5)))
+		end
 		if type(formatter) == "table" then
 			local fn = formatter.Format or formatter.FormatNumber
 			if type(fn) == "function" then
@@ -2031,6 +2068,11 @@ function Scene.Build(env, opts)
 			local object = item.object
 			local unpainted = item.kind == "texture" and object ~= nil and Scene.PaintSource(env, object) == nil
 			if not Scene.Blank(item, unpainted) then
+				-- A flat fill paints a colour over its rect: the page reads no texture coordinates, rotation, wrap,
+				-- tiling or desaturation for it (drawTexture's fillRect).
+				if item.kind == "texture" and not (item.file or item.path or item.fileID or item.atlas or item.missing) then
+					item.texCoord, item.rotation, item.wrap, item.tile, item.desaturated = nil, nil, nil, nil, nil
+				end
 				kept[#kept + 1] = item
 			end
 		end

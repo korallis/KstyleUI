@@ -167,27 +167,52 @@ local function Motion(env, object, labels, motions)
 	return text
 end
 
--- Encode(env, value, labels) -> a field of an item as text: a number to three places, a list of plain values in order,
--- any other table by sorted keys (Value), an object by its label.
-local function Encode(env, value, labels)
+-- COLOUR_FIELDS: the item fields that hold a colour, at any depth (a shadow's colour, a gradient's stops).
+local COLOUR_FIELDS = { color = true, edge = true, from = true, to = true, paint = true }
+
+-- Colour(c) -> a colour as the page paints it (Tools/render/render.js rgba): each of red, green and blue in steps of
+-- 1/255, alpha as it is.
+local function Colour(c)
+	local function Step(v) return format("%d", math.floor((tonumber(v) or 0) * 255 + 0.5)) end
+	return "rgb(" .. Step(c[1]) .. "," .. Step(c[2]) .. "," .. Step(c[3]) .. "," .. format("%.6g", c[4] or 1) .. ")"
+end
+
+-- Encode(env, value, labels, key) -> a field of an item as text: a colour as the page paints it, a number to three
+-- places, a list in order, a table by sorted keys, an object by its label.
+local function Encode(env, value, labels, key)
 	local kind = type(value)
 	if kind == "number" then return Number(value) end
 	if kind ~= "table" or rawget(value, "_type") or env.issecretvalue(value) then return Value(env, value, labels, 1) end
-	local n = #value
-	if n == 0 or next(value, n) ~= nil then return Value(env, value, labels, 1) end
-	local parts = {}
-	for i = 1, n do
-		local each = value[i]
-		parts[i] = type(each) == "number" and Number(each) or Encode(env, each, labels)
+	if COLOUR_FIELDS[key] and type(value[1]) == "number" then return Colour(value) end
+	local n, parts = #value, {}
+	if n > 0 and next(value, n) == nil then
+		for i = 1, n do parts[i] = Encode(env, value[i], labels) end
+		return "(" .. concat(parts, ",") .. ")"
 	end
-	return "(" .. concat(parts, ",") .. ")"
+	local keys = {}
+	for each in pairs(value) do keys[#keys + 1] = each end
+	sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+	for i, each in ipairs(keys) do parts[i] = tostring(each) .. "=" .. Encode(env, value[each], labels, each) end
+	return "{" .. concat(parts, ",") .. "}"
+end
+
+-- Tinted(item) -> a texture item with its colour and vertex colour as the one colour the page paints it in: their
+-- product, as drawTexture tints a file or fills a flat colour.
+local function Tinted(item)
+	local out = {}
+	for key, value in pairs(item) do out[key] = value end
+	local colour, vertex = item.color or { 1, 1, 1, 1 }, item.vertex or { 1, 1, 1, 1 }
+	out.color, out.vertex = nil, nil
+	out.paint = { colour[1] * vertex[1], colour[2] * vertex[2], colour[3] * vertex[3], (colour[4] or 1) * (vertex[4] or 1) }
+	out.flat = item.color ~= nil or nil
+	return out
 end
 
 -- ItemLine(env, item, labels, motions) -> one line that holds everything the renderer draws of one item but its stacking
 -- (see above).
 local function ItemLine(env, item, labels, motions)
 	local object = item.object
-	local drawn = item.kind == "swipe" and Scene.SwipeParts(item) or item
+	local drawn = item.kind == "swipe" and Scene.SwipeParts(item) or item.kind == "texture" and Tinted(item) or item
 	local fields = {}
 	for key in pairs(drawn) do
 		local resolvedFile = key == "file" and (drawn.path or drawn.fileID or drawn.atlas)
@@ -196,7 +221,7 @@ local function ItemLine(env, item, labels, motions)
 	sort(fields)
 	local strata, level, layer, sublevel = Scene.DrawOrder(item)
 	local parts = { object and Label(object, labels) or "?", "z=" .. concat({ strata, level, layer, sublevel }, ",") }
-	for _, key in ipairs(fields) do parts[#parts + 1] = key .. "=" .. Encode(env, drawn[key], labels) end
+	for _, key in ipairs(fields) do parts[#parts + 1] = key .. "=" .. Encode(env, drawn[key], labels, key) end
 	local motion = Motion(env, object, labels, motions)
 	if motion ~= "" then parts[#parts + 1] = "motion=" .. motion end
 	return concat(parts, " ")

@@ -464,10 +464,10 @@ do
 		local left, right = tile:GetLeft(), tile:GetRight()
 		return left and right and right - left
 	end
-	local width = Placed()
+	local width, calls = Placed(), formatter.calls
 	local first = Effect.Snapshot(env)
 	local _, again = Effect.Mismatch(first, Effect.Snapshot(env))
-	if formatter.calls > 0 then problems[#problems + 1] = "a snapshot called the countdown formatter " .. formatter.calls .. " times" end
+	if formatter.calls > calls then problems[#problems + 1] = "a snapshot called the countdown formatter " .. formatter.calls - calls .. " times" end
 	if label._state.FormattedText.format ~= nil then problems[#problems + 1] = "a snapshot marked a font string's formatted arguments" end
 	if Placed() ~= width then problems[#problems + 1] = "a snapshot dropped an atlas size: placed width " .. tostring(width) .. " became " .. tostring(Placed()) end
 	if again > 0 then problems[#problems + 1] = "two snapshots with no write between them differ in " .. again .. " lines" end

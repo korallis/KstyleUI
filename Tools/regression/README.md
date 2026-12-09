@@ -385,14 +385,41 @@ Each `test-*.lua` file is one test. The other files are shared by the tests:
 
 `settings_effect_lib.lua` judges whether a settings row changes what the player sees (`Effect.Judge`, `Effect.Inert`, `Effect.Exact`). Its rules are in the file's header and are pinned by `test-settings-effect-checker.lua`.
 
-A snapshot is the renderer's own item list: `Scene.Build` with `read = true`, which skips the two render aids that run addon code (ornament restyle and material painting). The checker puts back the caches the build writes on the stub objects. Each item reads as the page draws it: a swipe by `Scene.SwipeParts`, and an item the page draws nothing of (`Scene.Blank`) left out. A line also carries the item's place in the draw order (`Scene.DrawOrder`) and the animations playing on its object and parents. So a field is in a snapshot only because the renderer draws it. A button's state, the mouse, an attribute, a cooldown with nothing on, or an alpha an animation overrides counts only through what the renderer then draws, or through a behaviour check (`observe`).
+### The contract
 
-Each snapshot reads at one time, the env's clock (`GetTime()`, else the stub's `_time`, else its `_now`). A fixture that moves the clock moves it for everything, as `Clocked` in `test-settings-effect-checker.lua` does: it shifts `_now` and the start of every playing animation group together. The renderer reveals a secret value the stub holds and draws it as that value, as the game draws a secret it hides from Lua.
+The checker compares per-item paint as the renderer resolves it. A snapshot is the item list `Scene.Build` gives with `read = true`, each item reduced to what the page (`Tools/render/render.js`) paints of it. Two snapshots differ when some item paints differently. The checker does not predict every pixel the page paints.
+
+A read is read-only. It runs none of the addon's code: no ornament restyle, no material painting, and no countdown formatter (the read names the formatter by its values instead). It marks none of the stub's data, and keeps its measures (text sizes, line angles, wrapping) in its own solver. The checker puts back the three caches a build leaves on stub objects (`_renderText`, `_barOwner`, `_atlasSize`), so a read changes nothing the addon, the stub's own measuring or a later read sees. Two reads with no write between them match.
+
+A read keeps only what the page paints, decided once in `scene.lua` and shared by the renderer and the checker:
+
+- **Items the page paints nothing of drop** (`Scene.Blank`, per item kind). Examples: a rect with no area, no alpha, a radial fill that sweeps nothing, a texture with nothing to paint, text with no ink (no text, or colour codes and spaces only), text in a colour with no alpha unless an outline, a shadow or an inline glyph still draws, and a swipe none of whose parts draw.
+- **A texture paints its one active source** (`Scene.PaintSource`: flat colour, atlas, file or cleared), whichever setter came last. A cleared texture paints nothing whatever colour it held before. A flat fill reads no texture coordinates, rotation, wrap, tiling or desaturation.
+- **A swipe reads by the parts the page draws** (`Scene.SwipeParts`). The sector draws only while the swipe draws, its colour has alpha and the sector sweeps something (a reversed swipe at full time sweeps nothing). The edge draws only between 0 and 1. The countdown numbers carry their font and zoom. The swipe's clip counts.
+- **A colour reads as the page paints it:** red, green and blue in steps of 1/255, a texture's colour times its vertex colour, alpha as it is. Nothing else is rounded beyond the renderer's own precision.
+
+A line also carries the item's place in the draw order (`Scene.DrawOrder`), the items of the same draw key it overlaps and is drawn over, and the animations playing on its object and parents. So two overlapping pieces swapping places on top read as a change, while the order unrelated pieces were made in does not. A button's state, the mouse, an attribute, a cooldown with nothing on, or an alpha an animation overrides counts only through what the renderer then paints, or through a behaviour check (`observe`).
+
+Each snapshot reads at one time, the env's clock (`GetTime()`, else the stub's `_time`, else its `_now`). A fixture that moves the clock moves it for everything, as `Clocked` in `test-settings-effect-checker.lua` does: it shifts `_now` and the start of every playing animation group together. The renderer reveals a secret value the stub holds and paints it as that value, as the game paints a secret it hides from Lua.
+
+### Limits
+
+Per-item paint is not the picture. These differences between a snapshot and the page's pixels are known and generic:
+
+- **Occlusion:** an item fully covered by another opaque item still counts.
+- **The viewport:** an item off screen still counts.
+- **Aliasing:** a font the page falls back from, or art it shows as a placeholder (a grey box for a missing file or atlas sheet, an inline glyph), can paint alike for two different values.
+- **Truncation:** text cut with an ellipsis can paint alike for two texts.
+- **Single-line spacing:** a spacing value counts on text that holds one line, where the page puts no spacing.
+- **Sub-pixel slivers:** a rect under half a device pixel paints nothing on the page but still counts.
+- **Page-only paint details:** edge art ignores the edge colour, and texture coordinates under tiling, a blend mode other than additive, a repeat on one axis, and masks the page cannot load or that miss the texture can paint alike for two values.
+
+Each of these limits makes a write read as a change where the page paints none, so a limit can be the only evidence that certifies a row. A limit is still a Major when it is the only evidence certifying a covered row known to be dead. The checker makes no claim that it never calls a live row dead or a dead row live. The reader mutation campaign below is how a row's credit is proven to come from its own reader.
 
 Two differences from the renderer are deliberate:
 
 - **A HIGHLIGHT layer counts as drawn.** The renderer draws a HIGHLIGHT region only for a frame the scene says is hovered. The game shows it whenever the pointer is over the frame, so a setting that changes it acts.
-- **A cleared texture counts as nothing drawn.** A texture whose file or atlas was last set to nothing, with no colour, draws nothing in the game. The renderer's grey box there is only an aid that shows where art is missing from a render. A path the renderer has no local copy of still counts by its path, since the game has the file.
+- **A texture never given a file, atlas or colour counts as drawn.** The page draws nothing there, but the engine paints such textures (a portrait, an aura button's icon) with no Lua call the stubs see. A path the renderer has no local copy of counts by its path too, since the game has the file; the renderer's grey box there is only an aid.
 
 Some effects have no art for the checker to read in the stub. A family's `observe` line then judges them, and a behaviour test proves that the line is what the player sees:
 
