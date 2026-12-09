@@ -315,7 +315,7 @@ local function ShowTooltip(icon)
 	if not (ns.Settings.current.tooltips and entry and tip) then
 		return
 	end
-	local spell = entry.tooltipSpellID or entry.spell
+	local spell = entry.standIn or entry.tooltipSpellID or entry.spell
 	if not spell or type(tip.SetSpellByID) ~= "function" then
 		return
 	end

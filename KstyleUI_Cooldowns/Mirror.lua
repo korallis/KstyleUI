@@ -237,7 +237,7 @@ local function CooldownTiming(row, bar, cooldownEvent)
 end
 
 local function CooldownBar(row, bar, entry)
-	bar.entry, bar.cdStamp, bar.cooling, bar.recharging, bar.full = entry, barStamp, nil, nil, nil
+	bar.entry, bar.cdStamp, bar.cdSpell, bar.cooling, bar.recharging, bar.full = entry, barStamp, entry.spell, nil, nil, nil
 	Refresh.Texture(bar.icon, entry)
 	local rule = Rules.For(entry)
 	K.Widgets.SetText(bar.name, type(rule.names) == "string" and rule.names or SpellName(entry))
@@ -255,7 +255,7 @@ local function Draw(row, out, readable)
 		end
 		local entry, bar = out[i], row.bars and row.bars[i]
 		if Lineup.IsCooldown(entry) then
-			if bar.entry ~= entry or bar.cdStamp ~= barStamp then CooldownBar(row, bar, entry) end
+			if bar.entry ~= entry or bar.cdStamp ~= barStamp or bar.cdSpell ~= entry.spell then CooldownBar(row, bar, entry) end
 		elseif not bar then
 			ShowAuraIcon(row, row.icons[i], entry)
 		elseif readable then
@@ -941,6 +941,9 @@ local function OnSetting(_, module, key)
 		Restart()
 	elseif key == "utility.statues" then
 		ApplyStatues()
+	elseif key == "iceLance" then
+		Settings.Read()
+		Mirror.Schedule()
 	else
 		ApplySettings(key)
 		if type(key) == "string" and key:find("trinkets$") then Mirror.Schedule() end

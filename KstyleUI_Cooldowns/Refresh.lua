@@ -444,7 +444,7 @@ end
 
 local function Hotkey(row, icon)
 	local entry = icon.entry
-	local key = row.cfg.keybind and entry and Keys.For(entry.spellID) or nil
+	local key = row.cfg.keybind and entry and Keys.For(entry.standIn or entry.spellID) or nil
 	if icon.keyText ~= key then
 		icon.keyText = key
 		icon:SetHotkey(key)
