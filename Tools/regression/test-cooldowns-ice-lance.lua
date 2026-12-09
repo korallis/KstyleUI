@@ -1,5 +1,6 @@
--- test-cooldowns-ice-lance.lua: a mage with Forever's Ice Lance talent sees Ice Lance where the Cooldown Manager lists Fire Blast, whose cooldown it shares, with Ice Lance's icon, tooltip, name, cooldown, usability and key, in and out of combat; Ice Lance for Fire Blast turns it off and on live; a mage without the talent, a secret answer and every other class keep Blizzard's spell.
+-- test-cooldowns-ice-lance.lua: a mage with Forever's Ice Lance talent sees Ice Lance where the Cooldown Manager lists Fire Blast, whose cooldown it shares, with Ice Lance's icon, tooltip, name, cooldown, usability, key, range tint, proc glow and press, in and out of combat, starting the shared 8 s countdown after either cast and clearing at expiry; Ice Lance for Fire Blast turns it off and on live, also while Blizzard's layout data is dirty, and keeps a rule that names Fire Blast's override; a mage without the talent, a secret answer and every other class keep Blizzard's spell.
 local C = dofile("Tools/regression/cooldowns_env.lua")
+local Duration = dofile("Tools/regression/duration_fixture.lua")
 local W = C.W
 
 -- Forever 1.60.1 client data (SpellCategories, SpellCooldowns, CooldownSetSpell, TraitDefinition): every Fire Blast
@@ -8,22 +9,45 @@ local W = C.W
 local E, U = C.CATEGORY.Essential, C.CATEGORY.Utility
 local FIRE_BLAST, FIRE_BLAST_7, CONE, BLINK, CONFLAGRATE = 2136, 10199, 120, 1953, 17962
 local ICE_LANCE_1, ICE_LANCE_6 = 1312002, 1240047
+local FIRE_BLASTS = { 2136, 2137, 2138, 8412, 8413, 10197, 10199 }
 local ICE_LANCES = { [1312002] = true, [400640] = true, [1240044] = true, [1240045] = true, [1240046] = true, [1240047] = true }
+local QUICK_DAMAGE, SHARED_SECONDS, GCD_CATEGORY = 19, 8, 133
 local FIRE_BLAST_ID, CONE_ID, BLINK_ID = 199186, 199223, 199185
+local SLOT_SPELLS = { [5] = ICE_LANCE_6, [7] = FIRE_BLAST }
 
 local function MageSet()
 	return {
-		[FIRE_BLAST_ID] = { spellID = FIRE_BLAST, category = E, linkedSpellIDs = { 2136, 2137, 2138, 8412, 8413, 10197, 10199 }, flags = C.FLAGS.SelectHighestLevelLinkedSpell },
+		[FIRE_BLAST_ID] = { spellID = FIRE_BLAST, category = E, linkedSpellIDs = FIRE_BLASTS, flags = C.FLAGS.SelectHighestLevelLinkedSpell },
 		[CONE_ID] = { spellID = CONE, category = E },
 		[BLINK_ID] = { spellID = BLINK, category = U },
 	}
 end
 
+-- The shared cooldown as the client keeps it: a cast of any rank of either spell starts one 8 s category cooldown for
+-- every rank of both, seeded here as its own duration object, and every rank reads nothing once it has run out.
+local function ShareCooldown(e, game)
+	local shared = {}
+	for _, id in ipairs(FIRE_BLASTS) do shared[id] = true end
+	for id in pairs(ICE_LANCES) do shared[id] = true end
+	local duration, cooldown = e.C_Spell.GetSpellCooldownDuration, e.C_Spell.GetSpellCooldown
+	local function Running()
+		return game.timed ~= nil and e.GetTime() < game.timed.finish
+	end
+	e.C_Spell.GetSpellCooldownDuration = function(spell, ignoreGCD)
+		if not shared[spell] then return duration(spell, ignoreGCD) end
+		return Running() and game.timed or nil
+	end
+	e.C_Spell.GetSpellCooldown = function(spell)
+		if not shared[spell] then return cooldown(spell) end
+		return { startTime = e.Secret(0), duration = e.Secret(0), isEnabled = true, isActive = Running(), isOnGCD = false, modRate = 1 }
+	end
+end
+
 local function New(opts)
-	local known, asked = opts.known, {}
+	local known, asked, game = opts.known, {}, {}
 	local profile = { enabled = true, path = opts.path or "mirror", iceLance = opts.iceLance }
 	local saved = { version = 42, profiles = { Default = { Cooldowns = profile } }, characters = {} }
-	local env, K, ns = C.New({ saved = saved, cooldowns = opts.cooldowns or MageSet(), setup = function(e)
+	local env, K, ns = C.New({ saved = saved, cooldowns = opts.cooldowns or MageSet(), layout = opts.layout, setup = function(e)
 		C.Game(e)
 		e.UnitClass = function() return "Class", opts.class or "MAGE", 8 end
 		e.C_SpellBook = { IsSpellKnown = function(id)
@@ -41,13 +65,15 @@ local function New(opts)
 		}
 		e.GetBindingKey = function(command) return ({ ACTIONBUTTON5 = "5", ACTIONBUTTON7 = "7" })[command] end
 		e.GetBindingText = function(key) return key end
+		e.GetActionInfo = function(slot) if SLOT_SPELLS[slot] then return "spell", SLOT_SPELLS[slot] end end
+		if opts.shared then ShareCooldown(e, game) end
 	end })
 	env.RunTimers()
 	local function Write(key, value)
 		K.Options.Write("Cooldowns", key, value)
 		env.RunTimers()
 	end
-	return env, K, ns, Write, asked
+	return env, K, ns, Write, asked, game
 end
 
 local function IconOf(ns, group, id)
@@ -80,16 +106,22 @@ local function SettingsRow(K, key)
 	end
 end
 
+local function Tooltip(env, icon)
+	W.Enter(icon)
+	local spell = env.GameTooltip.shown and env.GameTooltip.spell
+	W.Leave(icon)
+	return spell
+end
+
 local function Shows(env, ns, id, spell, what)
 	local icon = IconOf(ns, "essential", id)
 	assert(icon, what .. ": the entry has an icon")
 	Fire(env, "SPELL_UPDATE_COOLDOWN")
 	assert(icon.icon:GetTexture() == 500000 + spell, what .. ": the icon is spell " .. spell .. "'s, got " .. tostring(icon.icon:GetTexture()))
 	local duration = Last(icon.cooldown, "SetCooldownFromDurationObject")
-	assert(duration == env._cdm.durations[spell], what .. ": the sweep and countdown come from spell " .. spell .. "'s cooldown, got " .. tostring(duration and duration.spell))
-	W.Enter(icon)
-	assert(env.GameTooltip.shown and env.GameTooltip.spell == spell, what .. ": the tooltip is spell " .. spell .. "'s, got " .. tostring(env.GameTooltip.spell))
-	W.Leave(icon)
+	assert(duration ~= nil and duration.spell == spell, what .. ": the sweep and countdown come from spell " .. spell .. "'s cooldown, got " .. tostring(duration and duration.spell))
+	local tip = Tooltip(env, icon)
+	assert(tip == spell, what .. ": the tooltip is spell " .. spell .. "'s, got " .. tostring(tip))
 	return icon
 end
 
@@ -97,8 +129,13 @@ local function Clean(env, K, what)
 	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. " raised no errors")
 end
 
--- A mage with the Ice Lance talent: Fire Blast's place shows Ice Lance, its highest known rank, everywhere the entry shows a spell.
-do
+local failures = {}
+local function Case(name, fn)
+	local ok, err = pcall(fn)
+	if not ok then failures[#failures + 1] = name .. ": " .. tostring(err) end
+end
+
+Case("a frost mage", function()
 	local env, K, ns, Write = New({ known = { [ICE_LANCE_1] = true, [ICE_LANCE_6] = true, [FIRE_BLAST_7] = true } })
 	local icon = Shows(env, ns, FIRE_BLAST_ID, ICE_LANCE_6, "a frost mage")
 	assert(ns.Settings.current.iceLance == true, "Ice Lance for Fire Blast is on by default")
@@ -132,6 +169,7 @@ do
 	env.SetCombat(false)
 	Shows(env, ns, FIRE_BLAST_ID, ICE_LANCE_6, "out of combat")
 
+	env._cdm.cooldowns[FIRE_BLAST_ID].overrideSpellID = FIRE_BLAST_7
 	Fire(env, "COOLDOWN_VIEWER_SPELL_OVERRIDE_UPDATED", FIRE_BLAST, FIRE_BLAST_7)
 	Shows(env, ns, FIRE_BLAST_ID, ICE_LANCE_6, "after Blizzard overrides Fire Blast's entry")
 
@@ -139,10 +177,9 @@ do
 	assert(row and row.type == "toggle", "Ice Lance for Fire Blast is a switch on the Cooldowns page")
 	assert(row.showWhen(ns.Settings.current), "a mage on KstyleUI icons sees the switch")
 	Clean(env, K, "a frost mage")
-end
+end)
 
--- Learning the talent swaps the icon at the spells' next change; a mage without it keeps Fire Blast.
-do
+Case("learning the talent", function()
 	local known = { [FIRE_BLAST] = true }
 	local env, K, ns, Write = New({ known = known })
 	Shows(env, ns, FIRE_BLAST_ID, FIRE_BLAST, "a mage without the Ice Lance talent")
@@ -156,27 +193,52 @@ do
 	assert(bar and bar.name:GetText() == "Spell " .. ICE_LANCE_1 and bar.icon:GetTexture() == 500000 + ICE_LANCE_1, "the same bar redraws as Ice Lance, got " .. tostring(bar and bar.name:GetText()))
 	env._cdm.cooldown[ICE_LANCE_1] = { active = true }
 	Fire(env, "SPELL_UPDATE_COOLDOWN")
-	assert(Last(bar.timer, "SetCooldownFromDurationObject") == env._cdm.durations[ICE_LANCE_1], "and counts Ice Lance's cooldown")
+	local timed = Last(bar.timer, "SetCooldownFromDurationObject")
+	assert(timed ~= nil and timed.spell == ICE_LANCE_1, "and counts Ice Lance's cooldown, got " .. tostring(timed and timed.spell))
 	Clean(env, K, "learning the talent")
-end
+end)
 
--- Switched off in a saved profile: Blizzard's Fire Blast, though the talent is known.
-do
+-- A cast of either spell starts the shared 8 s countdown on the icon, and it clears when the cooldown runs out.
+Case("the shared countdown", function()
+	local env, K, ns, _, _, game = New({ known = { [ICE_LANCE_6] = true, [FIRE_BLAST_7] = true }, shared = true })
+	local icon = IconOf(ns, "essential", FIRE_BLAST_ID)
+	assert(icon.cooldown._lastCooldown == false and icon.onCooldown == false, "nothing counts down before a cast")
+	for _, cast in ipairs({ { FIRE_BLAST_7, FIRE_BLAST, "Fire Blast" }, { ICE_LANCE_6, ICE_LANCE_1, "Ice Lance" } }) do
+		local at = env.GetTime()
+		game.timed = Duration.Create(env)
+		game.timed:SetTimeFromStart(at, SHARED_SECONDS)
+		Fire(env, "SPELL_UPDATE_COOLDOWN", cast[1], cast[2], QUICK_DAMAGE, GCD_CATEGORY)
+		local started = icon.cooldown._lastCooldown
+		assert(started and started.field == "CooldownFromDurationObject" and started.args[1] == game.timed, cast[3] .. "'s cast starts the shared cooldown on the icon")
+		assert(game.timed.start == at and game.timed.duration == SHARED_SECONDS, cast[3] .. "'s cast counts down 8 s")
+		assert(icon.onCooldown == true, cast[3] .. "'s cast shows the icon cooling")
+		env._time = at + SHARED_SECONDS / 2
+		Fire(env, "SPELL_UPDATE_COOLDOWN")
+		assert(icon.cooldown._lastCooldown.args[1] == game.timed and icon.onCooldown == true, cast[3] .. ": halfway through it still counts")
+		env._time = at + SHARED_SECONDS
+		Fire(env, "SPELL_UPDATE_COOLDOWN")
+		assert(icon.cooldown._lastCooldown == false and icon.onCooldown == false, cast[3] .. ": at expiry the countdown clears")
+		env._time = env._time + 1
+	end
+	Clean(env, K, "the shared countdown")
+end)
+
+Case("the switch saved off", function()
 	local env, K, ns = New({ known = { [ICE_LANCE_6] = true }, iceLance = false })
 	assert(ns.Settings.current.iceLance == false, "a saved off stays off")
 	Shows(env, ns, FIRE_BLAST_ID, FIRE_BLAST, "with the switch off")
 	Clean(env, K, "the switch off")
-end
+end)
 
 -- A secret answer from IsSpellKnown is never compared: the entry keeps Fire Blast.
-do
+Case("a secret known state", function()
 	local env, K, ns = New({ known = { [ICE_LANCE_6] = "secret", [ICE_LANCE_1] = "secret" } })
 	Shows(env, ns, FIRE_BLAST_ID, FIRE_BLAST, "a secret known state")
 	Clean(env, K, "a secret known state")
-end
+end)
 
 -- Every other class: nothing changes, Ice Lance is never asked about and the switch is hidden.
-do
+Case("another class", function()
 	local cooldowns = { [1] = { spellID = CONFLAGRATE, category = E }, [2] = { spellID = CONE, category = E } }
 	local env, K, ns, _, asked = New({ class = "WARLOCK", cooldowns = cooldowns, known = { [ICE_LANCE_6] = true } })
 	Shows(env, ns, 1, CONFLAGRATE, "a warlock's Conflagrate")
@@ -186,13 +248,14 @@ do
 	end
 	assert(not SettingsRow(K, "iceLance").showWhen(ns.Settings.current), "another class does not see the switch")
 	Clean(env, K, "another class")
-end
+end)
 
 -- Blizzard's restyled viewer draws its own spell, so the switch is hidden there.
-do
+Case("the restyled rows", function()
 	local env, K, ns = New({ known = { [ICE_LANCE_6] = true }, path = "reskin" })
 	assert(not SettingsRow(K, "iceLance").showWhen(ns.Settings.current), "on Blizzard's restyled rows the switch is hidden")
 	Clean(env, K, "the restyled rows")
-end
+end)
 
+assert(#failures == 0, #failures .. " case(s) failed:\n" .. table.concat(failures, "\n"))
 print("ok - test-cooldowns-ice-lance")
