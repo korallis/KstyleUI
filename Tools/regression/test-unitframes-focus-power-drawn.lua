@@ -107,21 +107,25 @@ end
 -- layout keeps clear of the box. Clear means 3 pixels apart: the layout leaves 1.5 pixels for the pixel grid, and
 -- snapping moves each of two drawn centres up to 0.75 pixels from where the layout put it, so any height clear by
 -- that much here is one the layout sees as clear (Frames card A2-8 has 1.63 pixels drawn, and the layout none).
-local function RoomInside(b, number, texts, fr)
-	local slack = 3 * b.K.Widgets.Border(b.view.parent) + EPS
+-- centreOnly: the glyph band may reach past the frame's top or bottom, and only its centre line must lie inside, by
+-- the 1.5 pixels the layout keeps from the frame's edges (review r10: a slab shorter than the number's glyphs).
+local function RoomInside(b, number, texts, fr, centreOnly)
+	local pixel = b.K.Widgets.Border(b.view.parent)
+	local slack = 3 * pixel + EPS
 	local half = (number.y1 - number.y0) / 2
+	local edge = centreOnly and 1.5 * pixel or half
 	local near = {}
 	for _, run in ipairs(texts) do
 		if math.min(number.right, run.right) - math.max(number.left, run.left) > EPS then near[#near + 1] = run end
 	end
 	local function Clear(centre)
-		if centre - half < fr.bottom - EPS or centre + half > fr.top + EPS then return false end
+		if centre - edge < fr.bottom - EPS or centre + edge > fr.top + EPS then return false end
 		for _, run in ipairs(near) do
 			if math.min(centre + half, run.y1) - math.max(centre - half, run.y0) > -slack + 2 * EPS then return false end
 		end
 		return true
 	end
-	if Clear(fr.bottom + half) or Clear(fr.top - half) then return true end
+	if Clear(fr.bottom + edge) or Clear(fr.top - edge) then return true end
 	for _, run in ipairs(near) do
 		if Clear(run.y0 - half - slack) or Clear(run.y1 + half + slack) then return true end
 	end
@@ -248,10 +252,11 @@ local function Judge(b, nameOff, whole, clear, marked, inside)
 		end
 	end
 	-- Its centre line lies between the frame's top and bottom, a cast bar attached under it included, wherever a
-	-- height inside clears the frame's own texts. Centred on a bar near the frame's edge, a font taller than the bar may
-	-- still reach past that edge, as the box keeps its font's height (Codex r2).
+	-- centre inside clears the frame's own texts, even where its glyphs then reach past the frame (review r10).
+	-- Centred on a bar near the frame's edge, a font taller than the bar may still reach past that edge, as the box
+	-- keeps its font's height (Codex r2).
 	local centre = (number.y0 + number.y1) / 2
-	if (centre > fr.top + EPS or centre < fr.bottom - EPS) and RoomInside(b, number, own, fr) then
+	if (centre > fr.top + EPS or centre < fr.bottom - EPS) and RoomInside(b, number, own, fr, true) then
 		faults[#faults + 1] = string.format("%q's centre line is at %.2f, outside the frame's %.2f to %.2f", number.text,
 			centre - fr.bottom, 0, fr.top - fr.bottom)
 	end
@@ -458,6 +463,7 @@ local CASES = {
 	{ id = "R10-1", form = 3, w = 160, h = 28, from = 240, cold = 5, into = { { "focus.style", "lumen" } }, intoForm = "slab", font = "CinzelSemiBold", setup = function(b) local undo = Sized(1.0, 1.15)(b); return undo end, unit = { name = "Morwenna", power = 4400, powerMax = 4400 }, what = "Birg's strip 160 by 28, switched from Birg's plate with no resize, name font 32 fitted down to its room: the number placed for the name as it draws", writes = { { "focus.powerText", "auto" }, { "focus.fonts.name.size", 32 }, { "focus.fonts.health.size", 9 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 28 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "current" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", false }, { "focus.powerTextAlign", "LEFT" } } },
 	{ id = "R10-2", form = 4, w = 130, h = 110, from = 120, font = "CinzelSemiBold", setup = function(b) local undo = Sized(0.8, 1.30)(b); return undo end, unit = { name = "Morwenna", power = 80, powerMax = 80 }, what = "a compact plate 130 by 110 with its portrait on the right above the bar's row, Both in Cinzel 24 at text size 1.3: the room below the portrait holds the number's first value", writes = { { "focus.powerText", "both" }, { "focus.fonts.name.size", 16 }, { "focus.fonts.health.size", 32 }, { "focus.fonts.power.size", 24 }, { "focus.fonts.level.size", 12 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "percent" }, { "focus.castbar", false }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" }, { "focus.portrait", true }, { "focus.portraitSide", "RIGHT" } } },
 	{ id = "R10-3", form = 3, w = 160, h = 28, font = "CinzelSemiBold", setup = function(b) local undo = Sized(1.0, 1.15)(b); return undo end, unit = { name = "Din", power = 4400, powerMax = 4400 }, names = { "Morwenna", "Din" }, what = "Birg's strip 160 by 28, name font 32, the focus swapped from Din to Morwenna and back with no resize: the number placed for the name as each draws", writes = { { "focus.powerText", "auto" }, { "focus.fonts.name.size", 32 }, { "focus.fonts.health.size", 9 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 28 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "current" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", false }, { "focus.powerTextAlign", "LEFT" } } },
+	{ id = "R10-4", form = 1, w = 200, h = 24, font = "PTSerifRegular", setup = Sized(1, 1.3), what = "a fitted slab 200 by 24 with name, level, health text and cast bar off, name and level fonts 32, Percent: the number's centre inside the frame though its glyphs are taller", writes = { { "focus.fonts.name.size", 32 }, { "focus.fonts.level.size", 32 }, { "focus.name", false }, { "focus.level", false }, { "focus.healthText", "none" }, { "focus.castbar", false }, { "focus.powerText", "percent" } } },
 	{ id = "S7-1", form = 2, w = 100, h = 60, font = "PTSerifRegular", setup = function(b) local undo = Sized(1.0, 1.15)(b); return undo end, unit = { name = "Morwenna", power = 10200, powerMax = 10200 }, what = "an unfitted slab 100 by 60 at text size 1.15, name font 32: the name re-bound to the room the number leaves", writes = { { "focus.powerText", "auto" }, { "focus.fonts.name.size", 32 }, { "focus.fonts.health.size", 6 }, { "focus.fonts.power.size", 12 }, { "focus.fonts.level.size", 12 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "currentMax" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" } } },
 	{ id = "S8-1", form = 4, w = 120, h = 70, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.8, 1.30)(b); return undo end, unit = { name = "Willowbrook", power = 10200, powerMax = 10200 }, what = "a compact plate 120 by 70 with its portrait, Both at PT Serif 16 and text size 1.3: across the bar where the health text gives way", writes = { { "focus.powerText", "both" }, { "focus.fonts.name.size", 28 }, { "focus.fonts.health.size", 28 }, { "focus.fonts.power.size", 16 }, { "focus.fonts.level.size", 9 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "both" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" }, { "focus.portrait", true }, { "focus.portraitSide", "LEFT" } } },
 	{ id = "R7-1", form = 7, w = 120, h = 30, setup = Fixed, font = "PTSerifRegular", unit = { name = "Willowbrook", marker = 5 }, marked = true,
