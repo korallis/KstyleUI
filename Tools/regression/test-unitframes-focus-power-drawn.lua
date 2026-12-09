@@ -176,10 +176,10 @@ local function RoomInRow(b, number, width, need)
 end
 
 -- The faults in what the frame draws now. nameOff: the name shows with the Power bar off; whole: a wide format
--- must be whole here too; clear: a casting focus's spell name must not meet the number, as the layout has room for it
+-- must be whole here too; inside: the frame holds the number inside it on some row, so it must not cross an edge; clear: a casting focus's spell name must not meet the number, as the layout has room for it
 -- that the 3-pixel judgement cannot see; marked: the name beside a raid marker keeps clear of the health text, where a
 -- compact plate lays its row out again for the marker.
-local function Judge(b, nameOff, whole, clear, marked)
+local function Judge(b, nameOff, whole, clear, marked, inside)
 	local env, view, faults = b.env, b.view, {}
 	local frame = view.button
 	local fr = Rect(env, frame, frame)
@@ -269,7 +269,7 @@ local function Judge(b, nameOff, whole, clear, marked)
 		local onWideBar = bar and (bar.left < -EPS or bar.right > width + EPS) and number.x0 >= bar.left - EPS and number.x1 <= bar.right + EPS
 		local keepsWhole = PERCENT[format] or whole
 		local need = keepsWhole and number.need or Least(number)
-		if not ((away and not RoomInRow(b, number, width, need)) or onWideBar) then
+		if inside or not ((away and not RoomInRow(b, number, width, need)) or onWideBar) then
 			faults[#faults + 1] = string.format("%q runs %.2f to %.2f, outside the frame's 0 to %.2f", number.text, number.x0, number.x1, width)
 		end
 	end
@@ -395,7 +395,7 @@ local CASES = {
 		setup = function(b) local undo, stop = Sized(0.6, 1)(b), Cast(b); return function() stop(); undo() end end },
 	{ id = "R4-3d", form = 1, w = 120, h = 30, what = "interface size 0.6, text size 0.8, the focus casting Frostbolt: a 20-unit frame over its cast lane, texts at the 11-pixel floor",
 		setup = function(b) local undo, stop = Sized(0.6, 0.8)(b), Cast(b); return function() stop(); undo() end end },
-	{ id = "R5-1", form = 2, w = 120, h = 160, setup = Sized(1, 1.3), what = "text size 1.3, level on the name row at 32, Current, max and percentage",
+	{ id = "R5-1", inside = true, form = 2, w = 120, h = 160, setup = Sized(1, 1.3), what = "text size 1.3, level on the name row at 32, Current, max and percentage",
 		writes = { { "singleSlabLevel", false }, { "focus.fonts.level.size", 32 }, { "focus.powerText", "both" } } },
 	{ id = "R5-2", form = 1, w = 120, h = 40, font = "PTSerifRegular", setup = Sized(1, 1.3),
 		what = "text size 1.3, health text off, level on the name row, name font 32, level font 9",
@@ -453,6 +453,7 @@ local CASES = {
 		writes = { { "focus.fonts.name.size", 32 }, { "focus.name", false }, { "focus.level", false }, { "focus.healthText", "none" }, { "focus.castbar", false } } },
 	{ id = "R8-1", form = 1, w = 120, h = 46, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.6, 1.30)(b); return undo end, unit = { name = "Morwenna", power = 4400, powerMax = 4400 }, what = "a fitted slab 120 by 46 at interface size 0.6 and text size 1.3, level font 6 drawn at the text floor: the inline level keeps the column it draws in", writes = { { "focus.powerText", "currentMax" }, { "focus.fonts.name.size", 20 }, { "focus.fonts.health.size", 32 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 6 }, { "focus.name", true }, { "focus.level", true }, { "focus.healthText", "both" }, { "focus.castbar", false }, { "focus.powerAbove", false }, { "singleSlabLevel", false }, { "focus.powerTextAlign", "CENTER" } } },
 	{ id = "R9-1", form = 1, cold = 4, into = { { "focus.style", "lumen" } }, intoForm = "slab", w = 120, h = 46, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.6, 1.30)(b); return undo end, unit = { name = "Morwenna", power = 4400, powerMax = 4400 }, what = "as R8-1, its first layout as a slab, switched from a Medallions plate with no resize: a fitted slab 120 by 46 at interface size 0.6 and text size 1.3, level font 6 drawn at the text floor: the inline level keeps the column it draws in", writes = { { "focus.powerText", "currentMax" }, { "focus.fonts.name.size", 20 }, { "focus.fonts.health.size", 32 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 6 }, { "focus.name", true }, { "focus.level", true }, { "focus.healthText", "both" }, { "focus.castbar", false }, { "focus.powerAbove", false }, { "singleSlabLevel", false }, { "focus.powerTextAlign", "CENTER" } } },
+	{ id = "R9-1b", form = 1, cold = 4, into = { { "focus.style", "lumen" } }, intoForm = "slab", w = 120, h = 46, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.6, 1.30)(b); return undo end, unit = { name = "Mira", power = 4400, powerMax = 4400 }, what = "as R9-1 with a name that fits at its full size, so no refit lays the slab out again: its first layout as a slab, switched from a Medallions plate with no resize: a fitted slab 120 by 46 at interface size 0.6 and text size 1.3, level font 6 drawn at the text floor: the inline level keeps the column it draws in", writes = { { "focus.powerText", "currentMax" }, { "focus.fonts.name.size", 20 }, { "focus.fonts.health.size", 32 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 6 }, { "focus.name", true }, { "focus.level", true }, { "focus.healthText", "both" }, { "focus.castbar", false }, { "focus.powerAbove", false }, { "singleSlabLevel", false }, { "focus.powerTextAlign", "CENTER" } } },
 	{ id = "R9-2", form = 1, w = 160, h = 24, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.8, 1.30)(b); local stop = Cast(b); return function() stop(); undo() end end, unit = { name = "Willowbrook", power = 80, powerMax = 80 }, what = "a fitted slab 160 by 24, name off, Above on, power font 20 at interface size 0.8 and text size 1.3: the number's centre kept a pixel grid inside the frame", writes = { { "focus.powerText", "auto" }, { "focus.fonts.name.size", 16 }, { "focus.fonts.health.size", 16 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 12 }, { "focus.name", false }, { "focus.level", true }, { "focus.healthText", "none" }, { "focus.castbar", false }, { "focus.powerAbove", true }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "RIGHT" } } },
 	{ id = "R10-1", form = 3, w = 160, h = 28, from = 240, cold = 5, into = { { "focus.style", "lumen" } }, intoForm = "slab", font = "CinzelSemiBold", setup = function(b) local undo = Sized(1.0, 1.15)(b); return undo end, unit = { name = "Morwenna", power = 4400, powerMax = 4400 }, what = "Birg's strip 160 by 28, switched from Birg's plate with no resize, name font 32 fitted down to its room: the number placed for the name as it draws", writes = { { "focus.powerText", "auto" }, { "focus.fonts.name.size", 32 }, { "focus.fonts.health.size", 9 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 28 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "current" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", false }, { "focus.powerTextAlign", "LEFT" } } },
 	{ id = "R10-2", form = 4, w = 130, h = 110, from = 120, font = "CinzelSemiBold", setup = function(b) local undo = Sized(0.8, 1.30)(b); return undo end, unit = { name = "Morwenna", power = 80, powerMax = 80 }, what = "a compact plate 130 by 110 with its portrait on the right above the bar's row, Both in Cinzel 24 at text size 1.3: the room below the portrait holds the number's first value", writes = { { "focus.powerText", "both" }, { "focus.fonts.name.size", 16 }, { "focus.fonts.health.size", 32 }, { "focus.fonts.power.size", 24 }, { "focus.fonts.level.size", 12 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "percent" }, { "focus.castbar", false }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" }, { "focus.portrait", true }, { "focus.portraitSide", "RIGHT" } } },
@@ -553,7 +554,7 @@ local function Renamed(b, c, nameOff, faults)
 		local label = name and ("renamed " .. name .. ": ") or ""
 		for _, pool in ipairs(c.pools or { false }) do
 			if pool then Refill(b, pool) end
-			for _, fault in ipairs(Judge(b, nameOff[i], c.whole, c.clear, c.marked)) do
+			for _, fault in ipairs(Judge(b, nameOff[i], c.whole, c.clear, c.marked, c.inside)) do
 				faults[#faults + 1] = label .. (pool and ("pool " .. pool .. ": ") or "") .. fault
 			end
 		end
