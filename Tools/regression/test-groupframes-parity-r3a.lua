@@ -62,16 +62,19 @@ do
 	env._buffs.player = { [FORTITUDE] = true, [INTELLECT] = true }
 	env.FireEvent("UNIT_AURA", "player")
 	assert(not shown(tank) and shown(player) and icon(player) == 100467, "with no tank, Thorns shows on you")
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, 1)
 	env._aurasSecret = true
 	env.SetCombat(true)
 	env.FireEvent("PLAYER_REGEN_DISABLED")
-	assert(not shown(player), "secret auras hide the reminder rather than guess")
+	assert(not shown(player), "the combat restriction announced as Activating hides the reminder rather than guess")
 	env.FireEvent("UNIT_AURA", "player")
 	assert(not shown(player), "and an aura change while secret reads nothing")
 	env._aurasSecret = false
 	env.SetCombat(false)
 	env.FireEvent("PLAYER_REGEN_ENABLED")
-	assert(shown(player), "readable again when combat ends")
+	assert(not shown(player), "combat ending alone does not resume aura reads")
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
+	assert(shown(player), "readable again once the game lifts the combat restriction")
 	env._known[467] = nil
 	env.FireEvent("SPELLS_CHANGED")
 	assert(not shown(player), "a buff you no longer know never shows")

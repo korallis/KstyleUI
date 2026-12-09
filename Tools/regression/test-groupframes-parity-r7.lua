@@ -67,7 +67,9 @@ do
 	assert(not shown(healer), "secret auras show nothing")
 	env._aurasSecret = false
 	env.FireEvent("UNIT_AURA", "party2", { isFullUpdate = true })
-	assert(shown(healer), "readable again")
+	assert(not shown(healer), "an aura event alone does not resume aura reads")
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+	assert(shown(healer), "readable again once the game lifts the restriction")
 	local pv = H.preview(env, K)
 	write(env, K, "reminders.salvation", false)
 	write(env, K, "reminders.wild", false)

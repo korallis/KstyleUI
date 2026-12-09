@@ -1,4 +1,4 @@
--- Reminders.lua: the missing buff on each group frame: the first buff you know that a member lacks, read by spell name only while the game says neither aura data nor that buff's aura is secret.
+-- Reminders.lua: the missing buff on each group frame, the first buff you know any rank of that a member lacks, kept in one state: nothing is read unless Missing buffs has a place and the frames are active and running, reads pass a latch only a restriction event and a plain false from the game open, and the caches start fresh on each way in.
 local _, ns = ...
 
 local K = KstyleUI
@@ -10,44 +10,59 @@ local Reminders = {}
 ns.Reminders = Reminders
 
 local BUFFS = {
-	{ key = "fortitude", spells = { 1243, 21562 } },
-	{ key = "wild", spells = { 1126, 21849 } },
-	{ key = "intellect", spells = { 1459, 23028 }, mana = true },
-	{ key = "spirit", spells = { 14752, 27681 }, mana = true },
-	{ key = "thorns", spells = { 467 }, tanks = true },
-	{ key = "salvation", spells = { 1038, 25895 }, notTanks = true },
-	{ key = "MIGHT", spells = { 19740, 25782 }, blessing = true },
-	{ key = "WISDOM", spells = { 19742, 25894 }, blessing = true },
-	{ key = "KINGS", spells = { 20217, 25898 }, blessing = true },
+	{ key = "fortitude", spells = { { 1243, 1244, 1245, 2791, 10937, 10938 }, { 21562, 21564 } } },
+	{ key = "wild", spells = { { 1126, 5232, 6756, 5234, 8907, 9884, 9885 }, { 21849, 21850 } } },
+	{ key = "intellect", spells = { { 1459, 1460, 1461, 10156, 10157 }, { 23028 } }, mana = true },
+	{ key = "spirit", spells = { { 14752, 14818, 14819, 27841 }, { 27681 } }, mana = true },
+	{ key = "thorns", spells = { { 467, 782, 1075, 8914, 9756, 9910 } }, tanks = true },
+	{ key = "salvation", spells = { { 1038 }, { 25895 } }, notTanks = true },
+	{ key = "MIGHT", spells = { { 19740, 19834, 19835, 19836, 19837, 19838, 25291 }, { 25782, 25916 } }, blessing = true },
+	{ key = "WISDOM", spells = { { 19742, 19850, 19852, 19853, 19854, 25290 }, { 25894, 25918 } }, blessing = true },
+	{ key = "KINGS", spells = { { 20217 }, { 25898 } }, blessing = true },
 }
 local ROLE_BLESSING = { TANK = "tankBlessing", HEALER = "healerBlessing" }
 local FILTER = "HELPFUL"
 local MANA = 0
+local OWNER, RESTRICTION = Settings.MODULE .. ":reminders", "ADDON_RESTRICTION_STATE_CHANGED"
+local OPEN, FROZEN = "open", "frozen"
 
-local known
-local hasTank
+local state = { live = false, observing = false, gate = OPEN, seen = 0, pending = false, frozenAt = 0, known = nil, readable = {}, forgetting = false }
+
+local function Live()
+	return Settings.current.reminders.place ~= "NONE" and Frames.Active() and Unit.running == true and K.Modules.IsEnabled(Settings.MODULE)
+end
+
+local function AurasReadable()
+	local secrets = C_Secrets
+	if not (secrets and type(secrets.ShouldAurasBeSecret) == "function") then return false end
+	local ok, secret = pcall(secrets.ShouldAurasBeSecret)
+	return ok and Plain(secret, "boolean") == false
+end
+
+local function KnownRank(book, buff)
+	for _, ranks in ipairs(buff.spells) do
+		for _, id in ipairs(ranks) do
+			local ok, has = pcall(book.IsSpellKnown, id)
+			if ok and Plain(has, "boolean") then return id end
+		end
+	end
+end
 
 local function Known()
-	if known then return known end
-	known = {}
+	if state.known then return state.known end
+	local known = {}
+	state.known = known
 	local book, spell = C_SpellBook, C_Spell
 	if not (book and type(book.IsSpellKnown) == "function" and spell and type(spell.GetSpellName) == "function") then
 		Style.LogOnce("reminders", "C_SpellBook.IsSpellKnown or C_Spell.GetSpellName is missing; no missing buff shows")
 		return known
 	end
 	for _, buff in ipairs(BUFFS) do
-		local id
-		for _, each in ipairs(buff.spells) do
-			local ok, has = pcall(book.IsSpellKnown, each)
-			if ok and Plain(has, "boolean") then
-				id = each
-				break
-			end
-		end
+		local id = KnownRank(book, buff)
 		if id then
 			local names = {}
-			for _, each in ipairs(buff.spells) do
-				names[#names + 1] = Plain(spell.GetSpellName(each), "string")
+			for _, ranks in ipairs(buff.spells) do
+				names[#names + 1] = Plain(spell.GetSpellName(ranks[1]), "string")
 			end
 			known[#known + 1] = { buff = buff, names = #names == #buff.spells and names or nil, icon = spell.GetSpellTexture and spell.GetSpellTexture(id) }
 		end
@@ -55,13 +70,44 @@ local function Known()
 	return known
 end
 
+local function Forget()
+	state.forgetting = false
+	for entry in pairs(state.readable) do state.readable[entry] = nil end
+end
+
+local function Reset()
+	state.known = nil
+	Forget()
+end
+
+local function RanksReadable(secrets, entry)
+	for _, ranks in ipairs(entry.buff.spells) do
+		for _, id in ipairs(ranks) do
+			local ok, secret = pcall(secrets.ShouldSpellAuraBeSecret, id)
+			if not ok or Plain(secret, "boolean") ~= false then return false end
+		end
+	end
+	return true
+end
+
+local function SpellsReadable(secrets, entry)
+	local answer = state.readable[entry]
+	if answer ~= nil then return answer end
+	answer = RanksReadable(secrets, entry)
+	if C_Timer and C_Timer.After then
+		state.readable[entry] = answer
+		if not state.forgetting then
+			state.forgetting = true
+			C_Timer.After(0, Forget)
+		end
+	end
+	return answer
+end
+
 local function Has(unit, entry)
 	local api, secrets = C_UnitAuras, C_Secrets
 	if not (entry.names and api and type(api.GetAuraDataBySpellName) == "function" and secrets and type(secrets.ShouldSpellAuraBeSecret) == "function") then return nil end
-	for _, id in ipairs(entry.buff.spells) do
-		local ok, secret = pcall(secrets.ShouldSpellAuraBeSecret, id)
-		if not ok or Plain(secret, "boolean") ~= false then return nil end
-	end
+	if not SpellsReadable(secrets, entry) then return nil end
 	for _, name in ipairs(entry.names) do
 		local ok, aura = pcall(api.GetAuraDataBySpellName, unit, name, FILTER)
 		if not ok or issecretvalue(aura) then return nil end
@@ -75,13 +121,14 @@ local function Role(unit)
 end
 
 local function HasTank()
-	if hasTank == nil then
-		hasTank = false
-		Unit.ForEach(function(f)
-			hasTank = hasTank or f.unit ~= nil and Role(f.unit) == "TANK"
-		end)
+	local unknown = false
+	for _, unit in ipairs(Unit.Members()) do
+		local role = Role(unit)
+		if role == "TANK" then return true end
+		unknown = unknown or role == nil
 	end
-	return hasTank
+	if unknown then return nil end
+	return false
 end
 
 local function Blessing(class, role, cfg)
@@ -93,19 +140,19 @@ end
 local function Wanted(buff, unit, role, cfg)
 	if buff.blessing then
 		return Blessing(Plain(UnitClass and select(2, UnitClass(unit)), "string"), role, cfg) == buff.key
-	elseif buff.notTanks and role == "TANK" then
-		return false
+	elseif buff.notTanks then
+		return role ~= nil and role ~= "TANK"
 	elseif buff.tanks and cfg.thornsTank then
-		return role == "TANK" or not HasTank() and UnitIsUnit and Plain(UnitIsUnit(unit, "player"), "boolean") == true
+		return role == "TANK" or role ~= nil and UnitIsUnit ~= nil and Plain(UnitIsUnit(unit, "player"), "boolean") == true and HasTank() == false
 	elseif buff.mana then
-		return UnitPowerType and Plain(UnitPowerType(unit), "number") == MANA
+		return UnitPowerType ~= nil and Plain(UnitPowerType(unit), "number") == MANA
 	end
 	return true
 end
 
 local function Missing(f)
+	if f.sample or not f.unit or f.status then return nil end
 	local cfg = Settings.current.reminders
-	if cfg.place == "NONE" or f.sample or not f.unit or f.status or Auras.AurasSecret() then return nil end
 	local role = Role(f.unit)
 	for _, entry in ipairs(Known()) do
 		if (entry.buff.blessing or cfg[entry.buff.key]) and Wanted(entry.buff, f.unit, role, cfg) then
@@ -116,20 +163,60 @@ local function Missing(f)
 	end
 end
 
-local function Show(f)
+local function Decide(f)
 	local tile = f.reminder
-	local entry = tile and Missing(f)
-	if tile and tile.entry ~= entry then
+	if not tile then return end
+	local entry = Missing(f)
+	tile.unit = f.unit
+	if tile.entry ~= entry then
 		tile.entry = entry
 		if entry then tile.tile.icon:SetTexture(entry.icon) end
 		tile:SetShown(entry ~= nil)
 	end
 end
-Unit.extra[#Unit.extra + 1] = Show
-Unit.OnStatus = Show
+
+local function Clear(f)
+	local tile = f.reminder
+	if not tile then return end
+	tile.unit, tile.entry = nil, nil
+	tile:Hide()
+end
+
+local function Freeze()
+	state.gate, state.frozenAt = FROZEN, state.seen
+	Unit.ForEach(Clear)
+end
+
+local function Readable()
+	if state.gate == FROZEN then return false end
+	if AurasReadable() then return true end
+	Freeze()
+	return false
+end
+
+local function Update(f)
+	if Live() and f.reminder and Readable() then Decide(f) end
+end
+
+local function All()
+	if Live() and Readable() then Unit.ForEach(Decide) end
+end
+Reminders.Refresh = All
+
+local function Unchanged(info)
+	if issecretvalue(info) or type(info) ~= "table" then return false end
+	local full, added, removed = info.isFullUpdate, info.addedAuras, info.removedAuraInstanceIDs
+	if issecretvalue(full) or issecretvalue(added) or issecretvalue(removed) then return false end
+	return full == false and added == nil and removed == nil
+end
+
+Unit.extra[#Unit.extra + 1] = function(f)
+	if f.reminder and f.reminder.unit ~= f.unit then Update(f) end
+end
+Unit.OnStatus = Update
+Unit.Chain("UNIT_DISPLAYPOWER", Update)
 Unit.HANDLERS.UNIT_AURA = function(f, _, info)
-	if not Auras.AurasSecret() and type(info) == "table" and info.isFullUpdate == false and not info.addedAuras and not info.removedAuraInstanceIDs then return end
-	Show(f)
+	if not Unchanged(info) then Update(f) end
 end
 
 local function Listen(f, on)
@@ -169,7 +256,6 @@ local function Layout(f, parts)
 		local zoom = Settings.current.auras.zoom
 		tile.icon:SetTexCoord(zoom, 1 - zoom, zoom, 1 - zoom)
 	end
-	Show(f)
 end
 Style.appliers[#Style.appliers + 1] = Layout
 
@@ -183,24 +269,83 @@ local function PaintSample(f, sample)
 			break
 		end
 	end
-	local icon = buff and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(buff.spells[1])
+	local icon = buff and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(buff.spells[1][1])
 	tile.tile.icon:SetTexture(icon)
 	tile:SetShown(cfg.place ~= "NONE" and sample.role == "HEALER" and icon ~= nil)
 end
 Style.painters[#Style.painters + 1] = PaintSample
 
-local function All()
-	hasTank = nil
-	if Settings.current.reminders.place == "NONE" then return end
-	Unit.ForEach(Show)
+local function Activating(phase)
+	local states = Enum and Enum.AddOnRestrictionState
+	return states ~= nil and Plain(phase, "number") == states.Activating
 end
-Reminders.Refresh = All
+
+local function Recheck()
+	if AurasReadable() then
+		state.gate = OPEN
+		return true
+	end
+	Freeze()
+	return false
+end
+
+local function Settle(seen)
+	if seen ~= state.seen then return end
+	state.pending = false
+	if Live() and Recheck() then Unit.ForEach(Decide) end
+end
+
+local function OnRestriction(_, _, phase)
+	local seen = state.seen + 1
+	state.seen, state.pending = seen, Activating(phase)
+	Reset()
+	if state.pending and C_Timer and C_Timer.After then
+		C_Timer.After(0, function() Settle(seen) end)
+	end
+	if not Live() then return end
+	if state.pending then
+		Freeze()
+	elseif Recheck() then
+		Unit.ForEach(Decide)
+	end
+end
+
+local function Observe(running)
+	if running == state.observing then return end
+	state.observing = running
+	if running then
+		state.gate, state.frozenAt = OPEN, state.seen
+		K.Events.Register(OWNER, RESTRICTION, OnRestriction)
+	else
+		K.Events.Unregister(OWNER, RESTRICTION)
+	end
+end
+
+local function Start()
+	Reset()
+	if state.pending then
+		Freeze()
+	elseif state.gate == FROZEN and state.seen > state.frozenAt then
+		Recheck()
+	end
+end
+
+function Reminders.Sync(changed)
+	Observe(Frames.running)
+	local live = Live()
+	if live == state.live and not (live and changed) then return end
+	if live ~= state.live then
+		state.live = live
+		if not live then return Unit.ForEach(Clear) end
+		Start()
+	end
+	Unit.ForEach(Layout)
+	All()
+end
 
 local events = Frames.events
-for _, event in ipairs({ "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ROLES_ASSIGNED" }) do
-	events[#events + 1] = { event = event, fn = All }
-end
+events[#events + 1] = { event = "PLAYER_ROLES_ASSIGNED", fn = All }
 events[#events + 1] = { event = "SPELLS_CHANGED", fn = function()
-	known = nil
+	state.known = nil
 	All()
 end }
