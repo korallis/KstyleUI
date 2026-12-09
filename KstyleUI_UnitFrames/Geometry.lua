@@ -789,7 +789,7 @@ local function SlabFrame(out, s, width, height, scale)
 		local mid = NumberMid(out, s, scale, across)
 		local onTheBar = mid >= below and mid <= above
 		local spot, need
-		spot, out.powerBare, need = NumberSpot(s, scale, onTheBar and { own, column, onBar } or { own, column }, onTheBar and across or nameRow)
+		spot, out.powerBare, need = NumberSpot(s, scale, onTheBar and { own, column, onBar } or { own, column }, (onTheBar or nameRow.w <= 0) and across or nameRow)
 		out.numberSpot = spot
 		if (spot == column or spot == nameRow) and need <= tw - cut then
 			spot.x, spot.w = right and tx or tx + tw - need, need
@@ -937,7 +937,9 @@ local function ClearOfTexts(out, s, scale, height, box)
 	for _, neighbour in ipairs(NEIGHBOURS) do
 		local r, element = out[neighbour[1]], neighbour[2]
 		if r and r.w > 0 and r.h > 0 and r.x < box.x + box.w and box.x < r.x + r.w then
-			local text = { mid = r.y + r.h / 2, reach = GLYPH_SHARE / 2 * (size + DrawnSize(s, element, scale)) }
+			local drawn = DrawnSize(s, element, scale)
+			if element == "name" and out.form == "slab" and not s.singleSlabLevel then drawn = max(drawn, DrawnSize(s, "level", scale)) end
+			local text = { mid = r.y + r.h / 2, reach = GLYPH_SHARE / 2 * (size + drawn) }
 			all[#all + 1] = text
 			if element ~= "cast" then shown[#shown + 1] = text end
 		end
@@ -955,7 +957,7 @@ local function ClearOfTexts(out, s, scale, height, box)
 		return false
 	end
 	local function Nearest(texts, bounded)
-		if not Meets(texts, mid) then return mid end
+		if not Meets(texts, mid) and (not bounded or mid >= -1e-6 and mid <= bottom + 1e-6) then return mid end
 		local best
 		local function Try(at)
 			local inside = not bounded or at - band >= -1e-6 and at + band <= bottom + 1e-6
@@ -972,10 +974,12 @@ local function ClearOfTexts(out, s, scale, height, box)
 	return box
 end
 
-local function InsideFrame(s, box, left, right)
+local function InsideFrame(s, scale, box, left, right)
 	if PERCENT_FORMATS[s.powerText] then return box end
+	local _, _, size = NumberWidths(s, scale)
 	local x0, x1 = max(box.x, left), min(box.x + box.w, right)
-	box.x, box.w = x0, max(0, x1 - x0)
+	if x1 - x0 < min(box.w, size) then return box end
+	box.x, box.w = x0, x1 - x0
 	return box
 end
 
@@ -992,7 +996,7 @@ local function PowerLane(out, s, scale, width, height, beside)
 		end
 		spot, out.powerBare = NumberSpot(s, scale, places, { x = panel.x, w = panel.w })
 	end
-	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, NumberBox(out, s, scale, spot), min(0, power.x), max(width, power.x + power.w)))
+	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, scale, NumberBox(out, s, scale, spot), min(0, power.x), max(width, power.x + power.w)))
 end
 
 local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "caption", "trackLine" }
