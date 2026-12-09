@@ -314,15 +314,17 @@ local function Ticking(alpha, seconds, direction)
 		backing:SetColorTexture(0.1, 0.1, 0.1, 1)
 	end
 end
--- Made(redFirst, gap) dresses a holder with a red and a blue opaque unnamed texture on one layer, the red made first or
--- second, gap apart: apart, the order they were made in draws nothing; overlapping, the later one draws on top.
-local function Made(redFirst, gap)
+-- Made(redFirst, gap, blend) dresses a holder with a red and a blue opaque unnamed texture on one layer, in blend mode
+-- blend, the red made first or second, gap apart: apart, the order they were made in draws nothing; overlapping, the
+-- later one draws on top, unless both add their light (ADD), which the page sums in either order.
+local function Made(redFirst, gap, blend)
 	return function(_, holder)
 		local function Square(x, r, b)
 			local tile = holder:CreateTexture(nil, "ARTWORK")
 			tile:SetPoint("TOPLEFT", holder, "TOPLEFT", x, -2)
 			tile:SetSize(10, 10)
 			tile:SetColorTexture(r, 0, b, 1)
+			if blend then tile:SetBlendMode(blend) end
 		end
 		if redFirst then
 			Square(2, 1, 0)
@@ -336,6 +338,7 @@ end
 local PAIRS = {
 	{ "two apart textures on one layer, made in the other order", Made(true, 20), Made(false, 20), false },
 	{ "two overlapping textures on one layer, made in the other order", Made(true, 4), Made(false, 4), true },
+	{ "two overlapping additive textures on one layer, made in the other order", Made(true, 4, "ADD"), Made(false, 4, "ADD"), false },
 	{ "a backed bar with a transparent fill, its timer direction changed", Ticking(0, 5, 0), Ticking(0, 5, 1), false },
 	{ "a backed bar with a transparent fill, its timer duration changed", Ticking(0, 5, 0), Ticking(0, 9, 0), false },
 	{ "a backed bar with an opaque fill, its timer direction changed", Ticking(1, 5, 0), Ticking(1, 5, 1), true },
@@ -994,6 +997,14 @@ local function Pictured(_, box)
 	return tile
 end
 local function Rotate(tile) tile:SetRotation(0.8) end
+-- Portrait(env, box) -> a texture given no file, atlas or colour, as SetPortraitTexture leaves it: the engine paints it,
+-- and its texture coordinates zoom what it paints.
+local function Portrait(_, box)
+	local face = box:CreateTexture(nil, "ARTWORK")
+	face:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2)
+	face:SetSize(20, 20)
+	return face
+end
 local function Crop(tile) tile:SetTexCoord(0, 0.5, 0, 0.5) end
 -- Pulsing(looping) -> a texture an alpha animation takes from 1 to 0.3 over a second, repeating or once, a quarter of a
 -- second in; the writes change its duration or amplitude, stop it, or restart it later in the clock.
@@ -1093,6 +1104,7 @@ local FOLDS = {
 	{ "countdown numbers under a Scale animation, restarted and resized", Zoomed, Rezoom, true },
 	{ "a flat fill, rotated", Flat, Rotate, false },
 	{ "a flat fill, its texture coordinates cropped", Flat, Crop, false },
+	{ "a texture the engine paints, its texture coordinates cropped", Portrait, Crop, true },
 	{ "a file, rotated", Pictured, Rotate, true },
 	{ "a flat fill, its red from 0.4999 to 0.5001, a step of the page's colour", Flat, function(tile) tile:SetColorTexture(0.5001, 0, 0, 1) end, true },
 	{ "a texture a playing animation carries outside its clipping parent, recoloured", Carried(100), Retint, false },
