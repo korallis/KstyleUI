@@ -100,7 +100,7 @@ end
 -- Blizzard(env) -> a builder of stand-in Blizzard frames that remembers every object it made, and
 -- check(snapshot, hooked) fails on a field written onto one since the snapshot, other than a method a
 -- hook replaced, or a SetScript, Hide or SetParent call on one since the snapshot.
-local HOOKED = { SetText = true, SetFormattedText = true, SetAlpha = true, SetTabSelected = true, SetChecked = true, SetStatusBarColor = true, SetVertexColor = true, SetColorTexture = true, SetFontObject = true, SetTextColor = true }
+local HOOKED = { SetText = true, SetFormattedText = true, SetAlpha = true, SetTabSelected = true, SetChecked = true, SetStatusBarColor = true, SetVertexColor = true, SetColorTexture = true, SetFontObject = true, SetTextColor = true, SetNormalFontObject = true, SetHighlightFontObject = true, SetDisabledFontObject = true }
 
 local function fields(object)
 	local out = {}
@@ -199,6 +199,34 @@ function S.UseScrollUtil(env)
 end
 
 -- Logged(env, text) -> the first devlog message of the Skins module that contains text, or nil.
+-- SecretEnabled(env, frames) gives each frame an enabled flag that reads as a new secret false each time, as Forever
+-- answers IsEnabled under the ButtonState aspect (SimpleButtonAPIDocumentation.lua:256-268 at 9dc84f0), and returns a
+-- function that answers, by file, how many times the flag was read and how many of those reads issecretvalue checked.
+function S.SecretEnabled(env, frames)
+	local reads, checks, origins = {}, {}, setmetatable({}, { __mode = "k" })
+	local isSecret = env.issecretvalue
+	env.issecretvalue = function(value)
+		local file = origins[value]
+		if file then
+			checks[file] = (checks[file] or 0) + 1
+			origins[value] = nil
+		end
+		return isSecret(value)
+	end
+	for _, frame in ipairs(frames) do
+		rawset(frame, "IsEnabled", function()
+			local file = debug.getinfo(2, "S").short_src:gsub("^%./", "")
+			reads[file] = (reads[file] or 0) + 1
+			local value = env.Secret(false)
+			origins[value] = file
+			return value
+		end)
+	end
+	return function()
+		return reads, checks
+	end
+end
+
 function S.Logged(env, text)
 	for _, entry in ipairs(env.KstyleUIDB.devlog) do
 		if entry.module == "Skins" and tostring(entry.message):find(text, 1, true) then
