@@ -13,13 +13,22 @@ local POSITION = { anchor = "TOP", x = 0, y = -180 }
 local ICON = 28
 local SAMPLE = 1459
 local BUFFS = {
-	MAGE = { { 1459, 23028 }, { 168, 7302, 6117, 428741 } },
-	PRIEST = { { 1243, 21562 }, { 588 } },
-	DRUID = { { 1126, 21849 } },
-	WARLOCK = { { 687, 706, 403619 } },
-	SHAMAN = { { 324, 408510, 408514 } },
-	PALADIN = { { 465, 7294, 19746, 19876, 19888, 19891, 20218 } },
-	HUNTER = { { 13165, 13163, 5118, 13159, 20043, 13161, 415423, 469145 } },
+	MAGE = {
+		{ { 1459, 1460, 1461, 10156, 10157 }, { 23028 } },
+		{ { 168, 7300, 7301 }, { 7302, 7320, 10219, 10220 }, { 6117, 22782, 22783 }, { 428741 } },
+	},
+	PRIEST = { { { 1243, 1244, 1245, 2791, 10937, 10938 }, { 21562, 21564 } }, { { 588, 7128, 602, 1006, 10951, 10952 } } },
+	DRUID = { { { 1126, 5232, 6756, 5234, 8907, 9884, 9885 }, { 21849, 21850 } } },
+	WARLOCK = { { { 687, 696 }, { 706, 1086, 11733, 11734, 11735 }, { 403619 } } },
+	SHAMAN = { { { 324, 325, 905, 945, 8134, 10431, 10432 }, { 408510 }, { 408514 } } },
+	PALADIN = {
+		{ { 465, 10290, 643, 10291, 1032, 10292, 10293 }, { 7294, 10298, 10299, 10300, 10301 }, { 19746 }, { 19876, 19895, 19896 },
+			{ 19888, 19897, 19898 }, { 19891, 19899, 19900 }, { 20218 } },
+	},
+	HUNTER = {
+		{ { 13165, 14318, 14319, 14320, 14321, 14322, 25296 }, { 13163 }, { 5118 }, { 13159 }, { 20043, 20190 }, { 13161, 1299445, 1299446, 1299447 },
+			{ 415423 }, { 469145 } },
+	},
 }
 local FLASKS = { { 13510, 17626 }, { 13511, 17627 }, { 13512, 17628 }, { 13513, 17629 }, { 274273, 1293740 }, { 274274, 1293741 }, { 274275, 1293742 }, { 274276, 1293743 } }
 local EVENTS = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }
@@ -32,6 +41,15 @@ local function Plain(value, kind)
 	return value
 end
 
+local function KnownRank(book, spells)
+	for i, ranks in ipairs(spells) do
+		for _, id in ipairs(ranks) do
+			local ok, has = pcall(book.IsSpellKnown, id)
+			if ok and Plain(has, "boolean") then return i, id end
+		end
+	end
+end
+
 local function Known()
 	if known then return known end
 	known = {}
@@ -41,16 +59,12 @@ local function Known()
 		return known
 	end
 	local _, class = UnitClass("player")
-	for _, ids in ipairs(BUFFS[Plain(class, "string") or ""] or {}) do
-		local at
-		for i, each in ipairs(ids) do
-			local ok, has = pcall(book.IsSpellKnown, each)
-			if ok and Plain(has, "boolean") then at = i break end
-		end
+	for _, spells in ipairs(BUFFS[Plain(class, "string") or ""] or {}) do
+		local at, id = KnownRank(book, spells)
 		local names = {}
-		for _, each in ipairs(at and ids or {}) do names[#names + 1] = Plain(spell.GetSpellName(each), "string") end
-		if at and #names == #ids then
-			known[#known + 1] = { ids = ids, names = names, text = string.format(L["Missing: %s"], names[at]), icon = spell.GetSpellTexture and Plain(spell.GetSpellTexture(ids[at]), "number") }
+		for _, ranks in ipairs(at and spells or {}) do names[#names + 1] = Plain(spell.GetSpellName(ranks[1]), "string") end
+		if at and #names == #spells then
+			known[#known + 1] = { spells = spells, names = names, text = string.format(L["Missing: %s"], names[at]), icon = spell.GetSpellTexture and Plain(spell.GetSpellTexture(id), "number") }
 		end
 	end
 	return known
@@ -59,9 +73,11 @@ end
 local function Has(entry)
 	local api, secrets = C_UnitAuras, C_Secrets
 	if not (api and type(api.GetAuraDataBySpellName) == "function" and secrets and type(secrets.ShouldSpellAuraBeSecret) == "function") then return nil end
-	for _, id in ipairs(entry.ids) do
-		local ok, secret = pcall(secrets.ShouldSpellAuraBeSecret, id)
-		if not ok or Plain(secret, "boolean") ~= false then return nil end
+	for _, ranks in ipairs(entry.spells) do
+		for _, id in ipairs(ranks) do
+			local ok, secret = pcall(secrets.ShouldSpellAuraBeSecret, id)
+			if not ok or Plain(secret, "boolean") ~= false then return nil end
+		end
 	end
 	for _, name in ipairs(entry.names) do
 		local ok, aura = pcall(api.GetAuraDataBySpellName, "player", name, "HELPFUL")
