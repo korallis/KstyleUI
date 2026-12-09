@@ -469,7 +469,10 @@ local function ButtonOf(text)
 end
 
 local function SettleOld(held, old)
-	local font = painted[old] and held.blizzard[StateOf(held, old:GetFontObject()) or held.shown or "normal"]
+	if not painted[old] then
+		return
+	end
+	local font = held.blizzard[StateOf(held, old:GetFontObject()) or held.shown or "normal"]
 	if ButtonOf(old) == nil and painted[old] then
 		painted[old] = false
 		if type(font) == "table" then
