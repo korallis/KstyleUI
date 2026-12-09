@@ -701,6 +701,47 @@ local function Button(env, box)
 	button:SetButtonState("NORMAL")
 	return button
 end
+-- Held(alpha) -> a texture a playing alpha animation holds at alpha from start to end, looping, so the renderer draws it at
+-- that alpha at the snapshot's clock whatever its own alpha.
+local function Held(alpha)
+	return function(_, box)
+		local tile = Patch(box)
+		local group = tile:CreateAnimationGroup()
+		local fade = group:CreateAnimation("Alpha")
+		fade:SetFromAlpha(alpha)
+		fade:SetToAlpha(alpha)
+		fade:SetDuration(10)
+		group:SetLooping("REPEAT")
+		group:Play()
+		return tile
+	end
+end
+-- Pressed(art) -> a button that draws a texture; with art its pushed state shows another texture in its place, as the
+-- engine shows a button's pushed art while it is pushed. The write pushes it (PushTo).
+local function Pressed(art)
+	return function(env, box)
+		local button = Button(env, box)
+		local normal = button:CreateTexture(nil, "ARTWORK")
+		normal:SetAllPoints(button)
+		normal:SetColorTexture(1, 1, 1, 1)
+		button.normal = normal
+		if art then
+			local pushed = button:CreateTexture(nil, "ARTWORK")
+			pushed:SetAllPoints(button)
+			pushed:SetColorTexture(0.4, 0.4, 0.4, 1)
+			pushed:Hide()
+			button.pushed = pushed
+		end
+		return button
+	end
+end
+local function PushTo(button)
+	button:SetButtonState("PUSHED")
+	if button.pushed then
+		button.normal:Hide()
+		button.pushed:Show()
+	end
+end
 local function EditBox(env, box)
 	local edit = env.CreateFrame("EditBox", nil, box)
 	edit:SetPoint("CENTER", box, "CENTER")
@@ -719,6 +760,11 @@ local FOLDS = {
 	{ "a mask over a shown texture, its file changed", MaskOver, function(mask) mask:SetTexture("Ring.png") end, true },
 	{ "a button with nothing drawn, its state changed", Button, function(button) button:SetButtonState("PUSHED") end, false },
 	{ "an edit box, its text changed", EditBox, function(edit) edit:SetText("Probe") end, true },
+	{ "a texture a playing alpha animation holds at 0, recoloured", Held(0), Retint, false },
+	{ "a texture a playing alpha animation holds at 1, recoloured", Held(1), Retint, true },
+	{ "a button with an unchanged texture and no pushed art, NORMAL to PUSHED", Pressed(false), PushTo, false },
+	{ "a button with no pushed art, its texture recoloured", Pressed(false), function(button) Retint(button.normal) end, true },
+	{ "a button whose pushed art is another texture, NORMAL to PUSHED", Pressed(true), PushTo, true },
 }
 for _, resolved in ipairs({ false, true }) do
 	for _, case in ipairs(FOLDS) do
