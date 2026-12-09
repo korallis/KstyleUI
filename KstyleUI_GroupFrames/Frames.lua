@@ -86,6 +86,7 @@ local function ApplyFrames()
 end
 
 function Frames.Apply()
+	ns.Reminders.Watch()
 	ApplyFrames()
 	ns.Readouts.Refresh()
 end
@@ -230,6 +231,7 @@ local function FollowGamepad()
 		return
 	end
 	Frames.gamepad = gamepad
+	ns.Reminders.Watch()
 	if gamepad then
 		Log("the gamepad interface is on: Blizzard's party and raid frames return for gamepad group targeting and KstyleUI's group frames hide")
 	else
@@ -250,6 +252,7 @@ function Frames.Enable()
 	ns.Auras.Start()
 	Frames.gamepad = Blizzard.GamepadStyle()
 	Settings.Refresh()
+	ns.Reminders.Watch()
 	if InCombatLockdown() then
 		Log("enabled in combat; the frames are built when combat ends")
 	end
@@ -267,6 +270,7 @@ function Frames.Disable()
 	ns.AutoLayout.Stop()
 	ns.Medallions.Stop()
 	Frames.running = false
+	ns.Reminders.Watch()
 	Follow()
 	ns.Auras.Stop()
 	ns.Readouts.Refresh()

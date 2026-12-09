@@ -27,9 +27,8 @@ local OWNER, RESTRICTION = Settings.MODULE .. ":reminders", "ADDON_RESTRICTION_S
 
 local known
 local hasTank
-local frozen, watching = false, false
+local frozen, watching, generation = false, false, 0
 local readable, forgetting = {}, false
-local OnRestriction
 
 local function AurasReadable()
 	local secrets = C_Secrets
@@ -181,19 +180,7 @@ Unit.HANDLERS.UNIT_AURA = function(f, _, info)
 	Show(f)
 end
 
-local function Watch()
-	local on = Frames.Active() and Settings.current.reminders.place ~= "NONE"
-	if on == watching then return end
-	watching, frozen = on, false
-	if on then
-		K.Events.Register(OWNER, RESTRICTION, OnRestriction)
-	else
-		K.Events.Unregister(OWNER, RESTRICTION)
-	end
-end
-
 local function Listen(f, on)
-	Watch()
 	if on and f.unit and Unit.running and not f.sample then
 		f:RegisterUnitEvent("UNIT_AURA", f.unit)
 	elseif f.reminder then
@@ -263,14 +250,29 @@ local function Thaw()
 	All()
 end
 
-OnRestriction = function(_, _, state)
+local function OnRestriction(_, _, state)
 	Forget()
 	local states = Enum and Enum.AddOnRestrictionState
 	if states and Plain(state, "number") == states.Activating and C_Timer and C_Timer.After then
-		C_Timer.After(0, Thaw)
+		local queued = generation
+		C_Timer.After(0, function()
+			if queued == generation then Thaw() end
+		end)
 		return
 	end
 	Thaw()
+end
+
+function Reminders.Watch()
+	local on = Frames.Active() and Settings.current.reminders.place ~= "NONE"
+	if on == watching then return end
+	watching, frozen = on, false
+	if on then
+		K.Events.Register(OWNER, RESTRICTION, OnRestriction)
+	else
+		generation = generation + 1
+		K.Events.Unregister(OWNER, RESTRICTION)
+	end
 end
 
 local events = Frames.events
