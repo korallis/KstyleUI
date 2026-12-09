@@ -134,11 +134,11 @@ local function ShowAuraIcon(row, icon, entry)
 end
 
 local function SpellName(entry)
-	local api = C_Spell
-	if not (entry.spell and api and api.GetSpellName) then
+	local api, spell = C_Spell, Data.Shown(entry)
+	if not (spell and api and api.GetSpellName) then
 		return nil
 	end
-	local ok, name = pcall(api.GetSpellName, entry.spell)
+	local ok, name = pcall(api.GetSpellName, spell)
 	if ok then
 		return name
 	end
@@ -200,7 +200,7 @@ end
 
 local function CooldownTiming(row, bar, cooldownEvent)
 	local cfg, api, entry, status = row.cfg, C_Spell, bar.entry, bar.status
-	local spell = entry.spell
+	local spell = Data.Shown(entry)
 	local smooth = Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation[cfg.cdSmooth and "ExponentialEaseOut" or "Immediate"] or 0
 	local elapsed = Enum and Enum.StatusBarTimerDirection and Enum.StatusBarTimerDirection.ElapsedTime or 0
 	local sections, info
@@ -237,7 +237,7 @@ local function CooldownTiming(row, bar, cooldownEvent)
 end
 
 local function CooldownBar(row, bar, entry)
-	bar.entry, bar.cdStamp, bar.cdSpell, bar.cooling, bar.recharging, bar.full = entry, barStamp, entry.spell, nil, nil, nil
+	bar.entry, bar.cdStamp, bar.cdSpell, bar.cooling, bar.recharging, bar.full = entry, barStamp, (Data.Shown(entry)), nil, nil, nil
 	Refresh.Texture(bar.icon, entry)
 	local rule = Rules.For(entry)
 	K.Widgets.SetText(bar.name, type(rule.names) == "string" and rule.names or SpellName(entry))
@@ -255,7 +255,7 @@ local function Draw(row, out, readable)
 		end
 		local entry, bar = out[i], row.bars and row.bars[i]
 		if Lineup.IsCooldown(entry) then
-			if bar.entry ~= entry or bar.cdStamp ~= barStamp or bar.cdSpell ~= entry.spell then CooldownBar(row, bar, entry) end
+			if bar.entry ~= entry or bar.cdStamp ~= barStamp or bar.cdSpell ~= Data.Shown(entry) then CooldownBar(row, bar, entry) end
 		elseif not bar then
 			ShowAuraIcon(row, row.icons[i], entry)
 		elseif readable then
@@ -328,7 +328,7 @@ local function Index()
 	for group in pairs(Settings.AURA_GROUPS) do
 		if Live(group) then
 			for _, entry in ipairs(lists[group]) do
-				Track(entry.spell)
+				Track((Data.Shown(entry)))
 				Track(entry.spellID)
 				if entry.linked then
 					for _, spell in ipairs(entry.linked) do
@@ -487,6 +487,25 @@ local function Assign(group)
 		FindAuras(lists[group])
 		AssignAuras(rows[group], lists[group])
 	end
+end
+
+local function Redraw()
+	Lineup.ForgetOrder()
+	for _, group in ipairs(GROUPS) do
+		if Live(group) then Assign(group) end
+	end
+	Index()
+end
+
+local function StandsIn()
+	for group in pairs(COOLDOWN_GROUPS) do
+		if Live(group) then
+			for _, entry in ipairs(lists[group]) do
+				if Data.CanStandIn(entry) then return true end
+			end
+		end
+	end
+	return false
 end
 
 local function Rebuild(group)
@@ -669,7 +688,7 @@ end
 local eventSpell, eventShow, eventEntry, cooledSpell, cooledBase
 
 local function Cooled(entry)
-	return cooledSpell == nil or not entry or entry.categoryID ~= nil or entry.equipSlot ~= nil or entry.spell == cooledSpell
+	return cooledSpell == nil or not entry or entry.categoryID ~= nil or entry.equipSlot ~= nil or Data.Shown(entry) == cooledSpell
 		or entry.spellID == cooledSpell or entry.spellID == cooledBase or entry.previousOverrideSpellID == cooledSpell
 end
 
@@ -912,6 +931,7 @@ local EVENTS = {
 	PLAYER_REGEN_ENABLED = Refresh.OnCombat,
 	SPELLS_CHANGED = function()
 		Rules.Forget()
+		if StandsIn() then Redraw() end
 		Mirror.Schedule()
 	end,
 	PLAYER_ENTERING_WORLD = Mirror.Schedule,
@@ -935,12 +955,7 @@ end
 
 local function ApplyIceLance()
 	Settings.Read()
-	Data.ResolveAll()
-	Lineup.ForgetOrder()
-	for _, group in ipairs(GROUPS) do
-		if Live(group) then Assign(group) end
-	end
-	Index()
+	Redraw()
 end
 
 local function OnSetting(_, module, key)

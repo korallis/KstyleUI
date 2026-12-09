@@ -1,4 +1,4 @@
--- Data.lua: the cooldowns each group shows, read from C_CooldownViewer and, when it is clean, the player's Blizzard layout; with Ice Lance for Fire Blast on, a mage who knows Ice Lance, a Frost talent that shares Fire Blast's cooldown, sees its highest known rank in Fire Blast's place.
+-- Data.lua: the cooldowns each group shows, read from C_CooldownViewer and, when it is clean, the player's Blizzard layout, and the spell each entry shows, worked out on every read and never stored: with Ice Lance for Fire Blast on, a mage who knows Ice Lance, a Frost talent that shares Fire Blast's cooldown, sees its highest known rank in Fire Blast's place.
 local _, ns = ...
 
 local Data = {}
@@ -77,30 +77,22 @@ local function KnownRank(ranks)
 	return nil
 end
 
-local function StandIn(base)
-	local ranks = base and STAND_INS[base]
-	if ranks and ns.Settings.current.iceLance then
-		return KnownRank(ranks)
-	end
-	return nil
+function Data.CanStandIn(entry)
+	return STAND_INS[entry.spellID] ~= nil
 end
 
-local function Resolve(entry)
-	local standIn = StandIn(entry.spellID)
-	entry.standIn = standIn
-	entry.spell = standIn or entry.overrideSpellID or entry.spellID
-	entry.iconSpell = standIn or entry.tooltipSpellID or entry.spellID
-	entry.ruleStamp = nil
-end
-
-function Data.ResolveAll()
-	for _, entry in pairs(entries) do
-		Resolve(entry)
+function Data.Shown(entry)
+	local ranks = STAND_INS[entry.spellID]
+	local standIn = ranks and ns.Settings.current.iceLance and KnownRank(ranks)
+	if standIn then
+		return standIn, standIn, true
 	end
+	return entry.spell, entry.iconSpell, false
 end
 
 function Data.Shows(entry, spell)
-	return entry.spell == spell or entry.standIn == nil and entry.spellID == spell
+	local shown, _, standing = Data.Shown(entry)
+	return shown == spell or not standing and entry.spellID == spell
 end
 
 local function Entry(id, info)
@@ -113,7 +105,8 @@ local function Entry(id, info)
 	entry.spellID = base
 	entry.overrideSpellID = Number(info.overrideSpellID)
 	entry.tooltipSpellID = Number(info.overrideTooltipSpellID)
-	Resolve(entry)
+	entry.spell = entry.overrideSpellID or base
+	entry.iconSpell = entry.tooltipSpellID or base
 	entry.charges = info.charges == true
 	entry.selfAura = info.selfAura == true
 	entry.hasAura = info.hasAura == true
@@ -251,6 +244,6 @@ function Data.SetOverride(baseSpellID, overrideSpellID)
 	local override = Number(overrideSpellID)
 	if entry.overrideSpellID and not override then entry.previousOverrideSpellID = entry.overrideSpellID end
 	entry.overrideSpellID = override
-	Resolve(entry)
+	entry.spell = override or base
 	return entry
 end

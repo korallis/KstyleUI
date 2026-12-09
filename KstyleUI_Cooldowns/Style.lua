@@ -3,6 +3,7 @@ local _, ns = ...
 
 local K = KstyleUI
 local Tokens, Widgets = K.Tokens, K.Widgets
+local Data = ns.Data
 
 local Style = {}
 ns.Style = Style
@@ -315,7 +316,8 @@ local function ShowTooltip(icon)
 	if not (ns.Settings.current.tooltips and entry and tip) then
 		return
 	end
-	local spell = entry.standIn or entry.tooltipSpellID or entry.spell
+	local shown, _, standing = Data.Shown(entry)
+	local spell = standing and shown or entry.tooltipSpellID or shown
 	if not spell or type(tip.SetSpellByID) ~= "function" then
 		return
 	end
@@ -345,7 +347,7 @@ end
 
 function Style.EntryName(entry)
 	local api = C_Spell
-	local spell = entry and (entry.spell or entry.spellID)
+	local spell = entry and (Data.Shown(entry) or entry.spellID)
 	if spell and api and api.GetSpellName then
 		local ok, name = pcall(api.GetSpellName, spell)
 		if ok and type(name) == "string" and not ns.IsSecret(name) then
@@ -449,7 +451,7 @@ local function Faced(spell)
 end
 
 function Style.Face(icon, entry)
-	local token = entry and not (entry.categoryID or entry.equipSlot) and (Faced(entry.spell) or Faced(entry.spellID)) or nil
+	local token = entry and not (entry.categoryID or entry.equipSlot) and (Faced((Data.Shown(entry))) or Faced(entry.spellID)) or nil
 	Widgets.MedallionsFace(icon, token, not icon.countOnly)
 end
 

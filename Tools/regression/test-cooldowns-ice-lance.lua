@@ -1,4 +1,4 @@
--- test-cooldowns-ice-lance.lua: a mage with Forever's Ice Lance talent sees Ice Lance where the Cooldown Manager lists Fire Blast, whose cooldown it shares, with Ice Lance's icon, tooltip, name, cooldown, usability, key, range tint, proc glow and press, in and out of combat, starting the shared 8 s countdown after either cast and clearing at expiry; Ice Lance for Fire Blast turns it off and on live, also while Blizzard's layout data is dirty, and keeps a rule that names Fire Blast's override; a mage without the talent, a secret answer and every other class keep Blizzard's spell.
+-- test-cooldowns-ice-lance.lua: a mage with Forever's Ice Lance talent sees Ice Lance where the Cooldown Manager lists Fire Blast, whose cooldown it shares, with Ice Lance's icon, tooltip, name, cooldown, usability, key, range tint, proc glow and press, in and out of combat, starting the shared 8 s countdown after either cast and clearing at expiry; learning the talent or flipping Ice Lance for Fire Blast keeps the icon, key and tooltip together, also while Blizzard's layout data is dirty and after it turns readable; a rule that names Fire Blast's override keeps matching; a mage without the talent, a secret answer and every other class keep Blizzard's spell.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local Duration = dofile("Tools/regression/duration_fixture.lua")
 local W = C.W
@@ -240,22 +240,38 @@ Case("a rule on Fire Blast's override", function()
 	Clean(env, K, "a rule on Fire Blast's override")
 end)
 
--- The switch flipped in combat while Blizzard's layout data is dirty: the icon, its key and its tooltip agree.
+-- Learning Ice Lance, or flipping the switch in combat, while Blizzard's layout data is dirty: the icon, its key and
+-- its tooltip agree, and still agree once the layout turns readable.
 Case("the switch with dirty layout data", function()
 	local layout = { order = { FIRE_BLAST_ID, CONE_ID, BLINK_ID } }
-	local env, K, ns, Write = New({ known = { [ICE_LANCE_6] = true }, layout = layout })
+	local known = {}
+	local env, K, ns, Write = New({ known = known, layout = layout })
 	Write("essential.keybind", true)
-	Shows(env, ns, FIRE_BLAST_ID, ICE_LANCE_6, "from Blizzard's clean layout")
-	env._cdm.provider.dirty = true
-	env.SetCombat(true)
-	for _, step in ipairs({ { false, FIRE_BLAST, "7", "off" }, { true, ICE_LANCE_6, "5", "on" } }) do
-		Write("iceLance", step[1])
+	local function Agree(spell, key, what)
 		local icon = IconOf(ns, "essential", FIRE_BLAST_ID)
-		local texture, key, tip = icon.icon:GetTexture(), icon.hotkey:GetText(), Tooltip(env, icon)
-		assert(texture == 500000 + step[2] and key == step[3] and tip == step[2],
-			"switched " .. step[4] .. " while the layout is dirty, the icon, key and tooltip all show spell " .. step[2] .. ", got icon " .. tostring(texture) .. ", key " .. tostring(key) .. ", tooltip " .. tostring(tip))
+		local texture, shownKey, tip = icon.icon:GetTexture(), icon.hotkey:GetText(), Tooltip(env, icon)
+		assert(texture == 500000 + spell and shownKey == key and tip == spell,
+			what .. ", the icon, key and tooltip all show spell " .. spell .. ", got icon " .. tostring(texture) .. ", key " .. tostring(shownKey) .. ", tooltip " .. tostring(tip))
 	end
+	Agree(FIRE_BLAST, "7", "without the talent, from Blizzard's clean layout")
+	env._cdm.provider.dirty = true
+	known[ICE_LANCE_6] = true
+	Fire(env, "SPELLS_CHANGED")
+	Agree(ICE_LANCE_6, "5", "learning Ice Lance while the layout is dirty")
+	env.SetCombat(true)
+	Write("iceLance", false)
+	Agree(FIRE_BLAST, "7", "switched off in combat while the layout is dirty")
+	Write("iceLance", true)
+	Agree(ICE_LANCE_6, "5", "switched on in combat while the layout is dirty")
 	env.SetCombat(false)
+	env._cdm.provider.dirty = false
+	C.Trigger(env, "CooldownViewerSettings.OnDataChanged")
+	env.RunTimers()
+	Agree(ICE_LANCE_6, "5", "once the layout is readable")
+	Shows(env, ns, FIRE_BLAST_ID, ICE_LANCE_6, "once the layout is readable")
+	for key, value in pairs(IconOf(ns, "essential", FIRE_BLAST_ID).entry) do
+		assert(not ICE_LANCES[value], "the shown spell is worked out on each read, never stored: the entry's " .. tostring(key) .. " holds Ice Lance")
+	end
 	Clean(env, K, "the switch with dirty layout data")
 end)
 
