@@ -522,7 +522,7 @@ function Settings.Schema(includeText)
 			{ "spirit", L["Divine Spirit"] }, { "thorns", L["Thorns"] }, { "salvation", L["Salvation"] } }) do
 			local key = "reminders." .. buff[1]
 			add(Toggle(key, buff[2], L["Reminds you of this buff; only buffs you know show."], { showWhen = reminding }))
-			add(Dropdown(key .. "Who", L["Who needs it"], L["Who it shows on. Members with no role count as damage dealers; Tanks adds you while no one tanks."],
+			add(Dropdown(key .. "Who", L["Who needs %s"]:format(buff[2]), L["Who it shows on. Members with no role count as damage dealers; Tanks adds you while no one tanks."],
 				WHO, { showWhen = function(s) return reminding(s) and s.reminders[buff[1]] == true end }))
 		end
 		local BLESS = Options({ { "NONE", L["Off"] }, { "MIGHT", L["Blessing of Might"] }, { "WISDOM", L["Blessing of Wisdom"] }, { "KINGS", L["Blessing of Kings"] } })

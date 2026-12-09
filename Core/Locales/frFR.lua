@@ -5371,7 +5371,7 @@ ns.Locale.Add({
 	["While you heal"] = "Pendant que vous soignez",
 	["White"] = "Blanc",
 	["Who it shows on. Members with no role count as damage dealers; Tanks adds you while no one tanks."] = "Sur qui elle s'affiche. Les membres sans r\195\180le comptent comme DPS ; Tanks vous inclut tant que personne ne tanke.",
-	["Who needs it"] = "Qui en a besoin",
+	["Who needs %s"] = "%s : qui en a besoin",
 	["Whole batch on the bar"] = "Lot entier sur la barre",
 	["Whole craft batch"] = "Lot de fabrication entier",
 	["Whole frame"] = "Cadre entier",

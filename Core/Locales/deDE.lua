@@ -5371,7 +5371,7 @@ ns.Locale.Add({
 	["While you heal"] = "W\195\164hrend Ihr heilt",
 	["White"] = "Wei\195\159",
 	["Who it shows on. Members with no role count as damage dealers; Tanks adds you while no one tanks."] = "Auf wem es erscheint. Mitglieder ohne Rolle z\195\164hlen als Schadensverursacher; Tanks schlie\195\159t dich ein, solange niemand tankt.",
-	["Who needs it"] = "Wer es braucht",
+	["Who needs %s"] = "Wer %s braucht",
 	["Whole batch on the bar"] = "Ganze Reihe auf der Leiste",
 	["Whole craft batch"] = "Ganze Herstellungsreihe",
 	["Whole frame"] = "Ganzer Rahmen",

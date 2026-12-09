@@ -5364,7 +5364,7 @@
 	"While you heal": "当你治疗时",
 	"White": "白色",
 	"Who it shows on. Members with no role count as damage dealers; Tanks adds you while no one tanks.": "显示在哪些成员上。没有职责的成员视为伤害输出者；选择坦克时，若无人担任坦克，也会显示在你身上。",
-	"Who needs it": "需要的人",
+	"Who needs %s": "谁需要%s",
 	"Whole batch on the bar": "进度条显示整批",
 	"Whole craft batch": "整批制作",
 	"Whole frame": "整个框体",
