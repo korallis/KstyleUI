@@ -120,9 +120,21 @@ local function RoomInside(b, number, texts, fr)
 	return false
 end
 
--- Whether a free run of the number's row inside the frame is as wide as need, apart from every text box whose glyph
+-- A region's drawn rect as Rect gives it, or from its left edge, top and size where it is placed by one point.
+local function Box(env, region, frame)
+	local r = Rect(env, region, frame)
+	if r then return r end
+	local left, top = Plain(env, region:GetLeft()), Plain(env, region:GetTop())
+	local w, h = Plain(env, region:GetWidth()), Plain(env, region:GetHeight())
+	if not (left and top and w and h) then return nil end
+	local k = Plain(env, region:GetEffectiveScale()) / Plain(env, frame:GetEffectiveScale())
+	local origin = Plain(env, frame:GetLeft())
+	return { left = left * k - origin, right = (left + w) * k - origin, top = top * k, bottom = (top - h) * k, k = k }
+end
+
+-- Whether a free run of the number's row inside the frame is wider than need by 3 pixels, the snapping allowance, apart from every text box whose glyph
 -- band comes within 3 pixels of the number's (the layout's 1.5 for the pixel grid, and 0.75 that snapping moves each
--- of two centres, as RoomInside) and from the portrait and medallion beside it. Boxes, not glyph runs: a name may run the
+-- of two centres, as RoomInside) and from the portrait, medallion and raid marker beside it. Boxes, not glyph runs: a name may run the
 -- whole width of its box. The name keeps the room the contract reserves for it even where its text is shorter: its
 -- floor of 2 ems at the size it draws, and on a slab whose level shares its row, the level's column (a 6-unit gap and
 -- 1.9 ems of the level's drawn size), then the 4-unit gap before the number.
@@ -141,17 +153,18 @@ local function RoomInRow(b, number, width, need)
 		local reserved = 2 * name.size * name.k + (level and 6 + 1.9 * level.size * level.k or 0) + 4
 		Take(name.left, name.left + reserved)
 	end
-	for _, region in ipairs({ view.portraitFrame, view.medallion }) do
-		local r = region and region:IsVisible() and Rect(env, region, frame)
+	for _, key in ipairs({ "portraitFrame", "medallion", "marker" }) do
+		local region = view[key]
+		local r = region and region:IsVisible() and Box(env, region, frame)
 		if r and Meets(r.top, r.bottom) then Take(r.left, r.right) end
 	end
 	table.sort(taken, function(p, q) return p[1] < q[1] end)
 	local free = 0
 	for _, span in ipairs(taken) do
-		if span[1] - free + EPS >= need then return true end
+		if span[1] - free >= need + slack then return true end
 		free = math.max(free, span[2])
 	end
-	return width - free + EPS >= need
+	return width - free >= need + slack
 end
 
 -- The faults in what the frame draws now. nameOff: the name shows with the Power bar off; whole: a wide format
@@ -203,7 +216,7 @@ local function Judge(b, nameOff, whole, clear, marked)
 		local least = D.TextWidth(first, number.path, number.size) * number.k
 		local left, right = math.min(0, bar and bar.left or 0), math.max(fr.right - fr.left, bar and bar.right or 0)
 		local toEdge = number.left <= left + EPS or number.right >= right - EPS
-		if number.box + EPS < least and not toEdge then
+		if number.box + EPS < least and not (toEdge and not RoomInRow(b, number, fr.right - fr.left, least)) then
 			faults[#faults + 1] = string.format("%q's box is %.3f, under the %.3f its first value %q needs", number.text, number.box, least, first)
 		end
 	end
@@ -378,6 +391,23 @@ local CASES = {
 	{ id = "I5-4", form = 7, w = 120, h = 160, setup = Sized(1, 1.3), font = "InterSemiBold",
 		what = "name off, portrait on the left, power font 32, text size 1.3: room under the portrait",
 		writes = { { "focus.name", false }, { "focus.portrait", true }, { "focus.portraitSide", "LEFT" }, { "focus.fonts.power.size", 32 } } },
+	{ id = "R6-1", form = 1, w = 120, h = 30, setup = Sized(1, 1.3), what = "name, level, health text and cast bar off, name font 32, level font 24, Current, max and percentage",
+		writes = { { "focus.fonts.name.size", 32 }, { "focus.fonts.level.size", 24 }, { "focus.name", false }, { "focus.level", false }, { "focus.healthText", "none" }, { "focus.castbar", false }, { "focus.powerText", "both" } } },
+	{ id = "R6-2", form = 7, w = 120, h = 160, setup = Sized(1, 1.3), font = "PTSerifRegular", unit = { power = 10200, powerMax = 10200 },
+		what = "name, health text and cast bar off, portrait left, power font 32, Current and max at 10,200: the row below the portrait holds the first value",
+		writes = { { "focus.name", false }, { "focus.portrait", true }, { "focus.portraitSide", "LEFT" }, { "focus.healthText", "none" }, { "focus.castbar", false }, { "focus.fonts.power.size", 32 }, { "focus.powerText", "currentMax" } } },
+	{ id = "R6-3", form = 7, w = 120, h = 30, setup = Sized(1, 1.3), font = "PTSerifRegular", unit = { name = "Willowbrook", marker = 5 }, marked = true,
+		what = "a 36-unit raid marker, cast bar and portrait off, name font 16, health text Percent at 8, power font 32",
+		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.markerSize", 36 }, { "focus.fonts.name.size", 16 }, { "focus.healthText", "percent" }, { "focus.fonts.health.size", 8 }, { "focus.fonts.power.size", 32 } } },
+	{ id = "M6-1", form = 7, w = 120, h = 28, setup = Sized(0.7, 1.15), font = "CinzelSemiBold", unit = { name = "Din", marker = 5 }, marked = true,
+		what = "a 42-unit raid marker, name font 20, health text Current at 12, power font 32: the marked name clear of the number",
+		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.markerSize", 42 }, { "focus.fonts.name.size", 20 }, { "focus.healthText", "current" }, { "focus.fonts.health.size", 12 }, { "focus.fonts.power.size", 32 } } },
+	{ id = "M6-2", form = 7, w = 120, h = 28, setup = Sized(0.7, 1.15), font = "CinzelSemiBold", unit = { name = "Morwenna", marker = 5 }, marked = true,
+		what = "a 48-unit raid marker, name font 18, health text Both at 10, power font 20",
+		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.markerSize", 48 }, { "focus.fonts.name.size", 18 }, { "focus.healthText", "both" }, { "focus.fonts.health.size", 10 }, { "focus.fonts.power.size", 20 } } },
+	{ id = "M6-3", form = 7, w = 120, h = 34, setup = Sized(1, 1.15), font = "CinzelSemiBold", unit = { name = "Al", marker = 5 }, marked = true,
+		what = "a 42-unit raid marker, health text off, name font 16, power font 20",
+		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.markerSize", 42 }, { "focus.fonts.name.size", 16 }, { "focus.healthText", "none" }, { "focus.fonts.power.size", 20 } } },
 	{ id = "A2-8b", form = 6, w = 120, h = 55, clear = true, what = "interface size 0.6, the focus casting Frostbolt: clear of the card's cast line",
 		setup = function(b) local undo, stop = Sized(0.6, 1)(b), Cast(b); return function() stop(); undo() end end },
 	{ id = "A2-8", form = 6, w = 180, h = 55, what = "power font 32, the focus casting Frostbolt",
