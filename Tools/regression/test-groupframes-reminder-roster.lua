@@ -1,4 +1,4 @@
--- test-groupframes-reminder-roster.lua: missing buffs follow the roster and each member's life (DC-20261209-1 follow-up): a druid who knows only the top ranks sees Mark of the Wild on a member who joins, with no reload, and Thorns moves to a tank who joins; a member who dies or is a ghost shows that status and no buff, and shows the missing buff again once resurrected.
+-- test-groupframes-reminder-roster.lua: missing buffs follow the roster and each member's life (DC-20261209-1 follow-up): a druid who knows only the top ranks sees Mark of the Wild on a member who joins, with no reload, and Thorns moves to a tank who joins, with FrameSort ordering the party too; a member who dies or is a ghost shows that status and no buff, and shows the missing buff again once resurrected; switched off before a roster flush, that flush reads nothing.
 local H = dofile("Tools/regression/groupframes_r3a.lua")
 local G, MODULE = H.G, H.MODULE
 local write, frame, shown, icon, noErrors, text = H.write, H.frame, H.shown, H.icon, H.noErrors, H.text
@@ -26,19 +26,28 @@ local PLAYER = { name = "Emma", class = "DRUID", role = "DAMAGER" }
 local function Member(name, class, role)
 	return { name = name, class = class, role = role, rage = role == "TANK" or nil, health = 100, maxHealth = 100 }
 end
-local HEALER, HUNTER = Member("Sylaen", "PRIEST", "HEALER"), Member("Brannoc", "HUNTER", "DAMAGER")
+local HEALER, HUNTER, TANK = Member("Sylaen", "PRIEST", "HEALER"), Member("Brannoc", "HUNTER", "DAMAGER"), Member("Thaldren", "WARRIOR", "TANK")
 
-local env, K, ns = G.New({ setup = function(e)
-	H.setup(e)
-	e._known = { [9885] = true, [21850] = true, [9910] = true }
-	local names = e.C_Spell.GetSpellName
-	e.C_Spell.GetSpellName = function(id) return TOP[id] or names(id) end
-end })
-G.SetRoster(env, "party", { HEALER }, PLAYER)
-K.Modules.Enable(MODULE)
-env.RunTimers()
-write(env, K, "party.line", true)
-write(env, K, "reminders.place", "TOPRIGHT")
+-- Boot(more) -> env, K, ns and whether Group Frames listens for the restriction event: Emma with a healer on Birg's rows and
+-- Missing buffs at Top right; more(env) adds to the setup.
+local function Boot(more)
+	local env, K, ns = G.New({ setup = function(e)
+		H.setup(e)
+		e._known = { [9885] = true, [21850] = true, [9910] = true }
+		local names = e.C_Spell.GetSpellName
+		e.C_Spell.GetSpellName = function(id) return TOP[id] or names(id) end
+		if more then more(e) end
+	end })
+	local listening = H.Restricted(K)
+	G.SetRoster(env, "party", { HEALER }, PLAYER)
+	K.Modules.Enable(MODULE)
+	env.RunTimers()
+	write(env, K, "party.line", true)
+	write(env, K, "reminders.place", "TOPRIGHT")
+	return env, K, ns, listening
+end
+
+local env, K, ns, Listening = Boot()
 local healer, me = frame(ns, "party1"), frame(ns, "player")
 assert(healer.parts.line, "Birg's thin-line party rows")
 Buff(env, "party1", BUFFED)
@@ -61,7 +70,6 @@ eq(Spell(hunter), nil, "and with both, nothing")
 write(env, K, "reminders.thornsTank", true)
 Buff(env, "player", { "Mark of the Wild" })
 eq(Spell(me), "Thorns", "no tank: Thorns on you")
-local TANK = Member("Thaldren", "WARRIOR", "TANK")
 G.SetRoster(env, "party", { HEALER, HUNTER, TANK }, PLAYER)
 env.RunTimers()
 local tank = frame(ns, "party3")
@@ -102,5 +110,44 @@ m.dead, m.health = false, 40
 env.FireEvent("UNIT_HEALTH", "party1")
 eq(Spell(healer), "Mark of the Wild", "resurrected: the missing buff")
 
+-- Switched off between a roster change and the flush it queues for the next frame: that flush asks neither the spellbook nor
+-- the auras, and nothing listens for the restriction event any more.
+local asked = H.Count({ { env.C_SpellBook, "IsSpellKnown" }, { env.C_Secrets, "ShouldSpellAuraBeSecret" }, { env.C_UnitAuras, "GetAuraDataBySpellName" } })
+eq(Listening(), true, "on, the reminders listen for the restriction event")
+env.FireEvent("SPELLS_CHANGED")
+G.SetRoster(env, "party", { HEALER, HUNTER }, PLAYER)
+K.Modules.Disable(MODULE)
+local before = asked.n
+env.RunTimers()
+eq(asked.n - before, 0, "reminder queries in the roster flush that runs after Group Frames is switched off")
+eq(Listening(), false, "a restriction listener left once Group Frames is off")
 noErrors(env, K)
-print("ok groupframes reminder roster: a member who joins, a tank who joins, death, ghost and resurrection")
+collectgarbage()
+
+-- With FrameSort ordering the party, a member who joins gets a frame only when FrameSort's list takes them in, on the frame after
+-- the roster flush. Whether the group has a tank comes from the group itself, so a tank who joins still takes Thorns from you.
+do
+	local order = { "player", "party1" }
+	local fenv, fK, fns = Boot(function(e)
+		e.C_AddOns = e.C_AddOns or {}
+		e.C_AddOns.IsAddOnLoaded = function(name) return name == "FrameSort", name == "FrameSort" end
+		local function register() return true end
+		e.FrameSortApi = { v3 = { Sorting = { RegisterPostSortCallback = register, GetFriendlyUnits = function() return order end },
+			Options = { RegisterConfigurationChangedCallback = register } } }
+	end)
+	write(fenv, fK, "party.sortBy", "FRAMESORT")
+	write(fenv, fK, "reminders.thornsTank", true)
+	Buff(fenv, "party1", BUFFED)
+	Buff(fenv, "player", { "Mark of the Wild" })
+	eq(Spell(frame(fns, "player")), "Thorns", "FrameSort, no tank: Thorns on you")
+	order = { "party2", "player", "party1" }
+	G.SetRoster(fenv, "party", { HEALER, TANK }, PLAYER)
+	fenv.RunTimers()
+	local you, joined = frame(fns, "player"), frame(fns, "party2")
+	Buff(fenv, "party2", { "Mark of the Wild" })
+	eq(Spell(joined), "Thorns", "FrameSort: Thorns on the tank who joins")
+	eq(Spell(you), nil, "FrameSort: and none on you once the timers drain")
+	noErrors(fenv, fK)
+end
+
+print("ok groupframes reminder roster: a member who joins, a tank who joins with and without FrameSort, death, ghost and resurrection, off before the flush")

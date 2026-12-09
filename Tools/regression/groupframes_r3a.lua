@@ -89,6 +89,48 @@ function H.width(env, region)
 	return H.reveal(env, region:GetWidth())
 end
 
+-- Count(calls) -> a count of the calls made to each { api, name } in calls, from now on.
+function H.Count(calls)
+	local count = { n = 0 }
+	for _, call in ipairs(calls) do
+		local api, name = call[1], call[2]
+		local fn = api[name]
+		api[name] = function(...)
+			count.n = count.n + 1
+			return fn(...)
+		end
+	end
+	return count
+end
+
+-- Restricted(K) -> a function answering whether any Group Frames owner listens for ADDON_RESTRICTION_STATE_CHANGED; call it
+-- before the module starts, so it sees every registration.
+function H.Restricted(K)
+	local held = {}
+	local events = K.Events
+	local register, unregister, all = events.Register, events.Unregister, events.UnregisterAll
+	events.Register = function(owner, event, ...)
+		held[owner .. "|" .. event] = true
+		return register(owner, event, ...)
+	end
+	events.Unregister = function(owner, event)
+		held[owner .. "|" .. event] = nil
+		return unregister(owner, event)
+	end
+	events.UnregisterAll = function(owner)
+		for key in pairs(held) do
+			if key:sub(1, #owner + 1) == owner .. "|" then held[key] = nil end
+		end
+		return all(owner)
+	end
+	return function()
+		for key in pairs(held) do
+			if key:find("^GroupFrames") and key:find("|ADDON_RESTRICTION_STATE_CHANGED", 1, true) then return true end
+		end
+		return false
+	end
+end
+
 function H.shown(f)
 	return f.reminder ~= nil and f.reminder:IsShown()
 end
