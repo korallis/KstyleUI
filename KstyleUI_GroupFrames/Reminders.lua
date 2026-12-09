@@ -22,6 +22,11 @@ local BUFFS = {
 }
 local SAMPLE_HEALER_NEEDS = { EVERYONE = true, HEALER = true, MANA = true, NOT_TANK = true }
 local ROLE_BLESSING = { TANK = "tankBlessing", HEALER = "healerBlessing" }
+local CHOICES = { ["reminders.tankBlessing"] = true, ["reminders.healerBlessing"] = true, ["reminders.damageBlessing"] = true }
+for _, buff in ipairs(BUFFS) do
+	if buff.who then CHOICES["reminders." .. buff.key], CHOICES["reminders." .. buff.who] = true, true end
+end
+for _, class in ipairs(Settings.CLASSES) do CHOICES["reminders.bless" .. class] = true end
 local FILTER = "HELPFUL"
 local MANA = 0
 local OWNER, RESTRICTION = Settings.MODULE .. ":reminders", "ADDON_RESTRICTION_STATE_CHANGED"
@@ -210,6 +215,10 @@ local function All()
 	if Live() and Readable() then Unit.ForEach(Decide) end
 end
 Reminders.Refresh = All
+
+function Reminders.Decides(key)
+	return CHOICES[key] == true
+end
 
 local function Unchanged(info)
 	if issecretvalue(info) or type(info) ~= "table" then return false end
