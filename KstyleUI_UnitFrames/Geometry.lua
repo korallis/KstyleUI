@@ -245,7 +245,9 @@ local function Full(out, s, scale, height)
 			local across = { x = ix, w = iw }
 			local portrait = out.portrait
 			if portrait and rowY >= portrait.y + portrait.h then
-				across.room = Rect(glass.x + PAD_X, rowY, max(0, glass.w - 2 * PAD_X), rowH)
+				local panel = out.panel
+				local l, r = min(panel.x, portrait.x) + PAD_X, max(panel.x + panel.w, portrait.x + portrait.w) - PAD_X
+				across.room = Rect(l, rowY, max(0, r - l), rowH)
 			end
 			local spot, bare, need = NumberSpot(s, scale, { sharing or lane, onBar, alone, whole }, across)
 			out.numberSpot, out.powerBare = spot, bare
@@ -338,13 +340,13 @@ local function MarkerCut(s, rowTop)
 	return size / 2 > rowTop and size + MARKER_GAP or 0
 end
 
-local function Compact(out, s, scale, left, right, height)
+local function Compact(out, s, scale, left, right, height, lead)
 	local ix, iw = left + COMPACT_PAD, right - left - 2 * COMPACT_PAD
 	local top, bottom = COMPACT_PAD, height - COMPACT_PAD
 	local powerH = PowerHeight(s, max(0, bottom - top))
 	local healthH = max(0, bottom - top - PowerRoom(powerH))
 	out.health = Rect(ix, top, iw, healthH)
-	local nameX, textRight = ix + COMPACT_PAD, ix + iw - COMPACT_PAD
+	local nameX, textRight = ix + COMPACT_PAD + (lead or 0), ix + iw - COMPACT_PAD
 	local span = max(0, textRight - nameX)
 	local healthW = min(Column(s, s.healthText, Size(s, "health", scale), iw), span)
 	if powerH > 0 then
@@ -353,7 +355,6 @@ local function Compact(out, s, scale, left, right, height)
 		if s.name then healthW = min(healthW, max(0, span - nameFloor - GAP)) end
 		if BarNumber(s) then
 			local healthCost = healthW > 0 and healthW + GAP or 0
-			if healthW <= 0 then nameFloor = nameFloor + MarkerCut(s, top) end
 			local nameCost = s.name and min(span - healthCost, nameFloor) + GAP or 0
 			local room = span - nameCost
 			local across, column = { x = ix, w = iw }, { x = nameX + nameCost, w = max(0, room), grow = 0 }
@@ -779,7 +780,7 @@ local function SlabFrame(out, s, width, height, scale)
 	end
 	local rowH = max(TextH(nameSize), (spec.name or 0) * k)
 	local powerText = s.power and (s.powerText or "none") ~= "none" and s.powerText ~= "legacy"
-	if powerText and y + rowH > height then
+	if powerText and s.name and y + rowH > height then
 		local shift = max(0, y + rowH - height - SLAB_PAD.powerNameGap * k)
 		out.health.y, out.power.y = out.health.y - shift, out.power.y - shift
 		if out.healthText then out.healthText.y = out.healthText.y - shift end
@@ -940,6 +941,12 @@ local function Marker(out, s, scale)
 	local cut = size + MARKER_GAP
 	local centred = out.form == "sigil"
 	out.marker = Rect(name.x, name.y + name.h / 2 - size / 2, size, size)
+	local lanes = out.marked
+	if lanes then
+		out.markedName, out.markedHealth, out.markedPower, out.markedBare = lanes.name, lanes.healthText, lanes.powerText, lanes.powerBare
+		out.markedLanes, out.markerCentred = true, false
+		return
+	end
 	out.markedName = Rect(name.x + cut, name.y, name.w - (centred and 2 or 1) * cut, name.h)
 	out.markerCentred = centred
 	local health, marked = out.healthText, out.markedName
@@ -985,6 +992,7 @@ local function ClearOfTexts(out, s, scale, height, box)
 			local inside = not bounded or at - band >= -1e-6 and at + band <= bottom + 1e-6
 			if inside and not Meets(texts, at) and (not best or math.abs(at - mid) < math.abs(best - mid)) then best = at end
 		end
+		if bounded then Try(min(max(mid, band), bottom - band)) end
 		for _, other in ipairs(texts) do
 			Try(other.mid - other.reach - slack)
 			Try(other.mid + other.reach + slack)
@@ -1069,6 +1077,11 @@ local function Plate(s, width, height, scale, compact)
 	out.glass = Glass(out, s, width, height)
 	if compact then
 		Compact(out, s, scale, left, right, height)
+		local cut = s.name and BarNumber(s) and MarkerCut(s, COMPACT_PAD) or 0
+		if cut > 0 then
+			out.marked = { compact = true, form = "plate", chrome = true, panel = out.panel, glass = out.glass, portrait = out.portrait }
+			Compact(out.marked, s, scale, left, right, height, cut)
+		end
 		return out
 	end
 	Badge(out, s)
@@ -1094,6 +1107,10 @@ function Geometry.Frame(s, width, height, fontScale)
 	local out = Plate(s, width, height, scale, height < FULL_MIN_HEIGHT) or Plate(s, width, height, scale, true)
 	PowerAbove(out, s)
 	PowerLane(out, s, scale, width, height)
+	if out.marked then
+		PowerAbove(out.marked, s)
+		PowerLane(out.marked, s, scale, width, height)
+	end
 	Marker(out, s, scale)
 	return out
 end

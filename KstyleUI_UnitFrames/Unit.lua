@@ -495,7 +495,10 @@ function Unit.Power(view, unit, instant)
 	end
 	bar:SetBarRange(0, max)
 	SetValue(bar, UnitPower(unit, shown), instant)
-	Format.Power(view.powerText, unit, view.s.powerText, shown, not view.s.powerPercentSign or view.geometry and view.geometry.powerBare)
+	local g = view.geometry
+	local bare = g and g.powerBare
+	if g and g.markedLanes and view.markerCut then bare = g.markedBare end
+	Format.Power(view.powerText, unit, view.s.powerText, shown, not view.s.powerPercentSign or bare)
 end
 
 local function CostOf(spellID, powerType)

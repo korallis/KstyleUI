@@ -728,6 +728,10 @@ function Style.PlaceHealth(view, rect)
 	PlaceText(view, view.healthText, rect)
 end
 
+function Style.PlacePower(view, rect)
+	PlaceText(view, view.powerText, rect)
+end
+
 function Style.PlaceName(view, rect)
 	local g = view.geometry
 	if (g.form == "vitals" or g.form == "column") and g.nameAuto then
