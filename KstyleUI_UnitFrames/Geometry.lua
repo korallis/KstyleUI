@@ -244,13 +244,8 @@ local function Full(out, s, scale, height)
 			local whole = { x = bar.x + TEXT_GAP, w = max(0, right - bar.x - TEXT_GAP), bareOnly = true }
 			local across = { x = ix, w = iw }
 			local portrait, panel = out.portrait, out.panel
-			if portrait then
+			if portrait and rowY >= portrait.y + portrait.h then
 				local l, r = min(panel.x, portrait.x), max(panel.x + panel.w, portrait.x + portrait.w)
-				if rowY < portrait.y + portrait.h and portrait.x < panel.x then
-					l = portrait.x + portrait.w + TEXT_GAP
-				elseif rowY < portrait.y + portrait.h then
-					r = portrait.x - TEXT_GAP
-				end
 				across.room = Rect(l, rowY, max(0, r - l), rowH)
 			end
 			local spot, bare, need = NumberSpot(s, scale, { sharing or lane, onBar, alone, whole }, across)
@@ -1027,8 +1022,7 @@ local function PowerLane(out, s, scale, width, height, beside)
 		end
 		spot, out.powerBare = NumberSpot(s, scale, places, { x = panel.x, w = panel.w })
 	end
-	local left, right = beside and min(0, power.x) or 0, beside and max(width, power.x + power.w) or width
-	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, NumberBox(out, s, scale, spot), left, right), beside)
+	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, NumberBox(out, s, scale, spot), min(0, power.x), max(width, power.x + power.w)), beside)
 end
 
 local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "caption", "trackLine" }
