@@ -119,6 +119,39 @@ local function RoomInside(b, number, texts, fr)
 	return false
 end
 
+-- Whether a free run of the number's row inside the frame is as wide as need, apart from every text box whose glyph
+-- band meets the number's and from the portrait and medallion beside it. Boxes, not glyph runs: a name may run the
+-- whole width of its box. The name keeps the room the contract reserves for it even where its text is shorter: its
+-- floor of 2 ems at the size it draws, and on a slab whose level shares its row, the level's column (a 6-unit gap and
+-- 1.9 ems of the level's drawn size), then the 4-unit gap before the number.
+local function RoomInRow(b, number, width, need)
+	local env, view, frame = b.env, b.view, b.view.button
+	local taken = {}
+	local function Take(left, right) taken[#taken + 1] = { math.max(0, left), math.min(width, right) } end
+	local function Meets(top, bottom) return math.min(number.y1, top) - math.max(number.y0, bottom) > EPS end
+	for _, other in ipairs(Others(view)) do
+		local run = Run(env, other[2], frame)
+		if run and Meets(run.y1, run.y0) then Take(run.left - 2, run.right + 2) end
+	end
+	local name = Run(env, view.name, frame)
+	if name and Meets(name.y1, name.y0) then
+		local level = view.slabLevel and Run(env, view.slabLevel, frame)
+		local reserved = 2 * name.size * name.k + (level and 6 + 1.9 * level.size * level.k or 0) + 4
+		Take(name.left, name.left + reserved)
+	end
+	for _, region in ipairs({ view.portraitFrame, view.medallion }) do
+		local r = region and region:IsVisible() and Rect(env, region, frame)
+		if r and Meets(r.top, r.bottom) then Take(r.left, r.right) end
+	end
+	table.sort(taken, function(p, q) return p[1] < q[1] end)
+	local free = 0
+	for _, span in ipairs(taken) do
+		if span[1] - free + EPS >= need then return true end
+		free = math.max(free, span[2])
+	end
+	return width - free + EPS >= need
+end
+
 -- The faults in what the frame draws now. nameOff: the name shows with the Power bar off; whole: a wide format
 -- must be whole here too; clear: a casting focus's spell name must not meet the number, as the layout has room for it
 -- that the 3-pixel judgement cannot see.
@@ -175,20 +208,19 @@ local function Judge(b, nameOff, whole, clear)
 		faults[#faults + 1] = string.format("%q's centre line is at %.2f, outside the frame's %.2f to %.2f", number.text,
 			centre - fr.bottom, 0, fr.top - fr.bottom)
 	end
-	-- The number crosses the frame's edge only where a name, power or level font of 28 or more leaves a narrow frame
-	-- no room beside the name's floor (the decisions of 2026-12-08: a smaller font for it is a follow-up), and then only
-	-- on the side away from the name and its level; or where it rides a detached bar the player made wider than the
+	-- The number crosses the frame's left or right edge only where no free run of its row holds it, and then only on
+	-- the side away from the name and its level; or where it rides a detached bar the player made wider than the
 	-- frame, inside that bar.
 	local width = fr.right - fr.left
 	if number.x0 < -EPS or number.x1 > width + EPS then
 		local name = Run(env, view.name, frame)
 		local level = view.slabLevel and Run(env, view.slabLevel, frame)
 		if name and level then name = { x0 = math.min(name.x0, level.x0), x1 = math.max(name.x1, level.x1) } end
-		local function Font(element) return b.K.Options.Read("UnitFrames", "focus.fonts." .. element .. ".size") end
-		local large = math.max(Font("name"), Font("power"), Font("level")) >= 28
 		local away = name and (number.x0 >= name.x1 - EPS or number.x1 <= name.x0 + EPS)
 		local onWideBar = bar and (bar.left < -EPS or bar.right > width + EPS) and number.x0 >= bar.left - EPS and number.x1 <= bar.right + EPS
-		if not ((large and away) or onWideBar) then
+		local need = number.need
+		if not (PERCENT[format] or whole) then need = math.min(need, D.TextWidth(L.WIDEST.current[1], number.path, number.size) * number.k) end
+		if not ((away and not RoomInRow(b, number, width, need)) or onWideBar) then
 			faults[#faults + 1] = string.format("%q runs %.2f to %.2f, outside the frame's 0 to %.2f", number.text, number.x0, number.x1, width)
 		end
 	end
@@ -314,6 +346,14 @@ local CASES = {
 		setup = function(b) local undo, stop = Sized(0.6, 1)(b), Cast(b); return function() stop(); undo() end end },
 	{ id = "R4-3d", form = 1, w = 120, h = 30, what = "interface size 0.6, text size 0.8, the focus casting Frostbolt: a 20-unit frame over its cast lane, texts at the 11-pixel floor",
 		setup = function(b) local undo, stop = Sized(0.6, 0.8)(b), Cast(b); return function() stop(); undo() end end },
+	{ id = "R5-1", form = 2, w = 120, h = 160, setup = Sized(1, 1.3), what = "text size 1.3, level on the name row at 32, Current, max and percentage",
+		writes = { { "singleSlabLevel", false }, { "focus.fonts.level.size", 32 }, { "focus.powerText", "both" } } },
+	{ id = "R5-2", form = 1, w = 120, h = 40, font = "PTSerifRegular", setup = Sized(1, 1.3),
+		what = "text size 1.3, health text off, level on the name row, name font 32, level font 9",
+		writes = { { "focus.healthText", "none" }, { "singleSlabLevel", false }, { "focus.fonts.name.size", 32 }, { "focus.fonts.level.size", 9 } } },
+	{ id = "R5-3", form = 7, w = 120, h = 30, font = "PTSerifRegular", setup = Fixed,
+		what = "cast bar and health text off, name and power font 26: no free run of the row holds the number",
+		writes = { { "focus.castbar", false }, { "focus.healthText", "none" }, { "focus.fonts.name.size", 26 }, { "focus.fonts.power.size", 26 } } },
 	{ id = "A2-8b", form = 6, w = 120, h = 55, clear = true, what = "interface size 0.6, the focus casting Frostbolt: clear of the card's cast line",
 		setup = function(b) local undo, stop = Sized(0.6, 1)(b), Cast(b); return function() stop(); undo() end end },
 	{ id = "A2-8", form = 6, w = 180, h = 55, what = "power font 32, the focus casting Frostbolt",
