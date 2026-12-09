@@ -478,22 +478,50 @@ local function ownAlpha(node)
 	return alpha
 end
 
-local function effectiveAlpha(object)
+-- alphaThrough(object, clock, own) -> the alpha an object draws at: own(node) for it and each parent, each times its
+-- animations' alpha at clock, up to a node that ignores its parent's alpha.
+local function alphaThrough(object, clock, own)
 	local alpha = 1
 	local node = object
 	while node do
-		local own = ownAlpha(node)
+		local value = own(node)
 		if animated(node) then
-			local _, _, scale, absolute = animationState(node, animationClock)
-			own = absolute and scale or own * scale
+			local _, _, scale, absolute = animationState(node, clock)
+			value = absolute and scale or value * scale
 		end
-		alpha = alpha * own
+		alpha = alpha * value
 		if node._ignoreParentAlpha then
 			break
 		end
 		node = node._parent
 	end
 	return alpha
+end
+
+local function effectiveAlpha(object)
+	return alphaThrough(object, animationClock, ownAlpha)
+end
+
+-- Alpha(object, clock) -> the alpha Scene.Build draws an object at, read fresh: its own alpha, revealed where secret,
+-- times its parents', with animations at clock.
+function Scene.Alpha(object, clock)
+	return alphaThrough(object, clock, findOwnAlpha)
+end
+
+-- layerOf(region, hovered) -> the draw layer Scene.Build draws a region on and its sublevel, the layer nil on a
+-- HIGHLIGHT layer the pointer is not over.
+local function layerOf(region, hovered)
+	local name, sublevel = state(region, "DrawLayer")
+	name = name or "ARTWORK"
+	if name == "HIGHLIGHT" and not hovered then
+		return nil, sublevel
+	end
+	return LAYERS[name] or LAYERS.ARTWORK, sublevel
+end
+
+-- Drops(vertex) -> true when Scene.Build drops a texture whose colour (Scene.Vertex) has no alpha.
+function Scene.Drops(vertex)
+	return vertex[4] <= 0
 end
 
 -- A frame's Scale animation changes what is drawn, not the layout: the client scales the frame and everything drawn
@@ -1208,13 +1236,16 @@ local function round4(v)
 end
 
 -- FillPaint(env, solver, fill, bar, now) -> what a status bar's fill texture paints, as Scene.Build draws it, writing
--- nothing to the stub objects: rect, the fill's rect in world units (Solver:barFill, nil where the bar's rect does not
--- resolve); fraction, the filled share; vertex, its colour with the bar's (Scene.Vertex); and in the Radial render
--- mode radial { fraction, start, finish, reverse }, the sector the page cuts from the whole rect, else texCoord, the
--- share of the texture a linear fill shows, which a texture's own coordinates override.
+-- nothing to the stub objects: dropped, true where Scene.Build drops the shown fill before painting it, in its order (on
+-- a HIGHLIGHT layer with no pointer over it, at alpha 0 through its parents, or in a colour with no alpha); rect, the
+-- fill's rect in world units (Solver:barFill, nil where the bar's rect does not resolve); fraction, the filled share;
+-- vertex, its colour with the bar's (Scene.Vertex); and in the Radial render mode radial { fraction, start, finish,
+-- reverse }, the sector the page cuts from the whole rect, else texCoord, the share of the texture a linear fill shows,
+-- which a texture's own coordinates override.
 function Scene.FillPaint(env, solver, fill, bar, now)
 	local f = Scene.BarFraction(env, bar, now)
 	local paint = { rect = solver:barFill(fill, bar), fraction = round4(f), vertex = Scene.Vertex(env, fill, bar) }
+	paint.dropped = layerOf(fill, false) == nil or Scene.Alpha(fill, now) <= 0 or Scene.Drops(paint.vertex)
 	if Scene.Radial(env, bar) then
 		-- The Radial render mode drives the texture's radial fill (SimpleStatusBarConstantsDocumentation.lua): offsets
 		-- are shares of a turn, 0 at the bottom, and the fill runs clockwise, anticlockwise when reversed
@@ -1478,7 +1509,7 @@ function Scene.Build(env, opts)
 			item.color[4] = 1
 		end
 		item.vertex = Scene.Vertex(env, region, region._barOwner)
-		if item.vertex[4] <= 0 then
+		if Scene.Drops(item.vertex) then
 			skipped.transparent = skipped.transparent + 1
 			return nil
 		end
@@ -1777,12 +1808,7 @@ function Scene.Build(env, opts)
 		for _, region in ipairs(regionsOf[frame] or {}) do
 			if region._shown ~= false and region._type ~= "MaskTexture" then
 				local regionAlpha = effectiveAlpha(region)
-				local layerName, sublevel = state(region, "DrawLayer")
-				layerName = layerName or (region._type == "FontString" and "ARTWORK" or "ARTWORK")
-				local layer = LAYERS[layerName] or LAYERS.ARTWORK
-				if layerName == "HIGHLIGHT" and not hover[frame] then
-					layer = nil
-				end
+				local layer, sublevel = layerOf(region, hover[frame])
 				if layer and regionAlpha > 0 then
 					local item
 					if region._type == "FontString" then
