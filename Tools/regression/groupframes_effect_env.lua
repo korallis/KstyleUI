@@ -359,6 +359,62 @@ function E.Bless(style, kind, keys)
 	})
 end
 
+local CLASS_BUFFS = { fortitude = 1243, wild = 1126, intellect = 1459, spirit = 14752, thorns = 467, salvation = 1038 }
+local CLASS_BUFF_NAMES = { [1243] = "Power Word: Fortitude", [21562] = "Prayer of Fortitude", [1126] = "Mark of the Wild", [21849] = "Gift of the Wild",
+	[1459] = "Arcane Intellect", [23028] = "Arcane Brilliance", [14752] = "Divine Spirit", [27681] = "Prayer of Spirit", [467] = "Thorns",
+	[1038] = "Blessing of Salvation", [25895] = "Greater Blessing of Salvation" }
+local NOT_MANA = { WARRIOR = { 1, "RAGE" }, ROGUE = { 3, "ENERGY" } }
+
+-- Caster(buff) -> a setup where you know this one class buff and no other, nobody carries it, the game hides no aura, and
+-- warriors and rogues are not on mana (UnitPowerType), as KstyleUI_GroupFrames/README.md cites each API at the pinned commit.
+local function Caster(buff)
+	local id = CLASS_BUFFS[buff]
+	return function(env)
+		env.C_SpellBook = { IsSpellKnown = function(spell) return spell == id end }
+		env.C_Spell = env.C_Spell or {}
+		env.C_Spell.GetSpellName = function(spell) return CLASS_BUFF_NAMES[spell] end
+		env.C_Spell.GetSpellTexture = function(spell) return 100000 + spell end
+		env.C_Secrets.ShouldSpellAuraBeSecret = function() return false end
+		env.C_UnitAuras = env.C_UnitAuras or {}
+		env.C_UnitAuras.GetAuraDataBySpellName = function() return nil end
+		local power = env.UnitPowerType
+		env.UnitPowerType = function(unit)
+			local own = NOT_MANA[select(2, env.UnitClass(unit))]
+			if own then return own[1], own[2] end
+			return power(unit)
+		end
+	end
+end
+
+-- A party where every Who needs it choice picks other members: a warrior tank, a priest healer, a rogue not on mana, a mage
+-- with no role, and you, a hunter.
+local WHO_PARTY = {
+	{ name = "Mirelle", class = "PRIEST", role = "HEALER", health = 70, maxHealth = 100 },
+	{ name = "Thaldren", class = "WARRIOR", role = "TANK", health = 50, maxHealth = 100 },
+	{ name = "Vexa", class = "ROGUE", role = "DAMAGER", health = 90, maxHealth = 100 },
+	{ name = "Brannoc", class = "MAGE", role = "NONE", health = 80, maxHealth = 100 },
+}
+
+local function WhoSpec(style, buff, switched)
+	return {
+		module = E.MODULE, label = "party, " .. buff .. (switched and " missing" or " switched off") .. ", under " .. style,
+		boot = E.Boot("party", WHO_PARTY, { setup = Caster(buff) }),
+		profile = E.Profile(style, { reminders = { place = "TOPRIGHT", [buff] = switched } }), control = "reminders." .. buff,
+		keys = { "reminders." .. buff .. "Who" },
+	}
+end
+
+-- Who(style, buff): you know one class buff and nobody in the party carries it; its Who needs it row must move the missing
+-- buff to other members, live and from a fresh load. Its own switch is the control.
+function E.Who(style, buff)
+	return Effect.Judge(WhoSpec(style, buff, true))
+end
+
+-- WhoOff(style, buff): the same with the buff's switch saved off; its Who needs it row must hide and change nothing.
+function E.WhoOff(style, buff)
+	return Effect.Inert(WhoSpec(style, buff, false))
+end
+
 -- Range(style, readable): party frames with Thaldren out of range of a completed range check, Readable names and numbers
 -- on or off; each keeps its own Out of range opacity. Fade out of range is the control.
 function E.Range(style, readable)

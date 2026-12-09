@@ -112,6 +112,10 @@ local function OnSetting(_, module, key)
 		Blizzard.Apply(Frames.Active())
 		return
 	end
+	if ns.Reminders.Decides(key) then
+		ns.Reminders.Refresh()
+		return
+	end
 	ns.Reminders.Sync(type(key) == "string" and key:match("^reminders%.") ~= nil)
 	Frames.Apply()
 end

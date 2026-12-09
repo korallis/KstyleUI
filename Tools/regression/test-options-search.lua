@@ -137,6 +137,26 @@ do
 	end
 end
 
+-- Search lists a Missing buffs Who needs it dropdown apart from its buff's switch, so each one names its buff: a search for the
+-- buff finds its own dropdown and no other buff's (DC-20261209-2 review).
+do
+	K.Options.Write("GroupFrames", "reminders.place", "TOPRIGHT")
+	local BUFFS = { { "fortitude", "Fortitude" }, { "wild", "Mark of the Wild" }, { "intellect", "Arcane Intellect" }, { "spirit", "Divine Spirit" },
+		{ "thorns", "Thorns" }, { "salvation", "Salvation" } }
+	local pages, labels = ns.Pages.List(), {}
+	for _, buff in ipairs(BUFFS) do
+		local results = Model.Search(pages, K.L[buff[2]])
+		for _, other in ipairs(BUFFS) do
+			local key = "reminders." .. other[1] .. "Who"
+			assert(Found(results, "GroupFrames", key) == (other == buff), "a search for " .. buff[2] .. (other == buff and " finds " or " leaves out ") .. key)
+		end
+		local label = K.Options.Row("GroupFrames", "reminders." .. buff[1] .. "Who").label
+		assert(not labels[label], buff[2] .. "'s Who needs it row shares its label " .. label .. " with " .. tostring(labels[label]))
+		labels[label] = buff[2]
+	end
+	K.Options.Write("GroupFrames", "reminders.place", "NONE")
+end
+
 for module in pairs(builds) do
 	local schema = K.Options.Get(module)
 	local found = false

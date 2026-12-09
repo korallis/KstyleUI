@@ -138,8 +138,8 @@ for _, f in ipairs({ tank, healer, dps, me }) do
 end
 Buff(env, { "party2" }, { "Gift of the Wild", "Thorns" })
 eq(Spell(healer), nil, "Gift of the Wild counts, and a member with both buffs shows nothing")
-write(env, K, "reminders.thornsTank", true)
-eq(Spell(tank), "Thorns", "Thorns only on tanks: on the tank")
+write(env, K, "reminders.thornsWho", "TANK")
+eq(Spell(tank), "Thorns", "Thorns on Tanks: on the tank")
 eq(Spell(dps), nil, "and nowhere else")
 eq(Spell(me), nil, "not even on you while the group has a tank")
 
@@ -152,7 +152,7 @@ eq(Spell(dps), nil, "Frames: and nowhere else")
 Buff(env, UNITS, {})
 eq(Spell(tank), "Mark of the Wild", "Frames: the tank lacks Mark of the Wild")
 eq(Spell(dps), "Mark of the Wild", "Frames: and so does the shaman")
-write(env, K, "reminders.thornsTank", false)
+write(env, K, "reminders.thornsWho", "EVERYONE")
 
 -- A spellbook that answers for every rank reminds the same.
 env._known = Known(DRUID, "every")

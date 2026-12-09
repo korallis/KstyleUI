@@ -50,7 +50,7 @@ do
 	env._buffs.party2 = { ["Prayer of Fortitude"] = true }
 	env.FireEvent("UNIT_AURA", "party2")
 	assert(icon(healer) == 101459, "the group version counts, and a mana user gets Arcane Intellect")
-	write(env, K, "reminders.thornsTank", true)
+	write(env, K, "reminders.thornsWho", "TANK")
 	env._buffs.party2[INTELLECT] = true
 	env.FireEvent("UNIT_AURA", "party2")
 	assert(not shown(healer) and shown(tank) and icon(tank) == 100467, "Thorns only on the tank")
