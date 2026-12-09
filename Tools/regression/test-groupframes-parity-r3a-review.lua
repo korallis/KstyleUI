@@ -37,11 +37,11 @@ do
 	K.Modules.Enable(MODULE)
 	env.RunTimers()
 	local tank, healer, player = frame(ns, "party1"), frame(ns, "party2"), frame(ns, "player")
-	write(env, K, "reminders.thornsTank", true)
+	write(env, K, "reminders.thornsWho", "TANK")
 	write(env, K, "reminders.place", "TOPLEFT")
 	env._buffs.player = { [H.FORTITUDE] = true, [H.INTELLECT] = true }
 	env.FireEvent("UNIT_AURA", "player")
-	assert(not shown(player), "Thorns only on tanks, switched on in a party with a tank, never shows on you")
+	assert(not shown(player), "Thorns on Tanks, switched on in a party with a tank, never shows on you")
 
 	assert(shown(tank) and icon(tank) == 101243, "the tank lacks Fortitude")
 	local calls = counter(tank.reminder, { "Hide", "Show", "SetShown" })

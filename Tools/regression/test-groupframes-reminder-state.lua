@@ -364,7 +364,7 @@ end
 Case("4 a tank who joined while Group Frames was off takes Thorns on return", function()
 	local env, K, ns = Group()
 	env._known = { [THORNS] = true }
-	write(env, K, "reminders.thornsTank", true)
+	write(env, K, "reminders.thornsWho", "TANK")
 	env.FireEvent("SPELLS_CHANGED")
 	assert(shown(frame(ns, "player")), "positive control: no tank, Thorns on you")
 	K.Modules.Disable(MODULE)
@@ -388,7 +388,7 @@ Case("4 with FrameSort, a tank who joins in combat takes Thorns from you before 
 	end)
 	write(env, K, "party.sortBy", "FRAMESORT")
 	env._known = { [THORNS] = true }
-	write(env, K, "reminders.thornsTank", true)
+	write(env, K, "reminders.thornsWho", "TANK")
 	env.FireEvent("SPELLS_CHANGED")
 	env.RunTimers()
 	assert(shown(frame(ns, "player")), "positive control: no tank, Thorns on you")
@@ -414,7 +414,7 @@ end)
 
 -- Rule 5: unreadable means undecided.
 
-Case("5 a tank whose role reads secret gets no Salvation, and Thorns only on tanks stays off you", function()
+Case("5 a tank whose role reads secret gets no Salvation, and Thorns on Tanks stays off you", function()
 	local env, K, ns = Group()
 	local f, role = frame(ns, "party1"), env.UnitGroupRolesAssigned
 	env._roster.units.party1.role = "TANK"
@@ -428,7 +428,7 @@ Case("5 a tank whose role reads secret gets no Salvation, and Thorns only on tan
 	env.FireEvent("UNIT_AURA", "party1", { isFullUpdate = true })
 	eq(shown(f), false, "Salvation on a member whose role reads secret")
 	env._known = { [THORNS] = true }
-	write(env, K, "reminders.thornsTank", true)
+	write(env, K, "reminders.thornsWho", "TANK")
 	env.FireEvent("SPELLS_CHANGED")
 	eq(shown(frame(ns, "player")), false, "Thorns on you while a member's role reads secret")
 	env.UnitGroupRolesAssigned = role

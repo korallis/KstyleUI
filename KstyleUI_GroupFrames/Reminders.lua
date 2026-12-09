@@ -1,4 +1,4 @@
--- Reminders.lua: the missing buff on each group frame, the first buff you know any rank of that a member lacks, kept in one state: nothing is read unless Missing buffs has a place and the frames are active and running, reads pass a latch only a restriction event and a plain false from the game open, and the caches start fresh on each way in.
+-- Reminders.lua: the missing buff on each group frame, the first buff you know any rank of that a member it is chosen for lacks, kept in one state: nothing is read unless Missing buffs has a place and the frames are active and running, reads pass a latch only a restriction event and a plain false from the game open, and the caches start fresh on each way in.
 local _, ns = ...
 
 local K = KstyleUI
@@ -10,16 +10,17 @@ local Reminders = {}
 ns.Reminders = Reminders
 
 local BUFFS = {
-	{ key = "fortitude", spells = { { 1243, 1244, 1245, 2791, 10937, 10938 }, { 21562, 21564 } } },
-	{ key = "wild", spells = { { 1126, 5232, 6756, 5234, 8907, 9884, 9885 }, { 21849, 21850 } } },
-	{ key = "intellect", spells = { { 1459, 1460, 1461, 10156, 10157 }, { 23028 } }, mana = true },
-	{ key = "spirit", spells = { { 14752, 14818, 14819, 27841 }, { 27681 } }, mana = true },
-	{ key = "thorns", spells = { { 467, 782, 1075, 8914, 9756, 9910 } }, tanks = true },
-	{ key = "salvation", spells = { { 1038 }, { 25895 } }, notTanks = true },
+	{ key = "fortitude", who = "fortitudeWho", spells = { { 1243, 1244, 1245, 2791, 10937, 10938 }, { 21562, 21564 } } },
+	{ key = "wild", who = "wildWho", spells = { { 1126, 5232, 6756, 5234, 8907, 9884, 9885 }, { 21849, 21850 } } },
+	{ key = "intellect", who = "intellectWho", spells = { { 1459, 1460, 1461, 10156, 10157 }, { 23028 } } },
+	{ key = "spirit", who = "spiritWho", spells = { { 14752, 14818, 14819, 27841 }, { 27681 } } },
+	{ key = "thorns", who = "thornsWho", spells = { { 467, 782, 1075, 8914, 9756, 9910 } } },
+	{ key = "salvation", who = "salvationWho", spells = { { 1038 }, { 25895 } } },
 	{ key = "MIGHT", spells = { { 19740, 19834, 19835, 19836, 19837, 19838, 25291 }, { 25782, 25916 } }, blessing = true },
 	{ key = "WISDOM", spells = { { 19742, 19850, 19852, 19853, 19854, 25290 }, { 25894, 25918 } }, blessing = true },
 	{ key = "KINGS", spells = { { 20217 }, { 25898 } }, blessing = true },
 }
+local SAMPLE_HEALER_NEEDS = { EVERYONE = true, HEALER = true, MANA = true, NOT_TANK = true }
 local ROLE_BLESSING = { TANK = "tankBlessing", HEALER = "healerBlessing" }
 local FILTER = "HELPFUL"
 local MANA = 0
@@ -137,17 +138,24 @@ local function Blessing(class, role, cfg)
 	return role and cfg[ROLE_BLESSING[role] or "damageBlessing"]
 end
 
+local function YouWithNoTank(unit)
+	return UnitIsUnit ~= nil and Plain(UnitIsUnit(unit, "player"), "boolean") == true and HasTank() == false
+end
+
+local WHO = {
+	EVERYONE = function() return true end,
+	TANK = function(role, unit) return role == "TANK" or role ~= nil and YouWithNoTank(unit) end,
+	HEALER = function(role) return role == "HEALER" end,
+	DAMAGER = function(role) return role ~= nil and role ~= "TANK" and role ~= "HEALER" end,
+	MANA = function(_, unit) return UnitPowerType ~= nil and Plain(UnitPowerType(unit), "number") == MANA end,
+	NOT_TANK = function(role) return role ~= nil and role ~= "TANK" end,
+}
+
 local function Wanted(buff, unit, role, cfg)
 	if buff.blessing then
 		return Blessing(Plain(UnitClass and select(2, UnitClass(unit)), "string"), role, cfg) == buff.key
-	elseif buff.notTanks then
-		return role ~= nil and role ~= "TANK"
-	elseif buff.tanks and cfg.thornsTank then
-		return role == "TANK" or role ~= nil and UnitIsUnit ~= nil and Plain(UnitIsUnit(unit, "player"), "boolean") == true and HasTank() == false
-	elseif buff.mana then
-		return UnitPowerType ~= nil and Plain(UnitPowerType(unit), "number") == MANA
 	end
-	return true
+	return cfg[buff.key] and WHO[cfg[buff.who]](role, unit)
 end
 
 local function Missing(f)
@@ -155,7 +163,7 @@ local function Missing(f)
 	local cfg = Settings.current.reminders
 	local role = Role(f.unit)
 	for _, entry in ipairs(Known()) do
-		if (entry.buff.blessing or cfg[entry.buff.key]) and Wanted(entry.buff, f.unit, role, cfg) then
+		if Wanted(entry.buff, f.unit, role, cfg) then
 			local has = Has(f.unit, entry)
 			if has == nil then return nil end
 			if not has then return entry end
@@ -264,7 +272,7 @@ local function PaintSample(f, sample)
 	if not tile then return end
 	local cfg, buff = Settings.current.reminders, nil
 	for _, each in ipairs(BUFFS) do
-		if each.blessing and Blessing(sample.class, sample.role or "NONE", cfg) == each.key or not each.blessing and cfg[each.key] then
+		if each.blessing and Blessing(sample.class, sample.role or "NONE", cfg) == each.key or not each.blessing and cfg[each.key] and SAMPLE_HEALER_NEEDS[cfg[each.who]] then
 			buff = each
 			break
 		end

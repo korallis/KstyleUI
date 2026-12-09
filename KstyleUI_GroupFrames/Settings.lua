@@ -123,7 +123,8 @@ local function Plain(r, g, b)
 	return { r = r, g = g, b = b }
 end
 local defaults = Settings.defaults
-defaults.reminders = { place = "NONE", size = 14, fortitude = true, wild = true, intellect = true, spirit = true, thorns = true, salvation = true, thornsTank = false, glow = false, x = 0, y = 0,
+defaults.reminders = { place = "NONE", size = 14, fortitude = true, wild = true, intellect = true, spirit = true, thorns = true, salvation = true, glow = false, x = 0, y = 0,
+	fortitudeWho = "EVERYONE", wildWho = "EVERYONE", intellectWho = "MANA", spiritWho = "MANA", thornsWho = "EVERYONE", salvationWho = "NOT_TANK",
 	tankBlessing = "NONE", healerBlessing = "NONE", damageBlessing = "NONE" }
 defaults.status = { place = "AUTO", size = 0, x = 0, y = 0 }
 defaults.dispel = { icon = "NONE", iconSize = 14, iconBorder = true, custom = false, x = 0, y = 0,
@@ -515,11 +516,15 @@ function Settings.Schema(includeText)
 		add({ type = "header", label = L["Missing buffs"] })
 		add(Dropdown("reminders.place", L["Missing buffs"], L["Shows a buff you can cast on members who lack it, except while the game hides auras."], PLACES))
 		add(PinCapped(Slider("reminders.size", L["Missing buff size"], L["The missing buff icon's size."], PIN_SIZES.min, PIN_SIZES.max, 1, reminding)))
+		local WHO = Options({ { "EVERYONE", L["Everyone"] }, { "TANK", L["Tanks"] }, { "HEALER", L["Healers"] }, { "DAMAGER", L["Damage dealers"] },
+			{ "MANA", L["Mana users"] }, { "NOT_TANK", L["Everyone but tanks"] } })
 		for _, buff in ipairs({ { "fortitude", L["Fortitude"] }, { "wild", L["Mark of the Wild"] }, { "intellect", L["Arcane Intellect"] },
 			{ "spirit", L["Divine Spirit"] }, { "thorns", L["Thorns"] }, { "salvation", L["Salvation"] } }) do
-			add(Toggle("reminders." .. buff[1], buff[2], L["Reminds you of this buff; only buffs you know show."], { showWhen = reminding }))
+			local key = "reminders." .. buff[1]
+			add(Toggle(key, buff[2], L["Reminds you of this buff; only buffs you know show."], { showWhen = reminding }))
+			add(Dropdown(key .. "Who", L["Who needs it"], L["Who it shows on. Members with no role count as damage dealers; Tanks adds you while no one tanks."],
+				WHO, { showWhen = function(s) return reminding(s) and s.reminders[buff[1]] == true end }))
 		end
-		add(Toggle("reminders.thornsTank", L["Thorns only on tanks"], L["Thorns shows on tanks, or on you when the group has no tank."], { showWhen = reminding }))
 		local BLESS = Options({ { "NONE", L["Off"] }, { "MIGHT", L["Blessing of Might"] }, { "WISDOM", L["Blessing of Wisdom"] }, { "KINGS", L["Blessing of Kings"] } })
 		for _, role in ipairs({ { "tank", L["Blessing for tanks"] }, { "healer", L["Blessing for healers"] }, { "damage", L["Blessing for damage dealers"] } }) do
 			add(Dropdown("reminders." .. role[1] .. "Blessing", role[2], L["The blessing a paladin is reminded of on this role; members with no role count as damage dealers."], BLESS, { showWhen = reminding }))

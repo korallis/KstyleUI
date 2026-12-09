@@ -66,8 +66,8 @@ eq(Spell(hunter), "Thorns", "buffed with Mark of the Wild, they lack Thorns")
 Buff(env, "party2", BUFFED)
 eq(Spell(hunter), nil, "and with both, nothing")
 
--- Thorns only on tanks: with no tank it shows on you, and a tank who joins takes it.
-write(env, K, "reminders.thornsTank", true)
+-- Thorns on Tanks: with no tank it shows on you, and a tank who joins takes it.
+write(env, K, "reminders.thornsWho", "TANK")
 Buff(env, "player", { "Mark of the Wild" })
 eq(Spell(me), "Thorns", "no tank: Thorns on you")
 G.SetRoster(env, "party", { HEALER, HUNTER, TANK }, PLAYER)
@@ -77,7 +77,7 @@ eq(Spell(tank), "Mark of the Wild", "the tank who joins lacks Mark of the Wild")
 Buff(env, "party3", { "Mark of the Wild" })
 eq(Spell(tank), "Thorns", "then Thorns")
 eq(Spell(me), nil, "and Thorns leaves you once the group has a tank")
-write(env, K, "reminders.thornsTank", false)
+write(env, K, "reminders.thornsWho", "EVERYONE")
 Buff(env, "player", BUFFED)
 Buff(env, "party3", BUFFED)
 
@@ -152,7 +152,7 @@ do
 			Options = { RegisterConfigurationChangedCallback = register } } }
 	end)
 	write(fenv, fK, "party.sortBy", "FRAMESORT")
-	write(fenv, fK, "reminders.thornsTank", true)
+	write(fenv, fK, "reminders.thornsWho", "TANK")
 	Buff(fenv, "party1", BUFFED)
 	Buff(fenv, "player", { "Mark of the Wild" })
 	eq(Spell(frame(fns, "player")), "Thorns", "FrameSort, no tank: Thorns on you")

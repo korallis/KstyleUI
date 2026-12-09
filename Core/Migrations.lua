@@ -4,7 +4,7 @@ local _, ns = ...
 local Store = ns.Store
 local L = ns.L
 
-Store.DB_VERSION = 54
+Store.DB_VERSION = 55
 Store.migrations = {}
 
 Store.migrations[38] = function(data)
@@ -1255,6 +1255,17 @@ Store.migrations[54] = function(data)
 		local range = type(frames) == "table" and frames.range
 		if type(range) == "table" and type(range.alpha) == "number" and range.alpha ~= GROUP_RANGE_ALPHA and range.alphaReadable == nil then
 			range.alphaReadable = range.alpha
+		end
+	end
+end
+
+Store.migrations[55] = function(data)
+	for _, profile in pairs(data.profiles) do
+		local frames = type(profile) == "table" and profile.GroupFrames
+		local reminders = type(frames) == "table" and frames.reminders
+		if type(reminders) == "table" and reminders.thornsTank ~= nil then
+			if reminders.thornsTank == true then reminders.thornsWho = "TANK" end
+			reminders.thornsTank = nil
 		end
 	end
 end
