@@ -1730,8 +1730,9 @@ local function PointerLeavesMovedLabel(mode)
 	Clean(ctx)
 end
 
--- With the quest log's skin off, another addon replaces the Track label, moves the old one away and gives it a font of
--- its own. The quest log's skin on and off again writes nothing to the old label.
+-- With the quest log's skin off, another addon replaces the Track label, moves the old one away, gives it a font of its
+-- own and hooks its GetParent with a hook that raises. The quest log's skin on and off again writes nothing to the old
+-- label and asks it nothing, so no error is reported.
 local function ReleasedWhileOff(mode)
 	local ctx = Open("worldmap", mode, { windowMetrics = false })
 	local entry = Find(ctx, TRACK)
@@ -1741,6 +1742,9 @@ local function ReleasedWhileOff(mode)
 	entry.label:SetParent(ctx.env.UIParent)
 	local own = Fonts.Font(ctx.env, "GameFontHighlightLarge")
 	entry.label:SetFontObject(own)
+	ctx.env.hooksecurefunc(entry.label, "GetParent", function()
+		error("another addon's GetParent hook")
+	end)
 	local before = Writes(entry.label, "SetFontObject")
 	Switch(ctx, "questLog", true)
 	check(IsSkinFace(replacement), ctx.label .. ": the replacement took no skin face when the quest log came back on")
