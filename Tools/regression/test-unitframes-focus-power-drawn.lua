@@ -90,6 +90,7 @@ local function Lay(b, w, h)
 	env.RunTimers()
 	env.FireEvent("UNIT_POWER_UPDATE", "focus", "MANA")
 	env.FireEvent("UNIT_HEALTH", "focus")
+	env.FireEvent("RAID_TARGET_UPDATE")
 	env.RunTimers()
 end
 
@@ -354,6 +355,20 @@ local CASES = {
 	{ id = "R5-3", form = 7, w = 120, h = 30, font = "PTSerifRegular", setup = Fixed,
 		what = "cast bar and health text off, name and power font 26: no free run of the row holds the number",
 		writes = { { "focus.castbar", false }, { "focus.healthText", "none" }, { "focus.fonts.name.size", 26 }, { "focus.fonts.power.size", 26 } } },
+	{ id = "I5-1", form = 1, w = 120, h = 52, setup = Fixed, what = "level on the name row, level font 22: the name row holds no number beside the name's floor and the level",
+		writes = { { "singleSlabLevel", false }, { "focus.fonts.level.size", 22 } } },
+	{ id = "I5-1", form = 1, w = 126, h = 70, setup = Sized(0.6, 1), what = "level on the name row, interface size 0.6",
+		writes = { { "singleSlabLevel", false } } },
+	{ id = "I5-1", form = 3, w = 120, h = 52, setup = Sized(0.8, 1), what = "Percent, level on the name row at 22, health font 20, power bar 24 tall, cast bar off",
+		writes = { { "focus.powerText", "percent" }, { "singleSlabLevel", false }, { "focus.fonts.level.size", 22 }, { "focus.fonts.health.size", 20 }, { "focus.powerHeight", 24 }, { "focus.castbar", false } } },
+	{ id = "I5-2", form = 7, w = 130, h = 56, setup = Sized(1, 1.3), what = "power font 27, text size 1.3",
+		writes = { { "focus.fonts.power.size", 27 } } },
+	{ id = "I5-3", form = 7, w = 120, h = 30, setup = Fixed, unit = { name = "Willowbrook", marker = 5 },
+		what = "a 36-unit raid marker on the name, cast bar, portrait and health text off, name font 16, power font 20",
+		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.healthText", "none" }, { "focus.fonts.name.size", 16 }, { "focus.fonts.power.size", 20 }, { "focus.markerSize", 36 } } },
+	{ id = "I5-4", form = 7, w = 120, h = 160, setup = Sized(1, 1.3), font = "InterSemiBold",
+		what = "name off, portrait on the left, power font 32, text size 1.3: room under the portrait",
+		writes = { { "focus.name", false }, { "focus.portrait", true }, { "focus.portraitSide", "LEFT" }, { "focus.fonts.power.size", 32 } } },
 	{ id = "A2-8b", form = 6, w = 120, h = 55, clear = true, what = "interface size 0.6, the focus casting Frostbolt: clear of the card's cast line",
 		setup = function(b) local undo, stop = Sized(0.6, 1)(b), Cast(b); return function() stop(); undo() end end },
 	{ id = "A2-8", form = 6, w = 180, h = 55, what = "power font 32, the focus casting Frostbolt",
