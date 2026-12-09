@@ -726,6 +726,12 @@ local function SetName(view, name)
 	BoundName(view, not (Number(width) and Number(room) and width <= room))
 end
 
+function Unit.Rebound(view)
+	local g, text = view.geometry, view.name
+	local width = text.GetUnboundedStringWidth and text:GetUnboundedStringWidth()
+	if g and g.nameRoom and Number(width) then BoundName(view, width > g.nameRoom) end
+end
+
 function Unit.Refit(view)
 	if view.plainName then
 		SetName(view, view.plainName)

@@ -243,10 +243,14 @@ local function Full(out, s, scale, height)
 			local alone = { x = left, w = rest, bareOnly = true }
 			local whole = { x = bar.x + TEXT_GAP, w = max(0, right - bar.x - TEXT_GAP), bareOnly = true }
 			local across = { x = ix, w = iw }
-			local portrait = out.portrait
-			if portrait and rowY >= portrait.y + portrait.h then
-				local panel = out.panel
-				local l, r = min(panel.x, portrait.x) + PAD_X, max(panel.x + panel.w, portrait.x + portrait.w) - PAD_X
+			local portrait, panel = out.portrait, out.panel
+			if portrait then
+				local l, r = min(panel.x, portrait.x), max(panel.x + panel.w, portrait.x + portrait.w)
+				if rowY < portrait.y + portrait.h and portrait.x < panel.x then
+					l = portrait.x + portrait.w + TEXT_GAP
+				elseif rowY < portrait.y + portrait.h then
+					r = portrait.x - TEXT_GAP
+				end
 				across.room = Rect(l, rowY, max(0, r - l), rowH)
 			end
 			local spot, bare, need = NumberSpot(s, scale, { sharing or lane, onBar, alone, whole }, across)
@@ -361,6 +365,10 @@ local function Compact(out, s, scale, left, right, height, lead)
 			local reach = max(Reach(s, scale, "health"), s.name and Reach(s, scale, "name") or 0)
 			local clear = NumberMid(out, s, scale, across) >= top + healthH / 2 + reach
 			local spot, bare, need = NumberSpot(s, scale, { { w = room - healthCost }, { w = room, bareOnly = true } }, clear and across or column)
+			if spot ~= across and healthW > 0 and room - need - GAP <= 0 and NumberMid(out, s, scale, across) >= top + healthH / 2 + (s.name and Reach(s, scale, "name") or 0) then
+				spot, bare, need = NumberSpot(s, scale, {}, across)
+				healthW = 0
+			end
 			if spot == across then
 				out.numberSpot, out.powerBare = across, bare
 			else
@@ -1019,7 +1027,8 @@ local function PowerLane(out, s, scale, width, height, beside)
 		end
 		spot, out.powerBare = NumberSpot(s, scale, places, { x = panel.x, w = panel.w })
 	end
-	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, NumberBox(out, s, scale, spot), min(0, power.x), max(width, power.x + power.w)), beside)
+	local left, right = beside and min(0, power.x) or 0, beside and max(width, power.x + power.w) or width
+	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, NumberBox(out, s, scale, spot), left, right), beside)
 end
 
 local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "caption", "trackLine" }
