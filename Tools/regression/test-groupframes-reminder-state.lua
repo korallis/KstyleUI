@@ -187,6 +187,89 @@ Case("2 switching Missing buffs or the gamepad interface off and on, in combat o
 	noErrors(env, K)
 end)
 
+Case("2 a restriction that ends while the reminders are off reopens them on return, with no reads while off and no second event", function()
+	local env, K, ns, calls = Group()
+	local ways = {
+		{ "Missing buffs off", function() write(env, K, "reminders.place", "NONE") end, function() write(env, K, "reminders.place", "TOPRIGHT") end },
+		{ "the gamepad interface", function() Gamepad(env, true) env.RunTimers() end, function() Gamepad(env, false) env.RunTimers() end },
+	}
+	for _, way in ipairs(ways) do
+		local what = way[1]
+		Restriction(env, "Active")
+		env._aurasSecret = true
+		env.FireEvent("UNIT_AURA", "party1", { isFullUpdate = true })
+		assert(not Any(ns), what .. ": positive control: a secret read freezes every tile")
+		way[2]()
+		eq(Count(calls, function()
+			env._aurasSecret = false
+			Restriction(env, "Inactive")
+			env.FireEvent("UNIT_AURA", "party1", { isFullUpdate = true })
+			env.RunTimers()
+		end), 0, what .. ": reminder probes and aura lookups while off, the restriction's end included")
+		way[3]()
+		eq(shown(frame(ns, "party1")), true, what .. ": back after the restriction ended while off, the missing buff with no second event")
+	end
+	noErrors(env, K)
+end)
+
+Case("2 off while frozen with no restriction event, the reminders come back frozen", function()
+	local env, K, ns, calls = Group()
+	local ways = {
+		{ "Missing buffs off", function() write(env, K, "reminders.place", "NONE") end, function() write(env, K, "reminders.place", "TOPRIGHT") end },
+		{ "the gamepad interface", function() Gamepad(env, true) env.RunTimers() end, function() Gamepad(env, false) env.RunTimers() end },
+	}
+	for _, way in ipairs(ways) do
+		local what = way[1]
+		env._aurasSecret = true
+		env.FireEvent("UNIT_AURA", "party1", { isFullUpdate = true })
+		way[2]()
+		env._aurasSecret = false
+		env.RunTimers()
+		eq(Count(calls, function()
+			way[3]()
+			env.FireEvent("UNIT_AURA", "party1", { isFullUpdate = true })
+			env.RunTimers()
+		end), 0, what .. ": reminder probes and aura lookups back on with no restriction event since the freeze")
+		eq(Any(ns), false, what .. ": a reminder tile shown back on with no restriction event since the freeze")
+		Restriction(env, "Inactive")
+		eq(shown(frame(ns, "party1")), true, what .. ": positive control: the restriction event and a plain false reopen it")
+	end
+	noErrors(env, K)
+end)
+
+Case("2 an Activating that arrives while Missing buffs is off keeps it frozen if it comes back before the next frame", function()
+	local env, K, ns, calls = Group()
+	assert(shown(frame(ns, "party1")), "positive control: open, the missing buff shows")
+	write(env, K, "reminders.place", "NONE")
+	Restriction(env, "Activating")
+	eq(Count(calls, function()
+		K.Options.Write(MODULE, "reminders.place", "TOPRIGHT")
+		env.FireEvent("UNIT_AURA", "party1", { isFullUpdate = true })
+	end), 0, "reminder probes and aura lookups back on before the Activating's next frame")
+	eq(Any(ns), false, "a reminder tile shown back on before the Activating's next frame")
+	env._aurasSecret = true
+	env.RunTimers()
+	eq(Any(ns), false, "a reminder tile shown once the restriction applies")
+	env._aurasSecret = false
+	Restriction(env, "Inactive")
+	eq(shown(frame(ns, "party1")), true, "positive control: the restriction's end with a plain false reopens it")
+	noErrors(env, K)
+end)
+
+Case("2 Group Frames switched off and on again starts from a fresh check", function()
+	local env, K, ns = Group()
+	env._aurasSecret = true
+	env.FireEvent("UNIT_AURA", "party1", { isFullUpdate = true })
+	assert(not Any(ns), "positive control: frozen")
+	K.Modules.Disable(MODULE)
+	env.RunTimers()
+	env._aurasSecret = false
+	K.Modules.Enable(MODULE)
+	env.RunTimers()
+	eq(shown(frame(ns, "party1")), true, "switched on again with auras readable, the missing buff")
+	noErrors(env, K)
+end)
+
 -- Rule 3: restriction checks run in order.
 
 Case("3 Activating freezes at once: an aura event in the same frame reads nothing", function()

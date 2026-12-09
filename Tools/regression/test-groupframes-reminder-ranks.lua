@@ -122,7 +122,7 @@ for _, event in ipairs({ "SPELLS_CHANGED", "PLAYER_ROLES_ASSIGNED", "PLAYER_REGE
 env.FireEvent("UNIT_AURA", "party1")
 env.RunTimers()
 eq(asked.n, 0, "calls into the spellbook and the auras while Missing buffs is off")
-eq(Listening(), false, "a Group Frames listener for the restriction event while Missing buffs is off")
+eq(Listening(), true, "the restriction observer listens while Group Frames runs, Missing buffs off included, and reads nothing")
 
 -- Emma's case: a druid who knows only the top ranks, Missing buffs at Top right, on Birg's rows.
 write(env, K, "reminders.place", "TOPRIGHT")
@@ -264,20 +264,18 @@ env.C_SpellBook.IsSpellKnown = book
 env.FireEvent("SPELLS_CHANGED")
 eq(Spell(tank), "Mark of the Wild", "and a plain one knows again")
 
--- The watcher follows the setting and whether the frames are active, not the secure layout that waits for combat to end: in
--- combat, switching Missing buffs off or the gamepad interface on stops it at once, and switching back starts it at once.
+-- The restriction observer keeps listening while Missing buffs is off or the gamepad interface stands the frames down, in combat
+-- too, so a restriction that ends then is seen; it reads nothing (test-groupframes-reminder-state holds the counts).
 env.SetCombat(true)
 env.FireEvent("PLAYER_REGEN_DISABLED")
 write(env, K, "reminders.place", "NONE")
-eq(Listening(), false, "a restriction listener left after Missing buffs is switched off in combat")
+eq(Listening(), true, "the restriction observer after Missing buffs is switched off in combat")
 write(env, K, "reminders.place", "TOPRIGHT")
-eq(Listening(), true, "switched on again in combat, the reminders listen for the restriction event")
 env._gamepad = true
 env.FireEvent("INPUT_DEVICE_INTERFACE_TRANSITION", 1, 0)
-eq(Listening(), false, "a restriction listener left after the gamepad interface stands the frames down in combat")
+eq(Listening(), true, "the restriction observer after the gamepad interface stands the frames down in combat")
 env._gamepad = false
 env.FireEvent("INPUT_DEVICE_INTERFACE_TRANSITION", 0, 1)
-eq(Listening(), true, "back to keyboard and mouse in combat, the reminders listen again")
 env.SetCombat(false)
 env.FireEvent("PLAYER_REGEN_ENABLED")
 env.RunTimers()
@@ -291,7 +289,7 @@ env.FireEvent("PLAYER_REGEN_ENABLED")
 env.FireEvent("UNIT_AURA", "party1")
 env.RunTimers()
 eq(asked.n, before, "calls into the spellbook and the auras once switched off")
-eq(Listening(), false, "a Group Frames listener for the restriction event once switched off")
+eq(Listening(), true, "the restriction observer once Missing buffs is switched off, while Group Frames runs")
 noErrors(env, K)
 collectgarbage()
 

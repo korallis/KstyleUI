@@ -44,6 +44,8 @@ local env, K = A.New({ saved = saved, setup = function(e)
 	e.C_Secrets.ShouldSpellAuraBeSecret = function() return e._aurasSecret == true end
 	e.C_UnitAuras = e.C_UnitAuras or {}
 	e.C_UnitAuras.GetAuraDataBySpellName = function() return nil end
+	e.Enum = e.Enum or {}
+	e.Enum.AddOnRestrictionState = { Inactive = 0, Activating = 1, Active = 2 }
 end })
 env.RunTimers()
 K.Options.Write("Auras", "reminder.enabled", true)
@@ -101,6 +103,42 @@ assert(asked == 9, "per-rank secrecy probes for 40 aura updates in one frame: ex
 env.RunTimers()
 env.FireEvent("UNIT_AURA", "player", { isFullUpdate = true })
 assert(asked == 18, "the next frame asks each rank again, got " .. asked)
+
+-- Activating (ADDON_RESTRICTION_STATE_CHANGED's state, RestrictedActionsConstantsDocumentation.lua line 14 at 9dc84f0: enforced once
+-- the event's dispatch ends): the card hides, reads nothing and fills no rank answer until the next-frame check finds auras plainly
+-- readable. In the same frame a rank turns secret while the general predicate still says false, then a full aura update arrives
+-- before the timer: no answer from before the activation may let the card look that buff up by name.
+assert(Says() == "Missing: Mark of the Wild", "readable, with this frame's rank answers stored, got " .. Says())
+local lookups, lookup = 0, env.C_UnitAuras.GetAuraDataBySpellName
+env.C_UnitAuras.GetAuraDataBySpellName = function(...)
+	lookups = lookups + 1
+	return lookup(...)
+end
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 1)
+env.C_Secrets.ShouldSpellAuraBeSecret = function(id) return id == 9885 end
+env.FireEvent("UNIT_AURA", "player", { isFullUpdate = true })
+assert(lookups == 0, "name lookups after Activating, before its next frame: expected 0, got " .. lookups)
+assert(Says() == "nothing", "the card after Activating, before its next frame, got " .. Says())
+env.RunTimers()
+assert(lookups == 0 and Says() == "nothing", "the next-frame check asks the ranks afresh and finds the top rank secret: lookups " .. lookups .. ", card " .. Says())
+env.C_Secrets.ShouldSpellAuraBeSecret = function() return env._aurasSecret == true end
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+env.RunTimers()
+assert(Says() == "Missing: Mark of the Wild", "positive control: the restriction's end with every rank readable brings the card back, got " .. Says())
+
+-- An event can arrive before the frame's timers run, so a newer Activating can come before an older one's next-frame check. That
+-- older check must not end the newer hold: the timer the first Activating queues is held back until the second has arrived.
+local held, after = {}, env.C_Timer.After
+env.C_Timer.After = function(_, fn) held[#held + 1] = fn end
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 1)
+env.C_Timer.After = after
+env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 1, 1)
+lookups = 0
+for _, fn in ipairs(held) do fn() end
+env.FireEvent("UNIT_AURA", "player", { isFullUpdate = true })
+assert(lookups == 0 and Says() == "nothing", "the first Activating's check run after a newer Activating: lookups " .. lookups .. ", card " .. Says())
+env.RunTimers()
+assert(Says() == "Missing: Mark of the Wild", "positive control: the newer Activating's own check finds auras readable, got " .. Says())
 
 assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 print("test-auras-reminder-ranks: ok")
