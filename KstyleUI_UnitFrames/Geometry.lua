@@ -73,7 +73,7 @@ end
 
 local function NumberWidths(s, scale)
 	local n = s.number
-	if n then return s.powerPercentSign and n.signed or n.bare, n.bare, n.size, n.first end
+	if n then return s.powerPercentSign and n.signed or n.bare, n.bare, n.size, n.first, n.least end
 	local size = DrawnSize(s, s.form == "slab" and "level" or "power", scale)
 	local bare = Format.FitWidth(s.powerText, size, true)
 	return s.powerPercentSign and Format.FitWidth(s.powerText, size) or bare, bare, size, Format.FitWidth("current", size)
@@ -1002,10 +1002,11 @@ local function ClearOfTexts(out, s, scale, height, box, detached)
 	return box
 end
 
-local function InsideFrame(s, box, left, right)
+local function InsideFrame(s, scale, box, left, right)
 	if PERCENT_FORMATS[s.powerText] then return box end
+	local _, _, size, _, least = NumberWidths(s, scale)
 	local x0, x1 = max(box.x, left), min(box.x + box.w, right)
-	box.x, box.w = x0, max(0, x1 - x0)
+	box.x, box.w = x0, max(x1 - x0, min(box.w, least or 1.5 * size))
 	return box
 end
 
@@ -1022,7 +1023,7 @@ local function PowerLane(out, s, scale, width, height, beside)
 		end
 		spot, out.powerBare = NumberSpot(s, scale, places, { x = panel.x, w = panel.w })
 	end
-	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, NumberBox(out, s, scale, spot), min(0, power.x), max(width, power.x + power.w)), beside)
+	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, scale, NumberBox(out, s, scale, spot), min(0, power.x), max(width, power.x + power.w)), beside)
 end
 
 local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "caption", "trackLine" }

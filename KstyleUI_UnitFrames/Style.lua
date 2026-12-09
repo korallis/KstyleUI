@@ -850,8 +850,9 @@ local function MeasureNumber(view, s)
 	local signedTexts, bareTexts = ns.Format.Widest(s.powerText, digit, lead)
 	local signed, bare = WidestOf(view, ruler, signedTexts), WidestOf(view, ruler, bareTexts)
 	local first = WidestOf(view, ruler, (ns.Format.Widest("current", digit, lead)))
-	if not (signed and bare and first and bare > 0) then return nil end
-	return { size = size, signed = signed, bare = bare, first = first }
+	local least = WidestOf(view, ruler, { lead .. "..." })
+	if not (signed and bare and first and least and bare > 0) then return nil end
+	return { size = size, signed = signed, bare = bare, first = first, least = least }
 end
 
 local function DrawnSizes(view)

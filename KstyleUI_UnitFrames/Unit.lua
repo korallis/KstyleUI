@@ -471,6 +471,19 @@ function Unit.Health(view, unit, instant)
 	Unit.Prediction(view, unit)
 end
 
+local function Bare(view)
+	local g = view.geometry
+	if not g then return false end
+	if g.markedLanes and view.markerCut then return g.markedBare == true end
+	return g.powerBare == true
+end
+
+function Unit.PowerSign(view)
+	if view.shownBare ~= nil and Bare(view) ~= view.shownBare and view.unit and UnitExists(view.unit) then
+		Unit.Power(view, view.unit, true)
+	end
+end
+
 function Unit.Power(view, unit, instant)
 	if view.kind == "player" then Unit.EnergyTick(view) end
 	if not view.s.power then
@@ -495,9 +508,8 @@ function Unit.Power(view, unit, instant)
 	end
 	bar:SetBarRange(0, max)
 	SetValue(bar, UnitPower(unit, shown), instant)
-	local g = view.geometry
-	local bare = g and g.powerBare
-	if g and g.markedLanes and view.markerCut then bare = g.markedBare end
+	local bare = Bare(view)
+	view.shownBare = bare
 	Format.Power(view.powerText, unit, view.s.powerText, shown, not view.s.powerPercentSign or bare)
 end
 

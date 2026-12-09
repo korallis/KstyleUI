@@ -134,7 +134,7 @@ function Indicators.Fit(view)
 				ns.Style.PlaceHealth(view, g.healthText)
 				ns.Style.PlacePower(view, g.powerText)
 			end
-			if g.markedBare ~= g.powerBare and view.unit and UnitExists(view.unit) then ns.Unit.Power(view, view.unit, true) end
+			ns.Unit.PowerSign(view)
 		end
 		ns.Unit.Refit(view)
 	end

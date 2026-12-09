@@ -727,8 +727,10 @@ function Frames.Relayout(uf)
 			Unit.HealthColor(view, view.unit)
 			Unit.Health(view, view.unit, true)
 		end
-		if ((before.power == nil) ~= (g.power == nil) or before.powerBare ~= g.powerBare) and Active(view) and UnitExists(view.unit) then
+		if (before.power == nil) ~= (g.power == nil) and Active(view) and UnitExists(view.unit) then
 			Unit.Power(view, view.unit, true)
+		elseif Active(view) then
+			Unit.PowerSign(view)
 		end
 		if (before.medal == nil) ~= (g.medal == nil) and Active(view) and UnitExists(view.unit) then
 			Unit.Portrait(view, view.unit)
