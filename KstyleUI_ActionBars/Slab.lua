@@ -554,7 +554,7 @@ end
 
 local function SizeCrest(hub)
 	local texels = K.Scale.Pixel(256 - 1)
-	local canvas = ns.Config("seatedCrest") and 123 or CREST
+	local canvas = (Slab.Flat() or ns.Config("seatedCrest")) and 123 or CREST
 	local crest, bloom = min(canvas, texels / PULSE_SCALE), min(canvas * BLOOM_SHARE, texels)
 	Widgets.Size(hub.crest, crest, crest)
 	Widgets.Size(hub.bloom, bloom, bloom)

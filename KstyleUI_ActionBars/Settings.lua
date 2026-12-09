@@ -766,10 +766,6 @@ local function CrestBuilt(settings)
 	return ns.Slab.Builds(settings)
 end
 
-local function Seated(settings)
-	return ns.Slab.Pieces(settings) or CrestBuilt(settings) and settings.crestTravel ~= false
-end
-
 local function JewelsBuilt(settings)
 	return ns.Slab.Pieces(settings) and ns.SlabJewels.Jeweled(ns.class)
 end
@@ -939,7 +935,7 @@ function ns.Schema()
 		{ type = "toggle", key = "quietSockets", label = L["Quiet empty sockets"], help = L["Dims empty Medallions buttons until you drag an action, bind keys or enter Layout Mode."], showWhen = function() return K.HudStyle.Current() == "medallions" end },
 		{ type = "toggle", key = "quietCooldown", label = L["Quieter cooldowns"], help = L["Removes the bright edge from the global cooldown and keeps cooling icons readable."] },
 		{ type = "toggle", key = "readableCountdown", label = L["Readable countdowns"], help = L["Centres outlined timers and dims larger key labels during real cooldowns."] },
-		{ type = "toggle", key = "seatedCrest", label = L["Seat the crest"], help = L["Fits the Medallions crest inside its opening with a small metal lip. Off restores the larger crest."], showWhen = Seated },
+		{ type = "toggle", key = "seatedCrest", label = L["Seat the crest"], help = L["Fits the Medallions crest inside its opening with a small metal lip. Off restores the larger crest."], showWhen = function(settings) return ns.Slab.Pieces(settings) end },
 		{ type = "toggle", key = "crestTravel", label = L["Crest travel clicks"], help = L["Left click the crest to hearth; right click for your travel spells, items and mounts."], showWhen = CrestBuilt },
 		{ type = "toggle", key = "crestJewelGlow", label = L["Glow at max"], help = L["Lights the whole crest ring in the resource's colour while the jewels are full."], showWhen = function(settings) return settings.crestJewels ~= false and JewelsBuilt(settings) end },
 		{ type = "toggle", key = "totemBar", label = L["Shaman totem bar"], help = L["Replaces Blizzard's totem bar: element sockets, spires timing each totem, Ghost Wolf and Call."], showWhen = function() return ns.class == "SHAMAN" end },
