@@ -888,4 +888,78 @@ do
 	assert(button:GetText() == "Support", "a button's GetText reads its label's text, got " .. tostring(button:GetText()))
 end
 
+-- IsEnabled answers a secret while a test gives the button the ButtonState secret aspect, and a plain value otherwise.
+do
+	local e = Stubs.NewEnv()
+	local button = e.CreateFrame("Button", nil, e.UIParent)
+	button:Disable()
+	assert(not e.issecretvalue(button:IsEnabled()) and button:IsEnabled() == false, "IsEnabled is plain without the aspect")
+	button._secretButtonState = true
+	assert(e.issecretvalue(button:IsEnabled()), "IsEnabled is a secret under the ButtonState aspect")
+end
+
+-- A button swaps its label into the font of its state, and by default runs none of the label's Lua hooks on the way
+-- (stateFontHooks true runs them). Each mode's control: the label takes the state font, and the hook count says
+-- which rule ran.
+for _, hooks in ipairs({ false, true }) do
+	local e = Stubs.NewEnv({ stateFontHooks = hooks })
+	local mode = hooks and "with hooks" or "without hooks"
+	local fonts = {}
+	for _, state in ipairs({ "Normal", "Highlight", "Disabled" }) do
+		fonts[state] = e.CreateFont("KstyleStubState" .. state)
+		fonts[state]:SetFont("Fonts\\FRIZQT__.TTF", #state, "")
+	end
+	local button = e.CreateFrame("Button", nil, e.UIParent)
+	local fontString = button:CreateFontString(nil, "OVERLAY")
+	fontString:SetFont("Skin.ttf", 13, "")
+	button:SetFontString(fontString)
+	local hooked = 0
+	e.hooksecurefunc(fontString, "SetFontObject", function() hooked = hooked + 1 end)
+	e.PointerOver(button, true)
+	assert(fontString:GetFont() == "Skin.ttf" and hooked == 0, mode .. ": a button with no state fonts leaves its label alone")
+	button:SetNormalFontObject(fonts.Normal)
+	button:SetHighlightFontObject(fonts.Highlight)
+	button:SetDisabledFontObject(fonts.Disabled)
+	local calls = hooks and 1 or 0
+	local function shows(state, after, count)
+		assert(fontString:GetFontObject() == fonts[state] and select(2, fontString:GetFont()) == #state,
+			mode .. ": " .. after .. ", the label draws in the " .. state .. " font")
+		assert(hooked == count, mode .. ": " .. after .. ", the label's hook ran " .. hooked .. " times, expected " .. count)
+	end
+	e.PointerOver(button, false)
+	shows("Normal", "the pointer off", calls)
+	e.PointerOver(button, true)
+	shows("Highlight", "the pointer on", 2 * calls)
+	button:SetButtonState("PUSHED")
+	shows("Highlight", "pressed under the pointer", 3 * calls)
+	button:Disable()
+	shows("Disabled", "disabled", 4 * calls)
+	button:Enable()
+	shows("Highlight", "enabled again under the pointer", 5 * calls)
+	e.PointerOver(button, false)
+	button:LockHighlight()
+	shows("Highlight", "the highlight locked", 7 * calls)
+	button:UnlockHighlight()
+	shows("Normal", "the highlight unlocked", 8 * calls)
+end
+
+-- CopyFontObject gives a font the face, the look and the font family members the source shows.
+do
+	local e = Stubs.NewEnv()
+	local source = e.CreateFont("KstyleStubCopySource")
+	source:SetFont("Skin.ttf", 13, "OUTLINE")
+	source:SetTextColor(0.1, 0.2, 0.3, 1)
+	source:SetShadowOffset(1, -1)
+	source:SetJustifyH("LEFT")
+	local members = { russian = e.CreateFont() }
+	rawset(source, "_members", members)
+	local copy = e.CreateFont("KstyleStubCopy")
+	copy:CopyFontObject(source)
+	local path, size, flags = copy:GetFont()
+	assert(path == "Skin.ttf" and size == 13 and flags == "OUTLINE", "a copy draws in the source's face")
+	assert(select(3, copy:GetTextColor()) == 0.3 and select(2, copy:GetShadowOffset()) == -1 and copy:GetJustifyH() == "LEFT",
+		"a copy takes the source's colour, shadow and justification")
+	assert(rawget(copy, "_members") == members, "a copy keeps the source's family members")
+end
+
 print("stubs ok")

@@ -665,8 +665,8 @@ end
 
 local function PaintGlyph(state)
 	local button, glyph = state.button, state.glyph
-	local enabled = type(button.IsEnabled) ~= "function" or button:IsEnabled() ~= false
-	if not enabled then
+	local enabled = type(button.IsEnabled) ~= "function" or button:IsEnabled()
+	if not IsSecret(enabled) and enabled == false then
 		Widgets.Tint(glyph, "textDisabled")
 	else
 		Widgets.Tint(glyph, state.hover and "textHover" or "text")
@@ -720,7 +720,8 @@ end
 
 local function PaintChevron(state)
 	local drop, chevron = state.drop, state.chevron
-	if type(drop.IsEnabled) == "function" and drop:IsEnabled() == false then
+	local enabled = type(drop.IsEnabled) ~= "function" or drop:IsEnabled()
+	if not IsSecret(enabled) and enabled == false then
 		Widgets.Tint(chevron, "textDisabled")
 	else
 		Widgets.Tint(chevron, state.hover and "textHover" or "text")

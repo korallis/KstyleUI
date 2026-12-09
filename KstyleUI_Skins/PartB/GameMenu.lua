@@ -218,7 +218,7 @@ local function Apply()
 	if not Kit.Have(menu, "GameMenuFrame") then
 		return false
 	end
-	ns.Style.Own(menu, ACTIVE)
+	ns.Style.Own(menu, ACTIVE, STOCK_FONTS)
 	LeaveUndressedRows(menu)
 	K.Skin.Strip(menu, { children = { "Border", "Header" } })
 	K.Skin.Backdrop(menu, { shape = "window", fill = "surface", shadow = true, popup = true })
@@ -262,7 +262,6 @@ local function Switch(_, on)
 		for _, row in pairs(rows) do
 			AtRest(row.parts)
 		end
-		ns.Style.RestoreButtonFonts(GameMenuFrame)
 	elseif ACTIVE() then
 		Sweep(GameMenuFrame, true)
 	end

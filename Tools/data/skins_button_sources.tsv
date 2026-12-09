@@ -1,0 +1,88 @@
+# skins_button_sources.tsv: where Forever makes each stand-in button whose label a skin restyles; Tools/build/gen_button_fonts.py resolves its state fonts.
+# kind: element (the Button's file:line), template (the template the button is made from), none (no source in the XML Forever loads).
+window	path	label	kind	ref	how
+gamemenu	GameMenuFrame.<child>	Return to Game	template	MainMenuFrameButtonTemplate	GameMenuFrame buttonPool, Blizzard_SharedXML/Mainline/Frame/MainMenuFrameTemplates.lua:25 (AddButton)
+gamemenu	GameMenuFrame.<child>	Exit Game	template	MainMenuFrameButtonTemplate	GameMenuFrame buttonPool, Blizzard_SharedXML/Mainline/Frame/MainMenuFrameTemplates.lua:25 (AddButton)
+gamemenu	GameMenuFrame.<child>	Logout	template	MainMenuFrameButtonTemplate	GameMenuFrame buttonPool, Blizzard_SharedXML/Mainline/Frame/MainMenuFrameTemplates.lua:25 (AddButton)
+gamemenu	GameMenuFrame.<child>	Edit Mode	template	MainMenuFrameButtonTemplate	GameMenuFrame buttonPool, Blizzard_SharedXML/Mainline/Frame/MainMenuFrameTemplates.lua:25 (AddButton)
+gamemenu	GameMenuFrame.<child>	AddOns	template	MainMenuFrameButtonTemplate	GameMenuFrame buttonPool, Blizzard_SharedXML/Mainline/Frame/MainMenuFrameTemplates.lua:25 (AddButton)
+gamemenu	GameMenuFrame.<child>	Macros	template	MainMenuFrameButtonTemplate	GameMenuFrame buttonPool, Blizzard_SharedXML/Mainline/Frame/MainMenuFrameTemplates.lua:25 (AddButton)
+gamemenu	GameMenuFrame.<child>	Support	template	MainMenuFrameButtonTemplate	GameMenuFrame buttonPool, Blizzard_SharedXML/Mainline/Frame/MainMenuFrameTemplates.lua:25 (AddButton)
+gamemenu	GameMenuFrame.<child>	Options	template	MainMenuFrameButtonTemplate	GameMenuFrame buttonPool, Blizzard_SharedXML/Mainline/Frame/MainMenuFrameTemplates.lua:25 (AddButton)
+character	PaperDollFrame.EquipmentManagerPane.EquipSet	Equip	element	Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml:493	XML
+character	PaperDollFrame.EquipmentManagerPane.SaveSet	Save	element	Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml:503	XML
+reputation	ReputationFrame.ReputationDetailFrame.ViewRenownButton	View Renown	element	Blizzard_UIPanels_Game/Camelot/ReputationFrame.xml:346	XML
+talents	PlayerSpellsFrame.TalentsFrame.TabSystem.<child>	Arms	template	ClassTalentsFrameTabTemplate	TabSystem tabTemplate, Blizzard_PlayerSpells/Camelot/ClassTalents/Blizzard_ClassTalentsFrame.xml:349
+talents	PlayerSpellsFrame.TalentsFrame.TabSystem.<child>	Fury	template	ClassTalentsFrameTabTemplate	TabSystem tabTemplate, Blizzard_PlayerSpells/Camelot/ClassTalents/Blizzard_ClassTalentsFrame.xml:349
+talents	PlayerSpellsFrame.TalentsFrame.TabSystem.<child>	Protection	template	ClassTalentsFrameTabTemplate	TabSystem tabTemplate, Blizzard_PlayerSpells/Camelot/ClassTalents/Blizzard_ClassTalentsFrame.xml:349
+talents	PlayerSpellsFrame.TalentsFrame.ApplyButton	Apply Changes	element	Blizzard_PlayerSpells/Camelot/ClassTalents/Blizzard_ClassTalentsFrame.xml:441	XML
+talents	PlayerSpellsFrame.TalentsFrame.InspectCopyButton	Copy Build	element	Blizzard_PlayerSpells/Camelot/ClassTalents/Blizzard_ClassTalentsFrame.xml:480	XML
+worldmap	QuestMapFrame.QuestsFrame.DetailsFrame.BackFrame.BackButton	Back	element	Blizzard_UIPanels_Game/Mainline/QuestMapFrame.xml:707	XML
+worldmap	QuestMapFrame.QuestsFrame.DetailsFrame.AbandonButton	AbandonButton	element	Blizzard_UIPanels_Game/Mainline/QuestMapFrame.xml:820	XML
+worldmap	QuestMapFrame.QuestsFrame.DetailsFrame.ShareButton	ShareButton	element	Blizzard_UIPanels_Game/Mainline/QuestMapFrame.xml:831	XML
+worldmap	QuestMapFrame.QuestsFrame.DetailsFrame.TrackButton	TrackButton	element	Blizzard_UIPanels_Game/Mainline/QuestMapFrame.xml:856	XML
+groupfinder	LFGParentFrameTab1	Dungeons	element	Blizzard_GroupFinder_VanillaStyle/Mainline/Blizzard_LFGVanilla_ParentFrame.xml:41	XML
+groupfinder	LFGParentFrameTab2	Raids	element	Blizzard_GroupFinder_VanillaStyle/Mainline/Blizzard_LFGVanilla_ParentFrame.xml:55	XML
+groupfinder	LFGParentFrameTab3	PvP	element	Blizzard_GroupFinder_VanillaStyle/Mainline/Blizzard_LFGVanilla_ParentFrame.xml:68	XML
+groupfinder	LFGListingFrame.BackButton	Back	element	Blizzard_GroupFinder_VanillaStyle/Mainline/Blizzard_LFGVanilla_Listing.xml:308	XML
+groupfinder	LFGListingFrame.PostButton	Post	element	Blizzard_GroupFinder_VanillaStyle/Mainline/Blizzard_LFGVanilla_Listing.xml:319	XML
+groupfinder	LFGBrowseFrame.SendMessageButton	Send Message	element	Blizzard_GroupFinder_VanillaStyle/Mainline/Blizzard_LFGVanilla_Browse.xml:601	XML
+groupfinder	LFGBrowseFrame.GroupInviteButton	Invite	element	Blizzard_GroupFinder_VanillaStyle/Mainline/Blizzard_LFGVanilla_Browse.xml:610	XML
+mail	MailFrameTab1	Inbox	element	Blizzard_MailFrame/MailFrame.xml:868	XML
+mail	MailFrameTab2	Send Mail	element	Blizzard_MailFrame/MailFrame.xml:878	XML
+mail	InboxFrame.OpenAllMail	Open All	element	Blizzard_MailFrame/MailFrame.xml:444	XML
+mail	SendMailFrame.<child>	Cancel	element	Blizzard_MailFrame/MailFrame.xml:812	XML
+mail	SendMailFrame.<child>	Send	element	Blizzard_MailFrame/MailFrame.xml:823	XML
+mail	OpenMailFrame.<child>	Reply	element	Blizzard_MailFrame/MailFrame.xml:1328	XML
+mail	OpenMailFrame.<child>	Delete	element	Blizzard_MailFrame/MailFrame.xml:1319	XML
+mail	OpenMailFrame.<child>	Report Spam	element	Blizzard_MailFrame/MailFrame.xml:942	XML
+mail	OpenMailFrame.<child>	Close	element	Blizzard_MailFrame/MailFrame.xml:1310	XML
+merchant	MerchantFrameTab1	Merchant	element	Blizzard_UIPanels_Game/Mainline/MerchantFrame.xml:583	XML
+merchant	MerchantFrameTab2	Buyback	element	Blizzard_UIPanels_Game/Mainline/MerchantFrame.xml:599	XML
+professions	ProfessionsFrame.CraftingPage.CreateButton	Create	template	SharedButtonSmallTemplate	Lua: Blizzard_Professions/Blizzard_ProfessionsCrafting.lua:252 with Camelot/Blizzard_ProfessionsCrafting.lua:28-29
+professions	ProfessionsFrame.CraftingPage.CreateAllButton	Create All	template	SharedButtonSmallTemplate	Lua: Blizzard_Professions/Blizzard_ProfessionsCrafting.lua:257 with Camelot/Blizzard_ProfessionsCrafting.lua:28-29
+trainer	ClassTrainerFrame.TrainButton	Train	element	Blizzard_TrainerUI/Mainline/Blizzard_TrainerUI.xml:231	XML
+addonlist	AddonList.CancelButton	Cancel	element	Blizzard_AddOnList/AddonList.xml:190	XML
+addonlist	AddonList.OkayButton	Okay	element	Blizzard_AddOnList/AddonList.xml:196	XML
+addonlist	AddonList.EnableAllButton	Enable All	element	Blizzard_AddOnList/AddonList.xml:202	XML
+addonlist	AddonList.DisableAllButton	Disable All	element	Blizzard_AddOnList/AddonList.xml:208	XML
+addonlist	AddonList.ScrollBox.ScrollTarget.<child>.LoadAddonButton	Load AddOn	element	Blizzard_AddOnList/AddonList.xml:82	XML
+communities	CommunitiesFrame.InviteButton	Invite	element	Blizzard_Communities/CommunitiesFrame.xml:582	XML
+communities	CommunitiesFrame.GuildLogButton	Guild Log	element	Blizzard_Communities/CommunitiesFrame.xml:604	XML
+communities	CommunitiesFrame.CommunitiesControlFrame.GuildControlButton	Guild Control	element	Blizzard_Communities/CommunitiesFrame.xml:258	XML
+communities	CommunitiesFrame.CommunitiesControlFrame.GuildRecruitmentButton	Recruitment	element	Blizzard_Communities/CommunitiesFrame.xml:267	XML
+friends	FriendsFrameTab1	Friends	element	Blizzard_FriendsFrame/Camelot/FriendsFrame.xml:822	XML
+friends	FriendsFrameTab2	Who	none	-	not in the XML the camelot game type loads (only Blizzard_FriendsFrame/Mainline/FriendsFrame.xml:1103)
+friends	FriendsFrameTab3	Raid	element	Blizzard_FriendsFrame/Camelot/FriendsFrame.xml:827	XML
+friends	FriendsTabHeader.TabSystem.<child>	Friends	template	FriendsTabTemplate	TabSystem tabTemplate, Blizzard_FriendsFrame/Camelot/FriendsFrame.xml:417
+friends	FriendsTabHeader.TabSystem.<child>	Recent Allies	template	FriendsTabTemplate	TabSystem tabTemplate, Blizzard_FriendsFrame/Camelot/FriendsFrame.xml:417
+friends	FriendsTabHeader.BattlenetFrame.BroadcastFrame.UpdateButton	Update	element	Blizzard_FriendsFrame/Camelot/FriendsFrame.xml:598	XML
+friends	FriendsTabHeader.BattlenetFrame.BroadcastFrame.CancelButton	Cancel	element	Blizzard_FriendsFrame/Camelot/FriendsFrame.xml:608	XML
+friends	FriendsListFrame.<child>	Add Friend	element	Blizzard_FriendsFrame/Camelot/FriendsFrame.xml:682	XML
+friends	FriendsListFrame.<child>	Send Message	element	Blizzard_FriendsFrame/Camelot/FriendsFrame.xml:689	XML
+friends	FriendsFrame.IgnoreListWindow.UnignorePlayerButton	Stop Ignoring	element	Blizzard_FriendsFrame/Camelot/FriendsFrame.xml:791	XML
+friends	RaidFrame.<child>	Convert to Raid	element	Blizzard_RaidFrame/Mainline/RaidFrame.xml:205	XML
+friends	RaidFrame.<child>	Raid Info	element	Blizzard_RaidFrame/Mainline/RaidFrame.xml:217	XML
+legacy	LegacySystemFrame.TreePage.LegacyTreeTraitPanel.ApplyButton	Apply	element	Blizzard_LegacySystem/Blizzard_LegacyTree.xml:143	XML
+popups	StaticPopup1.ButtonContainer.Button1	Yes	element	Blizzard_StaticPopup_Game/GameDialog.xml:181	XML
+popups	StaticPopup1.ButtonContainer.Button2	No	element	Blizzard_StaticPopup_Game/GameDialog.xml:182	XML
+popups	StaticPopup2.ButtonContainer.Button1	Yes	element	Blizzard_StaticPopup_Game/GameDialog.xml:181	XML
+popups	StaticPopup2.ButtonContainer.Button2	No	element	Blizzard_StaticPopup_Game/GameDialog.xml:182	XML
+popups	StaticPopup3.ButtonContainer.Button1	Yes	element	Blizzard_StaticPopup_Game/GameDialog.xml:181	XML
+popups	StaticPopup3.ButtonContainer.Button2	No	element	Blizzard_StaticPopup_Game/GameDialog.xml:182	XML
+popups	StaticPopup4.ButtonContainer.Button1	Yes	element	Blizzard_StaticPopup_Game/GameDialog.xml:181	XML
+popups	StaticPopup4.ButtonContainer.Button2	No	element	Blizzard_StaticPopup_Game/GameDialog.xml:182	XML
+readycheck	ReadyCheckListenerFrame.YesButton	Ready	element	Blizzard_FrameXML/Mainline/ReadyCheck.xml:79	XML
+readycheck	ReadyCheckListenerFrame.NoButton	Not Ready	element	Blizzard_FrameXML/Mainline/ReadyCheck.xml:92	XML
+popups	StaticPopup1.ButtonContainer.Button3		element	Blizzard_StaticPopup_Game/GameDialog.xml:183	XML
+popups	StaticPopup1.ButtonContainer.Button4		element	Blizzard_StaticPopup_Game/GameDialog.xml:184	XML
+popups	StaticPopup1.ExtraButton		element	Blizzard_StaticPopup_Game/GameDialog.xml:205	XML
+popups	StaticPopup2.ButtonContainer.Button3		element	Blizzard_StaticPopup_Game/GameDialog.xml:183	XML
+popups	StaticPopup2.ButtonContainer.Button4		element	Blizzard_StaticPopup_Game/GameDialog.xml:184	XML
+popups	StaticPopup2.ExtraButton		element	Blizzard_StaticPopup_Game/GameDialog.xml:205	XML
+popups	StaticPopup3.ButtonContainer.Button3		element	Blizzard_StaticPopup_Game/GameDialog.xml:183	XML
+popups	StaticPopup3.ButtonContainer.Button4		element	Blizzard_StaticPopup_Game/GameDialog.xml:184	XML
+popups	StaticPopup3.ExtraButton		element	Blizzard_StaticPopup_Game/GameDialog.xml:205	XML
+popups	StaticPopup4.ButtonContainer.Button3		element	Blizzard_StaticPopup_Game/GameDialog.xml:183	XML
+popups	StaticPopup4.ButtonContainer.Button4		element	Blizzard_StaticPopup_Game/GameDialog.xml:184	XML
+popups	StaticPopup4.ExtraButton		element	Blizzard_StaticPopup_Game/GameDialog.xml:205	XML

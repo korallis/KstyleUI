@@ -19,6 +19,7 @@
 -- The addon table counts each ReloadTheme that redrew the windows in rxp.reloads, each RenderFrame in rxp.renders
 -- and each LoadActiveTheme in rxp.loads. Install runs LoadActiveTheme once, as RestedXP's OnInitialize does before
 -- any other addon can register a theme.
+local ButtonFonts = dofile("Tools/regression/skins_button_fonts.lua")
 local Fake = {}
 
 local WHITE = "Interface/BUTTONS/WHITE8X8"
@@ -456,6 +457,8 @@ local function ScrollBar(m, parent, name)
 	return bar
 end
 
+-- PanelButton(m, parent, name, label) is a button on Forever's UIPanelButtonTemplate, whose state fonts are
+-- GameFontNormal, GameFontHighlight and GameFontDisable (SharedUIPanelTemplates.xml at the pinned commit).
 local function PanelButton(m, parent, name, label)
 	local button = m.frame("Button", parent, name, "UIPanelButtonTemplate")
 	for _, key in ipairs({ "Left", "Middle", "Right" }) do
@@ -463,6 +466,9 @@ local function PanelButton(m, parent, name, label)
 	end
 	local text = m.text(button)
 	button:SetFontString(text)
+	button:SetNormalFontObject(ButtonFonts.Font(m.env, "GameFontNormal"))
+	button:SetHighlightFontObject(ButtonFonts.Font(m.env, "GameFontHighlight"))
+	button:SetDisabledFontObject(ButtonFonts.Font(m.env, "GameFontDisable"))
 	button:SetText(label or "Button")
 	return button
 end
@@ -2337,6 +2343,8 @@ function Fake.Windows(env, rxp, opts)
 		if rxp.cleanupBtn then return rxp.cleanupBtn end
 		local button = PanelButton(m, questMap.DetailsFrame, "RXPQuestLogCleanupButton", "Clean up")
 		button:SetSize(200, 22)
+		-- The one RestedXP frame inside a Blizzard window: the client names RestedXP's folder as its source.
+		button.GetSourceLocation = function() return "Interface/AddOns/RXPGuides/QuestLog.lua:1" end
 		rxp.cleanupBtn = button
 		return button
 	end)
