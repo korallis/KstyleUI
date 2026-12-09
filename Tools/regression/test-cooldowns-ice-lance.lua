@@ -223,6 +223,23 @@ Case("the shared countdown", function()
 	Clean(env, K, "the shared countdown")
 end)
 
+-- A Cooldown bars rule that names Fire Blast's override keeps its bar when Ice Lance stands in, and after.
+Case("a rule on Fire Blast's override", function()
+	local cooldowns = MageSet()
+	cooldowns[FIRE_BLAST_ID].overrideSpellID = FIRE_BLAST_7
+	local env, K, ns, Write = New({ known = { [ICE_LANCE_6] = true, [FIRE_BLAST_7] = true }, iceLance = false, cooldowns = cooldowns })
+	Write("rules.cdBars", tostring(FIRE_BLAST_7))
+	local bar = BarOf(ns, FIRE_BLAST_ID)
+	assert(bar and bar.name:GetText() == "Spell " .. FIRE_BLAST_7, "switch off: the rule shows Fire Blast's bar, got " .. tostring(bar and bar.name:GetText()))
+	Write("iceLance", true)
+	bar = BarOf(ns, FIRE_BLAST_ID)
+	assert(bar and bar.name:GetText() == "Spell " .. ICE_LANCE_6, "switch on: the same rule keeps the bar, now Ice Lance, got " .. tostring(bar and bar.name:GetText()))
+	Write("iceLance", false)
+	bar = BarOf(ns, FIRE_BLAST_ID)
+	assert(bar and bar.name:GetText() == "Spell " .. FIRE_BLAST_7, "switch off again: Fire Blast's bar, got " .. tostring(bar and bar.name:GetText()))
+	Clean(env, K, "a rule on Fire Blast's override")
+end)
+
 Case("the switch saved off", function()
 	local env, K, ns = New({ known = { [ICE_LANCE_6] = true }, iceLance = false })
 	assert(ns.Settings.current.iceLance == false, "a saved off stays off")

@@ -1,4 +1,4 @@
--- Rules.lua: the per-spell rules the settings' spell lists name (spell IDs, or names in any case, separated by commas; a spell may carry its own colour, "Fireball #FF8000", its own bar name, "Fireball=Fire", its own tenths threshold, "Fireball=5", or its talent, "Shred=Feral Instinct"; the custom group's list keeps each spell's place in it), matched once per entry or spell and kept until the settings change, and whether a named talent is known, kept until the spells change; the preview takes each list's first colour, name or threshold.
+-- Rules.lua: the per-spell rules the settings' spell lists name (spell IDs, or names in any case, separated by commas; a spell may carry its own colour, "Fireball #FF8000", its own bar name, "Fireball=Fire", its own tenths threshold, "Fireball=5", or its talent, "Shred=Feral Instinct"; the custom group's list keeps each spell's place in it), matched once per entry (by the spell it shows, Blizzard's override and its base spell) or spell and kept until the settings change, and whether a named talent is known, kept until the spells change; the preview takes each list's first colour, name or threshold.
 local _, ns = ...
 
 local Rules = {}
@@ -56,15 +56,15 @@ local function Named(set, name)
 	return false
 end
 
-local function Build(a, b)
+local function Build(a, b, c)
 	local out, names
 	for _, key in ipairs(ns.Settings.RULES) do
 		local set = parsed[key]
 		if set then
-			local hit = set[a] or set[b]
+			local hit = set[a] or set[b] or set[c]
 			if not hit then
-				names = names or { Name(a) or false, Name(b) or false }
-				hit = Named(set, names[1]) or Named(set, names[2])
+				names = names or { Name(a) or false, Name(b) or false, Name(c) or false }
+				hit = Named(set, names[1]) or Named(set, names[2]) or Named(set, names[3])
 			end
 			if hit then
 				out = out or {}
@@ -88,7 +88,7 @@ end
 function Rules.For(entry)
 	if not entry then return EMPTY end
 	if entry.ruleStamp ~= stamp then
-		entry.rule, entry.ruleStamp = Build(entry.spell, entry.spellID), stamp
+		entry.rule, entry.ruleStamp = Build(entry.spell, entry.overrideSpellID, entry.spellID), stamp
 	end
 	return entry.rule
 end
