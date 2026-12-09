@@ -995,6 +995,29 @@ local function Pictured(_, box)
 end
 local function Rotate(tile) tile:SetRotation(0.8) end
 local function Crop(tile) tile:SetTexCoord(0, 0.5, 0, 0.5) end
+-- Pulsing(looping) -> a texture an alpha animation takes from 1 to 0.3 over a second, repeating or once, a quarter of a
+-- second in; the writes change its duration or amplitude, stop it, or restart it later in the clock.
+local function Pulsing(looping)
+	return function(env, box)
+		local tile = Patch(box)
+		local group = tile:CreateAnimationGroup()
+		local fade = group:CreateAnimation("Alpha")
+		fade:SetFromAlpha(1)
+		fade:SetToAlpha(0.3)
+		fade:SetDuration(1)
+		if looping then group:SetLooping("REPEAT") end
+		env._now = env._now - 0.25
+		group:Play()
+		env._now = env._now + 0.25
+		return { env = env, group = group, fade = fade }
+	end
+end
+local function Restart(pulse)
+	pulse.group:Stop()
+	pulse.env._now = pulse.env._now + 0.4
+	pulse.group:Play()
+	pulse.env._now = pulse.env._now - 0.4
+end
 -- Pressed(art) -> a button that draws a texture; with art its pushed state shows another texture in its place, as the
 -- engine shows a button's pushed art while it is pushed. The write pushes it (PushTo).
 local function Pressed(art)
@@ -1041,6 +1064,11 @@ local FOLDS = {
 	{ "an edit box, its text changed", EditBox, function(edit) edit:SetText("Probe") end, true },
 	{ "a texture a playing alpha animation holds at 0, recoloured", Held(0), Retint, false },
 	{ "a texture a playing alpha animation holds at 1, recoloured", Held(1), Retint, true },
+	{ "a repeating pulse, restarted at another point of its run", Pulsing(true), Restart, false },
+	{ "a one-shot fade, restarted at another point of its run", Pulsing(false), Restart, false },
+	{ "a repeating pulse, its duration doubled", Pulsing(true), function(pulse) pulse.fade:SetDuration(2) end, true },
+	{ "a repeating pulse, its amplitude changed", Pulsing(true), function(pulse) pulse.fade:SetToAlpha(0.6) end, true },
+	{ "a repeating pulse, turned off", Pulsing(true), function(pulse) pulse.group:Stop() end, true },
 	{ "a texture a playing alpha animation holds at 1, its own alpha halved", Held(1), function(tile) tile:SetAlpha(0.5) end, false },
 	{ "a texture, its alpha halved", function(_, box) return Patch(box) end, function(tile) tile:SetAlpha(0.5) end, true },
 	{ "a running cooldown that draws no swipe, edge or numbers, its swipe recoloured", Cooling(false, false, false), Reswipe, false },
