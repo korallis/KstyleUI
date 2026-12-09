@@ -93,6 +93,12 @@ local function Resolve(entry)
 	entry.ruleStamp = nil
 end
 
+function Data.ResolveAll()
+	for _, entry in pairs(entries) do
+		Resolve(entry)
+	end
+end
+
 local function Entry(id, info)
 	local entry = entries[id]
 	if not entry then

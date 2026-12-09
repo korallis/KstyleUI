@@ -933,6 +933,16 @@ local function ApplyStatues()
 	Tray.Statues(rows.utility, Settings.current.utility.statues ~= false)
 end
 
+local function ApplyIceLance()
+	Settings.Read()
+	Data.ResolveAll()
+	Lineup.ForgetOrder()
+	for _, group in ipairs(GROUPS) do
+		if Live(group) then Assign(group) end
+	end
+	Index()
+end
+
 local function OnSetting(_, module, key)
 	if module ~= MODULE or not running then
 		return
@@ -942,8 +952,7 @@ local function OnSetting(_, module, key)
 	elseif key == "utility.statues" then
 		ApplyStatues()
 	elseif key == "iceLance" then
-		Settings.Read()
-		Mirror.Schedule()
+		ApplyIceLance()
 	else
 		ApplySettings(key)
 		if type(key) == "string" and key:find("trinkets$") then Mirror.Schedule() end

@@ -240,6 +240,25 @@ Case("a rule on Fire Blast's override", function()
 	Clean(env, K, "a rule on Fire Blast's override")
 end)
 
+-- The switch flipped in combat while Blizzard's layout data is dirty: the icon, its key and its tooltip agree.
+Case("the switch with dirty layout data", function()
+	local layout = { order = { FIRE_BLAST_ID, CONE_ID, BLINK_ID } }
+	local env, K, ns, Write = New({ known = { [ICE_LANCE_6] = true }, layout = layout })
+	Write("essential.keybind", true)
+	Shows(env, ns, FIRE_BLAST_ID, ICE_LANCE_6, "from Blizzard's clean layout")
+	env._cdm.provider.dirty = true
+	env.SetCombat(true)
+	for _, step in ipairs({ { false, FIRE_BLAST, "7", "off" }, { true, ICE_LANCE_6, "5", "on" } }) do
+		Write("iceLance", step[1])
+		local icon = IconOf(ns, "essential", FIRE_BLAST_ID)
+		local texture, key, tip = icon.icon:GetTexture(), icon.hotkey:GetText(), Tooltip(env, icon)
+		assert(texture == 500000 + step[2] and key == step[3] and tip == step[2],
+			"switched " .. step[4] .. " while the layout is dirty, the icon, key and tooltip all show spell " .. step[2] .. ", got icon " .. tostring(texture) .. ", key " .. tostring(key) .. ", tooltip " .. tostring(tip))
+	end
+	env.SetCombat(false)
+	Clean(env, K, "the switch with dirty layout data")
+end)
+
 Case("the switch saved off", function()
 	local env, K, ns = New({ known = { [ICE_LANCE_6] = true }, iceLance = false })
 	assert(ns.Settings.current.iceLance == false, "a saved off stays off")
