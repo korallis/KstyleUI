@@ -886,6 +886,7 @@ function Style.Layout(view, s, width, height)
 		s.number = MeasureNumber(view, s)
 		s.drawn, s.pixel = DrawnSizes(view, s), Widgets.Border(view.parent)
 	end
+	view.nameLaid = s.drawn and s.drawn.name
 	local g = Geometry.Frame(s, width, bodyH, K.Theme.FontScale())
 	view.barRect = nil
 	if barH > 0 then

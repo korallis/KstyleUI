@@ -177,6 +177,13 @@ local function ColumnX(out, s, height)
 	return out.panel.x + left, max(0, out.panel.w - left - right)
 end
 
+local function BelowPortrait(out, y, h)
+	local portrait, panel = out.portrait, out.panel
+	if not (portrait and y >= portrait.y + portrait.h) then return nil end
+	local l, r = min(panel.x, portrait.x), max(panel.x + panel.w, portrait.x + portrait.w)
+	return Rect(l, y, max(0, r - l), h)
+end
+
 local function Full(out, s, scale, height)
 	local glass, shape = out.glass, Shape(s)
 	local ix, iw = ColumnX(out, s, height)
@@ -242,12 +249,7 @@ local function Full(out, s, scale, height)
 			local onBar = { x = bar.x + TEXT_GAP, w = max(0, bar.w - TEXT_GAP) }
 			local alone = { x = left, w = rest, bareOnly = true }
 			local whole = { x = bar.x + TEXT_GAP, w = max(0, right - bar.x - TEXT_GAP), bareOnly = true }
-			local across = { x = ix, w = iw }
-			local portrait, panel = out.portrait, out.panel
-			if portrait and rowY >= portrait.y + portrait.h then
-				local l, r = min(panel.x, portrait.x), max(panel.x + panel.w, portrait.x + portrait.w)
-				across.room = Rect(l, rowY, max(0, r - l), rowH)
-			end
+			local across = { x = ix, w = iw, room = BelowPortrait(out, rowY, rowH) }
 			local spot, bare, need = NumberSpot(s, scale, { sharing or lane, onBar, alone, whole }, across)
 			out.numberSpot, out.powerBare = spot, bare
 			if spot == sharing and detail then
@@ -356,7 +358,8 @@ local function Compact(out, s, scale, left, right, height, lead)
 			local healthCost = healthW > 0 and healthW + GAP or 0
 			local nameCost = s.name and min(span - healthCost, nameFloor) + GAP or 0
 			local room = span - nameCost
-			local across, column = { x = ix, w = iw }, { x = nameX + nameCost, w = max(0, room), grow = 0 }
+			local across = { x = ix, w = iw, room = BelowPortrait(out, out.power.y, out.power.h) }
+			local column = { x = nameX + nameCost, w = max(0, room), grow = 0 }
 			local reach = max(Reach(s, scale, "health"), s.name and Reach(s, scale, "name") or 0)
 			local clear = NumberMid(out, s, scale, across) >= top + healthH / 2 + reach
 			local spot, bare, need = NumberSpot(s, scale, { { w = room - healthCost }, { w = room, bareOnly = true } }, clear and across or column)
@@ -988,7 +991,10 @@ local function ClearOfTexts(out, s, scale, height, box, detached)
 		return false
 	end
 	local function Nearest(texts, bounded)
-		if not Meets(texts, mid) and (not bounded or mid >= topEdge + slack - 1e-6 and mid <= bottom - slack + 1e-6) then return mid end
+		local low, high = topEdge + slack, bottom - slack
+		if not Meets(texts, mid) and (not bounded or mid >= low - 1e-6 and mid <= high + 1e-6) then return mid end
+		local safe = min(max(mid, low), high)
+		if bounded and low <= high and mid >= topEdge - 1e-6 and mid <= bottom + 1e-6 and not Meets(texts, safe) then return safe end
 		local best
 		local function Try(at)
 			local inside = not bounded or at - band >= topEdge - 1e-6 and at + band <= bottom + 1e-6

@@ -679,7 +679,18 @@ local function BoundName(view, bound)
 	end
 end
 
-local function SetName(view, name)
+function Unit.NameMoved(view)
+	local laid = view.nameLaid
+	if not laid then return false end
+	local _, size = view.name:GetFont()
+	return type(size) == "number" and math.abs(size - laid) > 1e-6
+end
+
+local function Settle(view)
+	if not view.laying and view.uf and Unit.NameMoved(view) then ns.Frames.Relayout(view.uf) end
+end
+
+local function Fit(view, name)
 	local text = view.name
 	local path, full, flags = ns.Settings.Font(view.kind, "name")
 	ns.Slab.Caption(view)
@@ -736,6 +747,11 @@ local function SetName(view, name)
 		end
 	end
 	BoundName(view, not (Number(width) and Number(room) and width <= room))
+end
+
+local function SetName(view, name)
+	Fit(view, name)
+	Settle(view)
 end
 
 function Unit.Rebound(view)
