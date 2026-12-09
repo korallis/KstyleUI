@@ -447,12 +447,6 @@ local function ShowsFont(text, font)
 	return AnySecret(path, size) or path == wantPath and size == wantSize
 end
 
-local function GiveBackLabel(text, font)
-	if type(font) == "table" and not ShowsFont(text, font) then
-		text:SetFontObject(font)
-	end
-end
-
 local function GiveBackShownLabel(held, text)
 	local button = held.button
 	local font = SettledFont(held, ShownState(text, held))
@@ -476,9 +470,11 @@ end
 
 local function SettleOld(held, old)
 	if painted[old] and ButtonOf(old) == nil then
-		local key = StateOf(held, old:GetFontObject()) or held.shown or "normal"
+		local font = held.blizzard[StateOf(held, old:GetFontObject()) or held.shown or "normal"]
 		painted[old] = false
-		GiveBackLabel(old, held.blizzard[key])
+		if type(font) == "table" then
+			old:SetFontObject(font)
+		end
 	end
 end
 
@@ -667,7 +663,6 @@ function Style.KeepButtonFont(button, root, stock)
 	elseif held.text ~= text then
 		MoveLabel(held, text)
 		Style.Text(text)
-		SettleStale(held)
 	elseif not HasStateFonts(held) then
 		Style.Text(text)
 	end
