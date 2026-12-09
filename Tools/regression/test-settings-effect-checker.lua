@@ -660,6 +660,103 @@ for _, resolved in ipairs({ false, true }) do
 	end
 end
 
+-- Each fold case loads a box on the root with build(env, box) -> the object a write changes, writes once, and must read
+-- as changed exactly where the renderer (Tools/render/scene.lua) draws something else: alpha revealed where secret,
+-- nothing it cannot place, nothing a clipping ancestor cuts off, a mask only through the texture it masks, and a
+-- widget's own state only where the renderer draws it (a cooldown's swipe, an edit box's text).
+local function Tile(holder, x)
+	local tile = holder:CreateTexture(nil, "ARTWORK")
+	tile:SetPoint("TOPLEFT", holder, "TOPLEFT", x or 2, -2)
+	tile:SetSize(10, 10)
+	tile:SetColorTexture(1, 1, 1, 1)
+	return tile
+end
+local function Recolour(texture) texture:SetColorTexture(0.5, 1, 1, 1) end
+local function Faded(alpha)
+	return function(env, box)
+		local tile = Tile(box)
+		tile:SetAlpha(env.Secret(alpha))
+		return tile
+	end
+end
+local function Hung(anchored)
+	return function(env, box)
+		local frame = env.CreateFrame("Frame", "EffectProbeHung", box)
+		frame:SetSize(20, 20)
+		if anchored then frame:SetPoint("CENTER", box, "CENTER") end
+		local tile = frame:CreateTexture(nil, "ARTWORK")
+		tile:SetAllPoints(frame)
+		tile:SetColorTexture(1, 1, 1, 1)
+		return tile
+	end
+end
+local function Clipped(x)
+	return function(env, box)
+		local window = env.CreateFrame("Frame", nil, box)
+		window:SetPoint("TOPLEFT", box, "TOPLEFT")
+		window:SetSize(20, 20)
+		window:SetClipsChildren(true)
+		return Tile(window, x)
+	end
+end
+local function Masked(env, box)
+	local tile = Tile(box)
+	local mask = box:CreateMaskTexture()
+	mask:SetAllPoints(tile)
+	mask:SetTexture("Dot.png")
+	tile:AddMaskTexture(mask)
+	return mask
+end
+local function Button(env, box)
+	local button = env.CreateFrame("Button", nil, box)
+	button:SetPoint("CENTER", box, "CENTER")
+	button:SetSize(20, 20)
+	button:SetButtonState("NORMAL")
+	return button
+end
+local function EditBox(env, box)
+	local edit = env.CreateFrame("EditBox", nil, box)
+	edit:SetPoint("CENTER", box, "CENTER")
+	edit:SetSize(60, 20)
+	edit:SetText("Effect")
+	return edit
+end
+local FOLDS = {
+	{ "a texture at secret alpha 0, recoloured", Faded(0), Recolour, false },
+	{ "a texture at secret alpha 1, recoloured", Faded(1), Recolour, true },
+	{ "a texture on a named frame the renderer cannot place, recoloured", Hung(false), Recolour, false },
+	{ "a texture on a placed named frame, recoloured", Hung(true), Recolour, true },
+	{ "a texture outside its clipping parent, recoloured", Clipped(100), Recolour, false },
+	{ "a texture inside its clipping parent, recoloured", Clipped(2), Recolour, true },
+	{ "a mask over a shown texture, its vertex colour changed", Masked, function(mask) mask:SetVertexColor(1, 0, 0, 1) end, false },
+	{ "a mask over a shown texture, its file changed", Masked, function(mask) mask:SetTexture("Ring.png") end, true },
+	{ "a button with nothing drawn, its state changed", Button, function(button) button:SetButtonState("PUSHED") end, false },
+	{ "an edit box, its text changed", EditBox, function(edit) edit:SetText("Probe") end, true },
+}
+for _, resolved in ipairs({ false, true }) do
+	for _, case in ipairs(FOLDS) do
+		local label, build, write, differs = case[1], case[2], case[3], case[4]
+		local env, K = W.New({ setup = function(e) e.SetCallLog(false) end })
+		if resolved then Effect.Resolve(env) end
+		local box = env.CreateFrame("Frame", nil, K.Scale.Root())
+		box:SetSize(100, 100)
+		box:SetPoint("CENTER")
+		local fill = box:CreateTexture(nil, "BACKGROUND")
+		fill:SetAllPoints(box)
+		fill:SetColorTexture(0.2, 0.2, 0.2, 1)
+		local object = build(env, box)
+		env.RunTimers()
+		local before = Effect.Snapshot(env)
+		write(object)
+		local lines, count = Effect.Mismatch(before, Effect.Snapshot(env))
+		if count > 0 then seen = seen + 1 end
+		if (count > 0) ~= differs then
+			problems[#problems + 1] = label .. ", resolved=" .. tostring(resolved)
+				.. (differs and ": reads as unchanged" or ": reads as changed: " .. table.concat(lines, "; "))
+		end
+	end
+end
+
 assert(seen > 0, "positive control: no case read as drawn")
 assert(#problems == 0, #problems .. " problems:\n  " .. table.concat(problems, "\n  "))
 print("settings checker ok (" .. #CASES + #PAIRS + 1 .. " cases, " .. seen + 1 .. " drawn, " .. judged .. " judged)")
