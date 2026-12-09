@@ -259,6 +259,42 @@ Case("the switch with dirty layout data", function()
 	Clean(env, K, "the switch with dirty layout data")
 end)
 
+-- Range, proc and press events follow the spell the icon shows: Fire Blast's own events leave Ice Lance's icon alone.
+Case("events for the shown spell", function()
+	local env, K, ns, Write = New({ known = { [ICE_LANCE_6] = true } })
+	Write("rules.range", tostring(ICE_LANCE_6))
+	Write("essential.pressMirror", true)
+	local icon = IconOf(ns, "essential", FIRE_BLAST_ID)
+	local function Tinted() return icon.tint[1] ~= 1 or icon.tint[2] ~= 1 or icon.tint[3] ~= 1 end
+	Fire(env, "SPELL_RANGE_CHECK_UPDATE", ICE_LANCE_6, false, true)
+	assert(Tinted(), "Ice Lance out of range tints the icon")
+	Fire(env, "SPELL_RANGE_CHECK_UPDATE", FIRE_BLAST, true, true)
+	assert(Tinted(), "Fire Blast in range leaves Ice Lance's tint on")
+	Fire(env, "SPELL_RANGE_CHECK_UPDATE", ICE_LANCE_6, true, true)
+	assert(not Tinted(), "Ice Lance back in range clears the tint")
+	Fire(env, "SPELL_RANGE_CHECK_UPDATE", FIRE_BLAST, false, true)
+	assert(not Tinted(), "Fire Blast out of range does not tint Ice Lance's icon")
+
+	Fire(env, "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", FIRE_BLAST)
+	assert(not icon.proc, "Fire Blast's proc does not light Ice Lance's icon")
+	Fire(env, "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", ICE_LANCE_6)
+	assert(icon.proc, "Ice Lance's proc lights it")
+	Fire(env, "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", ICE_LANCE_6)
+	env._cdm.overlay[FIRE_BLAST] = true
+	Write("essential.procGlow", false)
+	Write("essential.procGlow", true)
+	assert(not icon.proc, "a refresh reads Ice Lance's overlay, not Fire Blast's")
+	env._cdm.overlay[FIRE_BLAST] = nil
+
+	K.Widgets.ActionPressed(7, true)
+	assert(not icon.pressHeld, "pressing Fire Blast's button does not press Ice Lance's icon")
+	K.Widgets.ActionPressed(7, false)
+	K.Widgets.ActionPressed(5, true)
+	assert(icon.pressHeld, "pressing Ice Lance's button presses it")
+	K.Widgets.ActionPressed(5, false)
+	Clean(env, K, "events for the shown spell")
+end)
+
 Case("the switch saved off", function()
 	local env, K, ns = New({ known = { [ICE_LANCE_6] = true }, iceLance = false })
 	assert(ns.Settings.current.iceLance == false, "a saved off stays off")

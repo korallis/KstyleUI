@@ -418,7 +418,7 @@ end
 
 local function Proc(row, icon)
 	local entry = icon.entry
-	local on = ProcAllowed(row, icon) and entry ~= nil and (Overlayed(entry.spell) or (entry.spellID ~= entry.spell and Overlayed(entry.spellID)))
+	local on = ProcAllowed(row, icon) and entry ~= nil and (Overlayed(entry.spell) or (not entry.standIn and entry.spellID ~= entry.spell and Overlayed(entry.spellID)))
 	Style.SetProc(icon, on)
 end
 

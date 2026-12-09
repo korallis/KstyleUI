@@ -99,6 +99,10 @@ function Data.ResolveAll()
 	end
 end
 
+function Data.Shows(entry, spell)
+	return entry.spell == spell or entry.standIn == nil and entry.spellID == spell
+end
+
 local function Entry(id, info)
 	local entry = entries[id]
 	if not entry then

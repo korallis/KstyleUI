@@ -721,7 +721,7 @@ local function ProcIcon(row, icon)
 	local entry = icon.entry
 	if ns.IsSecret(eventSpell) then
 		Refresh.Proc(row, icon)
-	elseif entry and (entry.spell == eventSpell or entry.spellID == eventSpell) then
+	elseif entry and Data.Shows(entry, eventSpell) then
 		Style.SetProc(icon, eventShow and Refresh.ProcAllowed(row, icon))
 	end
 end
@@ -736,7 +736,7 @@ local eventOut
 
 local function RangeIcon(_, icon)
 	local entry = icon.entry
-	if (icon.rule or EMPTY).range and entry and (entry.spell == eventSpell or entry.spellID == eventSpell) then
+	if (icon.rule or EMPTY).range and entry and Data.Shows(entry, eventSpell) then
 		Refresh.Tint(icon, eventOut)
 	end
 end
@@ -816,7 +816,7 @@ local function OnPress(slot, down)
 			for i = 1, row.count do
 				local icon = row.icons[i]
 				local entry = icon.entry
-				if entry and (entry.spellID == spell or entry.spell == spell) and icon.AnimatePress then
+				if entry and Data.Shows(entry, spell) and icon.AnimatePress then
 					icon.pressSlot = slot
 					icon:AnimatePress(true)
 				end
