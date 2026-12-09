@@ -215,7 +215,7 @@ Style.painters[#Style.painters + 1] = PaintSample
 
 local function All()
 	hasTank = nil
-	if Settings.current.reminders.place == "NONE" then return end
+	if Settings.current.reminders.place == "NONE" or not Frames.Active() then return end
 	Unit.ForEach(Show)
 end
 Reminders.Refresh = All
