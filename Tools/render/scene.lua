@@ -535,15 +535,16 @@ local IDENTITY = { 1, 0, 1, 0 }
 local drawMaps = {}
 local active = { n = 0 }
 
-local function drawMap(solver, object)
-	local map = drawMaps[object]
+-- drawMapIn(maps, clock, solver, object) -> drawMap's transform, cached in maps, with animations at clock.
+local function drawMapIn(maps, clock, solver, object)
+	local map = maps[object]
 	if map then
 		return map
 	end
-	map = object._parent and drawMap(solver, object._parent) or IDENTITY
+	map = object._parent and drawMapIn(maps, clock, solver, object._parent) or IDENTITY
 	if not REGIONS[object._type] and animated(object) then
 		active.n = 0
-		animationState(object, animationClock, active)
+		animationState(object, clock, active)
 		local rect = active.n > 0 and solver:rect(object)
 		if rect then
 			local ax, bx, ay, by, unit = 1, 0, 1, 0, effectiveScale(object)
@@ -559,8 +560,12 @@ local function drawMap(solver, object)
 			map = { map[1] * ax, map[1] * bx + map[2], map[3] * ay, map[3] * by + map[4] }
 		end
 	end
-	drawMaps[object] = map
+	maps[object] = map
 	return map
+end
+
+local function drawMap(solver, object)
+	return drawMapIn(drawMaps, animationClock, solver, object)
 end
 
 -- drawn(map, rect) -> the rect { left, bottom, right, top } as the map draws it.
@@ -948,7 +953,7 @@ function Solver:solve(object)
 	if height then
 		height = height * scale
 	end
-	local owner = object._barOwner
+	local owner = object._barOwner or self.fills and object._parent and rawget(object._parent, "_barTexture") == object and object._parent
 	if owner then
 		return self:barFill(object, owner)
 	end
@@ -1235,17 +1240,116 @@ local function round4(v)
 	return floor(v * 10000 + 0.5) / 10000
 end
 
--- FillPaint(env, solver, fill, bar, now) -> what a status bar's fill texture paints, as Scene.Build draws it, writing
--- nothing to the stub objects: dropped, true where Scene.Build drops the shown fill before painting it, in its order (on
--- a HIGHLIGHT layer with no pointer over it, at alpha 0 through its parents, or in a colour with no alpha); rect, the
+-- screenRect(r) -> a rect { left, bottom, right, top } in world units as { x, y, width, height } in screen units, from
+-- the top left, rounded as the page draws it.
+local function screenRect(r)
+	local k = SCREEN_UNITS / UI_HEIGHT
+	return { round4(r[1] * k), round4((UI_HEIGHT - r[4]) * k), round4((r[3] - r[1]) * k), round4((r[4] - r[2]) * k) }
+end
+
+-- intersect(a, b) -> the overlap of two screen rects, a nil a standing for no bound yet.
+local function intersect(a, b)
+	if not a then
+		return b
+	end
+	local x0, y0 = math.max(a[1], b[1]), math.max(a[2], b[2])
+	local x1, y1 = math.min(a[1] + a[3], b[1] + b[3]), math.min(a[2] + a[4], b[2] + b[4])
+	return { x0, y0, math.max(0, x1 - x0), math.max(0, y1 - y0) }
+end
+
+-- outside(r, clip, turned) -> true when a drawn screen rect lies wholly outside the clip bound, so Scene.Build drops it;
+-- a turned quad is never dropped, since its rect is unturned.
+local function outside(r, clip, turned)
+	return not turned and (r[1] + r[3] <= clip[1] or r[1] >= clip[1] + clip[3] or r[2] + r[4] <= clip[2] or r[2] >= clip[2] + clip[4])
+end
+
+-- maskPaints(solver, region, place, resolve, unresolved) -> the masks a texture draws through, each { rect, file, path,
+-- clampWhite }, or nil when it has none or is not placed: place(mask, rect) gives a mask's drawn rect, resolve(path)
+-- its file, and unresolved(region) hears of a mask that is not placed.
+local function maskPaints(solver, region, place, resolve, unresolved)
+	if not region._masks or #region._masks == 0 or not solver:rect(region) then
+		return nil
+	end
+	local out = {}
+	for _, mask in ipairs(region._masks) do
+		local rect = solver:rect(mask)
+		if rect then
+			local path, wrapH = state(mask, "Texture")
+			out[#out + 1] = {
+				rect = place(mask, rect), file = resolve(path), path = type(path) == "string" and path or nil,
+				clampWhite = wrapH == "CLAMPTOWHITE" or nil,
+			}
+		elseif unresolved then
+			unresolved(region)
+		end
+	end
+	return out
+end
+
+-- Reader(env, clock) -> what Scene.Build decides about drawing one object, asked one object at a time, with caches of its
+-- own (Scene.Build's are its own), so it reads a load as it stands and writes nothing to the stub objects. Its fields:
+--   solver        the rect solver (Scene.RectSolver) it places objects with, which places a status bar's fill as
+--                 Scene.Build does (Solver:barFill) without the mark the build writes on it;
+--   alpha(o)      the alpha o draws at, as Scene.Build's walk reads it (Scene.Alpha at clock);
+--   rect(o)       o's rect in world units, nil where the solver cannot place it, which Scene.Build then drops;
+--   drawn(o, r)   a rect of o as its own and its ancestors' frame Scales draw it, in screen units;
+--   cut(o)        true when o lies wholly outside the bound its clipping ancestors (SetClipsChildren) set, which
+--                 Scene.Build drops: a region's bound is its frame's, its frame's own clipping included, and a frame's
+--                 is its parent's;
+--   masks(r)      the masks a texture draws through (Scene.Build's item.masks), their files left unresolved.
+function Scene.Reader(env, clock)
+	local solver, maps, clips = Scene.RectSolver(env), {}, {}
+	solver.fills = true
+	local reader = { solver = solver }
+	function reader.alpha(object)
+		return alphaThrough(object, clock, findOwnAlpha)
+	end
+	function reader.rect(object)
+		return solver:rect(object)
+	end
+	function reader.drawn(object, rect)
+		return screenRect(drawn(drawMapIn(maps, clock, solver, object), rect))
+	end
+	local function bound(frame)
+		if not frame then
+			return nil
+		end
+		if clips[frame] == nil then
+			local clip = bound(frame._parent)
+			local rect = state(frame, "ClipsChildren") == true and solver:rect(frame)
+			if rect then
+				clip = intersect(clip, reader.drawn(frame, rect))
+			end
+			clips[frame] = clip or false
+		end
+		return clips[frame] or nil
+	end
+	function reader.cut(object)
+		local clip = bound(object._parent)
+		local rect = clip and solver:rect(object)
+		if not rect then
+			return false
+		end
+		local turn = (object._turn or 0) + (animated(object) and select(7, animationState(object, clock)) or 0)
+		return outside(reader.drawn(object, rect), clip, turn ~= 0) == true
+	end
+	function reader.masks(region)
+		return maskPaints(solver, region, reader.drawn, function() return nil end)
+	end
+	return reader
+end
+
+-- FillPaint(env, solver, fill, bar, now, hovered) -> what a status bar's fill texture paints, as Scene.Build draws it,
+-- writing nothing to the stub objects: dropped, true where Scene.Build drops the shown fill before painting it, in its
+-- order (on a HIGHLIGHT layer unless hovered, at alpha 0 through its parents, or in a colour with no alpha); rect, the
 -- fill's rect in world units (Solver:barFill, nil where the bar's rect does not resolve); fraction, the filled share;
 -- vertex, its colour with the bar's (Scene.Vertex); and in the Radial render mode radial { fraction, start, finish,
 -- reverse }, the sector the page cuts from the whole rect, else texCoord, the share of the texture a linear fill shows,
 -- which a texture's own coordinates override.
-function Scene.FillPaint(env, solver, fill, bar, now)
+function Scene.FillPaint(env, solver, fill, bar, now, hovered)
 	local f = Scene.BarFraction(env, bar, now)
 	local paint = { rect = solver:barFill(fill, bar), fraction = round4(f), vertex = Scene.Vertex(env, fill, bar) }
-	paint.dropped = layerOf(fill, false) == nil or Scene.Alpha(fill, now) <= 0 or Scene.Drops(paint.vertex)
+	paint.dropped = layerOf(fill, hovered) == nil or Scene.Alpha(fill, now) <= 0 or Scene.Drops(paint.vertex)
 	if Scene.Radial(env, bar) then
 		-- The Radial render mode drives the texture's radial fill (SimpleStatusBarConstantsDocumentation.lua): offsets
 		-- are shares of a turn, 0 at the bottom, and the fill runs clockwise, anticlockwise when reversed
@@ -1361,9 +1465,7 @@ function Scene.Build(env, opts)
 	local hover = opts.hover or {}
 	local now = opts.time
 
-	local function toScreen(r)
-		return { round4(r[1] * k), round4((worldHeight - r[4]) * k), round4((r[3] - r[1]) * k), round4((r[4] - r[2]) * k) }
-	end
+	local toScreen = screenRect
 
 	-- The object's rect as its own and its ancestors' frame Scales draw it, in screen units.
 	local function drawnRect(object, rect)
@@ -1427,23 +1529,7 @@ function Scene.Build(env, opts)
 	end
 
 	local function masks(region)
-		if not region._masks or #region._masks == 0 or not solver:rect(region) then
-			return nil
-		end
-		local out = {}
-		for _, mask in ipairs(region._masks) do
-			local rect = solver:rect(mask)
-			if rect then
-				local path, wrapH = state(mask, "Texture")
-				out[#out + 1] = {
-					rect = drawnRect(mask, rect), file = resolve(path), path = type(path) == "string" and path or nil,
-					clampWhite = wrapH == "CLAMPTOWHITE" or nil,
-				}
-			else
-				logLine("mask unresolved: " .. describe(region))
-			end
-		end
-		return out
+		return maskPaints(solver, region, drawnRect, resolve, function(unplaced) logLine("mask unresolved: " .. describe(unplaced)) end)
 	end
 
 	-- A flat colour set after the file replaces it, as SetColorTexture does in the game; a file set after the
@@ -1724,8 +1810,7 @@ function Scene.Build(env, opts)
 		if not clip then
 			return true
 		end
-		local r = item.rect
-		if not item.turn and (r[1] + r[3] <= clip[1] or r[1] >= clip[1] + clip[3] or r[2] + r[4] <= clip[2] or r[2] >= clip[2] + clip[4]) then
+		if outside(item.rect, clip, item.turn) then
 			skipped.clipped = (skipped.clipped or 0) + 1
 			return false
 		end
@@ -1751,15 +1836,6 @@ function Scene.Build(env, opts)
 			return true
 		end
 		return takesWheel(frame) or (frame._parent ~= nil and takesWheel(frame._parent))
-	end
-
-	local function intersect(a, b)
-		if not a then
-			return b
-		end
-		local x0, y0 = math.max(a[1], b[1]), math.max(a[2], b[2])
-		local x1, y1 = math.min(a[1] + a[3], b[1] + b[3]), math.min(a[2] + a[4], b[2] + b[4])
-		return { x0, y0, math.max(0, x1 - x0), math.max(0, y1 - y0) }
 	end
 
 	local function walkFrame(frame, inheritedHidden, clip, scroll)

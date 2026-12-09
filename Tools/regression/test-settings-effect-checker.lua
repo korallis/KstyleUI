@@ -1,26 +1,6 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, an unnamed frame with no anchor or what is placed on it, a texture the addon laid with no anchor, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame the addon made, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, a texture whose file was cleared, a status bar the addon made with no bar texture or at its minimum, or any fill state of a bar whose fill does not draw (its timer included); a status bar reads as the renderer draws it (its fill's share, drawn rect, radial sector and colour, and a piece hung on the fill's edge); and certifies the same rows once they draw.
+-- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, a frame or texture with no anchor or what is placed on it, a piece a clipping ancestor cuts off, a piece at secret alpha 0, a mask on its own, a button whose only change is its state, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, a texture whose file was cleared, a status bar the addon made with no bar texture or at its minimum, or any fill state of a bar whose fill does not draw (its timer included); a status bar reads as the renderer draws it (its fill's share, drawn rect, radial sector and colour, and a piece hung on the fill's edge); and certifies the same rows once they draw.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
-
--- AddonMade(make, ...) -> make(...) called from a chunk named as an addon file, so the stub records the frame make
--- returns as the addon's (STUB_FRAME_ORIGINS, which the checker sets), as when the addon's own code makes it. make is a
--- wrapper the chunk calls as CreateFrame, as a test env's wrapper is called.
-local AddonMade = assert(loadstring("return function(CreateFrame, ...) local frame = CreateFrame(...) return frame end",
-	"@KstyleUI_Probe/Probe.lua"))()
--- AddonLaid(frame, ...) -> frame:CreateTexture(...) called from a chunk named as an addon file, so the stub records the
--- texture as the addon's, as when the addon's own code lays it.
-local AddonLaid = assert(loadstring("return function(frame, ...) local texture = frame:CreateTexture(...) return texture end",
-	"@KstyleUI_Probe/Probe.lua"))()
--- Wrapped(env) -> a wrapper around env.CreateFrame, and TailWrapped(env) one that tail-calls it: the stub looks past both.
-local function Wrapped(env)
-	return function(...)
-		local frame = env.CreateFrame(...)
-		return frame
-	end
-end
-local function TailWrapped(env)
-	return function(...) return env.CreateFrame(...) end
-end
 
 -- Drawn(dress) -> the resolved snapshot of a load with one box on screen and, when dress is given, an unnamed holder
 -- over it that dress(env, holder) fills.
@@ -30,7 +10,9 @@ local function Drawn(dress)
 	local box = env.CreateFrame("Frame", nil, K.Scale.Root())
 	box:SetSize(100, 100)
 	box:SetPoint("CENTER")
-	box:CreateTexture(nil, "ARTWORK"):SetColorTexture(0.2, 0.2, 0.2, 1)
+	local fill = box:CreateTexture(nil, "ARTWORK")
+	fill:SetAllPoints(box)
+	fill:SetColorTexture(0.2, 0.2, 0.2, 1)
 	if dress then
 		local holder = env.CreateFrame("Frame", nil, box)
 		holder:SetAllPoints(box)
@@ -48,7 +30,9 @@ end
 local function DrawingChild(env, holder)
 	local child = env.CreateFrame("Frame", nil, holder)
 	child:SetAllPoints(holder)
-	child:CreateTexture(nil, "ARTWORK"):SetColorTexture(1, 0, 0, 1)
+	local paint = child:CreateTexture(nil, "ARTWORK")
+	paint:SetAllPoints(child)
+	paint:SetColorTexture(1, 0, 0, 1)
 end
 
 local CASES = {
@@ -63,7 +47,11 @@ local CASES = {
 		holder:SetDrawLayerEnabled("ARTWORK", false)
 	end },
 	{ "a holder that only takes the mouse", false, function(_, holder) holder:EnableMouse(true) end },
-	{ "a holder that shows a texture", true, function(_, holder) holder:CreateTexture(nil, "ARTWORK"):SetColorTexture(1, 1, 1, 1) end },
+	{ "a holder that shows a texture", true, function(_, holder)
+		local paint = holder:CreateTexture(nil, "ARTWORK")
+		paint:SetAllPoints(holder)
+		paint:SetColorTexture(1, 1, 1, 1)
+	end },
 	{ "a holder with a cooldown that draws from its state", true, function(env, holder)
 		local cooldown = env.CreateFrame("Cooldown", nil, holder)
 		cooldown:SetAllPoints(holder)
@@ -107,6 +95,7 @@ if moved == 0 then problems[#problems + 1] = "a holder with a child that draws, 
 local function Text(width)
 	return function(_, holder)
 		local text = holder:CreateFontString(nil, "ARTWORK")
+		text:SetPoint("CENTER", holder, "CENTER")
 		text:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
 		text:SetText("Rail seat")
 		if width then text:SetWidth(width) end
@@ -115,6 +104,7 @@ end
 local function Tile(alpha)
 	return function(_, holder)
 		local tile = holder:CreateTexture(nil, "ARTWORK")
+		tile:SetAllPoints(holder)
 		tile:SetTexture("Interface\\Buttons\\WHITE8X8")
 		if alpha then tile:SetAlpha(alpha) end
 	end
@@ -141,10 +131,13 @@ local function Hung(x, colour, anchor)
 			base:SetSize(10, 10)
 			if anchor == "faded" then
 				base:SetAlpha(0)
-				base:CreateTexture(nil, "ARTWORK"):SetColorTexture(1, 1, 1, 1)
+				local paint = base:CreateTexture(nil, "ARTWORK")
+				paint:SetAllPoints(base)
+				paint:SetColorTexture(1, 1, 1, 1)
 			end
 		else
 			base = holder:CreateFontString(nil, "ARTWORK")
+			base:SetSize(40, 12)
 			base:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
 			base:SetText("")
 			base:SetTextColor(colour, colour, colour, 1)
@@ -175,31 +168,25 @@ local function Restarted(timer)
 	timer:Clear()
 	timer:SetCooldown(90, 30)
 end
--- Unplaced(made, tint) dresses a holder with an unnamed frame with no anchor that made(env, holder) makes, laid with a
--- texture in tint: the game draws it only when it stands in for a frame the game places.
-local function Unplaced(made, tint)
+-- Unplaced(tint) dresses a holder with a frame with no anchor, laid with a texture in tint: neither the game nor the
+-- renderer gives it a rect, so nothing on it draws.
+local function Unplaced(tint)
 	return function(env, holder)
-		local frame = made(env, holder)
+		local frame = env.CreateFrame("Frame", nil, holder)
 		frame:SetSize(20, 20)
 		local fill = frame:CreateTexture(nil, "ARTWORK")
 		fill:SetAllPoints(frame)
 		fill:SetColorTexture(tint, tint, tint, 1)
 	end
 end
-local function ByAddon(env, holder) return AddonMade(Wrapped(env), "Frame", nil, holder) end
-local function ByAddonTail(env, holder) return AddonMade(TailWrapped(env), "Frame", nil, holder) end
-local function ByEnv(env, holder) return env.CreateFrame("Frame", nil, holder) end
--- Stray(laid, tint) dresses a holder with a texture laid by laid(holder) and given no anchor of its own, in tint: the
--- game gives it no rect when the addon laid it, while one a test env lays stands in for a texture Blizzard's XML places.
-local function Stray(laid, tint)
+-- Stray(tint) dresses a holder with a texture given no anchor of its own, in tint: it has no rect, so it draws nothing.
+local function Stray(tint)
 	return function(_, holder)
-		local texture = laid(holder)
+		local texture = holder:CreateTexture(nil, "ARTWORK")
 		texture:SetSize(10, 10)
 		texture:SetColorTexture(tint, tint, tint, 1)
 	end
 end
-local function LaidByAddon(holder) return AddonLaid(holder, nil, "ARTWORK") end
-local function LaidByEnv(holder) return holder:CreateTexture(nil, "ARTWORK") end
 -- Masked(shown, path) dresses a holder with a texture, shown or hidden, under a mask drawn from path: a mask draws only
 -- through a shown texture it masks.
 local function Masked(shown, path)
@@ -253,7 +240,7 @@ end
 -- ("secret" for a secret 0), width wide: its fill draws while the value is above the minimum.
 local function Bar(value, width)
 	return function(env, holder)
-		local bar = AddonMade(Wrapped(env), "StatusBar", nil, holder)
+		local bar = env.CreateFrame("StatusBar", nil, holder)
 		bar:SetPoint("CENTER", holder, "CENTER")
 		bar:SetSize(width, 6)
 		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
@@ -266,7 +253,7 @@ end
 -- the fill draws, and the backing draws whatever the fill does.
 local function Faded(value, alpha, width, backed)
 	return function(env, holder)
-		local bar = AddonMade(Wrapped(env), "StatusBar", nil, holder)
+		local bar = env.CreateFrame("StatusBar", nil, holder)
 		bar:SetPoint("CENTER", holder, "CENTER")
 		bar:SetSize(width, 6)
 		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
@@ -292,7 +279,7 @@ end
 local function Timed(r)
 	return function(env, holder)
 		Clocked(env, 3)
-		local bar = AddonMade(Wrapped(env), "StatusBar", nil, holder)
+		local bar = env.CreateFrame("StatusBar", nil, holder)
 		bar:SetPoint("CENTER", holder, "CENTER")
 		bar:SetSize(40, 6)
 		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
@@ -306,7 +293,7 @@ end
 local function Ticking(alpha, seconds, direction)
 	return function(env, holder)
 		Clocked(env, 2)
-		local bar = AddonMade(Wrapped(env), "StatusBar", nil, holder)
+		local bar = env.CreateFrame("StatusBar", nil, holder)
 		bar:SetPoint("CENTER", holder, "CENTER")
 		bar:SetSize(40, 6)
 		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
@@ -335,13 +322,10 @@ local PAIRS = {
 	{ "a texture of secret width, its height alone changed", Sized("secret"), Sized(10), true },
 	{ "a texture never given a file, resized", Unfilled(20), Unfilled(10), true },
 	{ "a texture whose file was cleared, resized", Cleared(20), Cleared(10), false },
-	{ "a texture the addon laid with no anchor, recoloured", Stray(LaidByAddon, 0.5), Stray(LaidByAddon, 1), false },
-	{ "a texture a test env laid with no anchor, recoloured", Stray(LaidByEnv, 0.5), Stray(LaidByEnv, 1), true },
+	{ "a texture with no anchor, recoloured", Stray(0.5), Stray(1), false },
 	{ "a mask over a hidden texture, redrawn", Masked(false, "Dot.png"), Masked(false, "Ring.png"), false },
 	{ "a mask over a shown texture, redrawn", Masked(true, "Dot.png"), Masked(true, "Ring.png"), true },
-	{ "an unplaced frame the addon made, recoloured", Unplaced(ByAddon, 0.5), Unplaced(ByAddon, 1), false },
-	{ "an unplaced frame the addon made through a tail call, recoloured", Unplaced(ByAddonTail, 0.5), Unplaced(ByAddonTail, 1), false },
-	{ "an unanchored stand-in a test env made, recoloured", Unplaced(ByEnv, 0.5), Unplaced(ByEnv, 1), true },
+	{ "a frame with no anchor, recoloured", Unplaced(0.5), Unplaced(1), false },
 	{ "the countdown of a cooldown never set, in a larger font", Idle(Never, 20), Idle(Never, 12), false },
 	{ "the countdown of a cooldown set to duration 0, in a larger font", Idle(Zero, 20), Idle(Zero, 12), false },
 	{ "the countdown of a cooldown that has ended, in a larger font", Idle(Ended, 20), Idle(Ended, 12), false },
@@ -428,7 +412,11 @@ local function Probe(filled)
 		label:SetPoint("TOP", box, "TOP", 0, -4)
 		local holder = env.CreateFrame("Frame", nil, box)
 		holder:SetSize(40, 20)
-		if filled then holder:CreateTexture(nil, "ARTWORK"):SetColorTexture(1, 1, 1, 1) end
+		if filled then
+			local paint = holder:CreateTexture(nil, "ARTWORK")
+			paint:SetAllPoints(holder)
+			paint:SetColorTexture(1, 1, 1, 1)
+		end
 		local timer = env.CreateFrame("Cooldown", nil, box)
 		timer:SetAllPoints(box)
 		timer:SetCooldown(1, 30)
@@ -441,7 +429,7 @@ local function Probe(filled)
 		if not filled then shade:SetAlpha(0) end
 		local shaded = shade:CreateFontString(nil, "OVERLAY")
 		shaded:SetPoint("LEFT", shade, "LEFT", 4, 0)
-		local loose = AddonMade(Wrapped(env), "Frame", nil, box)
+		local loose = env.CreateFrame("Frame", nil, box)
 		local looseFill = loose:CreateTexture(nil, "ARTWORK")
 		looseFill:SetAllPoints(loose)
 		if filled then loose:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2) end
@@ -449,7 +437,7 @@ local function Probe(filled)
 		inner:SetAllPoints(loose)
 		local innerText = inner:CreateFontString(nil, "OVERLAY")
 		innerText:SetPoint("CENTER", inner, "CENTER")
-		local stray = AddonLaid(box, nil, "ARTWORK")
+		local stray = box:CreateTexture(nil, "ARTWORK")
 		if filled then stray:SetPoint("TOPRIGHT", box, "TOPRIGHT", -2, -2) end
 		stray:SetSize(10, 10)
 		local glass = env.CreateFrame("Frame", nil, box)
@@ -463,7 +451,7 @@ local function Probe(filled)
 		local veil = box:CreateMaskTexture()
 		veil:SetAllPoints(veiled)
 		veiled:AddMaskTexture(veil)
-		local plaque = AddonMade(Wrapped(env), "Frame", "KstyleUI_ProbePlaque", box)
+		local plaque = env.CreateFrame("Frame", "KstyleUI_ProbePlaque", box)
 		plaque:SetSize(30, 30)
 		if filled then plaque:CreateTexture(nil, "ARTWORK"):SetAllPoints(plaque) end
 		local pulse = env.CreateFrame("Frame", nil, box)
@@ -483,15 +471,15 @@ local function Probe(filled)
 		local flat = box:CreateTexture(nil, "ARTWORK")
 		flat:SetPoint("LEFT", box, "LEFT", 2, 0)
 		flat:SetSize(filled and 10 or 0, filled and 10 or 0)
-		local unfilled = AddonLaid(box, nil, "ARTWORK")
+		local unfilled = box:CreateTexture(nil, "ARTWORK")
 		unfilled:SetPoint("RIGHT", box, "RIGHT", -2, 0)
 		if filled then unfilled:SetColorTexture(1, 1, 1, 1) else unfilled:SetTexture(nil) end
-		local barless = AddonMade(Wrapped(env), "StatusBar", nil, box)
+		local barless = env.CreateFrame("StatusBar", nil, box)
 		barless:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -2, 2)
 		if filled then barless:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8") end
 		barless:SetMinMaxValues(0, 1)
 		barless:SetValue(0.5)
-		local drained = AddonMade(Wrapped(env), "StatusBar", nil, box)
+		local drained = env.CreateFrame("StatusBar", nil, box)
 		drained:SetPoint("BOTTOM", box, "BOTTOM", 0, 2)
 		drained:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
 		drained:SetMinMaxValues(0, 1)
@@ -573,8 +561,6 @@ end
 -- Each status bar case loads one bar the addon made, 100 wide and a quarter full, dresses it, writes once, and must read
 -- as changed exactly when the renderer draws something else (Tools/render/scene.lua): the fill's share, its drawn
 -- rect and its colour with the bar's applied, and a drawn piece anchored to the fill's edge, which moves with it.
-local AddonBar = assert(loadstring("return function(env) return env.CreateFrame('StatusBar', nil, env.UIParent) end",
-	"@KstyleUI_Probe/Probe.lua"))()
 local function Tint(alpha) return function(_, bar) bar:SetStatusBarColor(1, 1, 1, alpha) end end
 local function Longer(bar) bar:SetValue(0.75) end
 local function Cursor(alpha)
@@ -642,7 +628,7 @@ for _, resolved in ipairs({ false, true }) do
 		local env = W.New({ setup = function(e) e.SetCallLog(false) end })
 		Clocked(env, clock)
 		if resolved then Effect.Resolve(env) end
-		local bar = AddonBar(env)
+		local bar = env.CreateFrame("StatusBar", nil, env.UIParent)
 		bar:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 20, -20)
 		bar:SetSize(100, 8)
 		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
@@ -664,22 +650,23 @@ end
 -- as changed exactly where the renderer (Tools/render/scene.lua) draws something else: alpha revealed where secret,
 -- nothing it cannot place, nothing a clipping ancestor cuts off, a mask only through the texture it masks, and a
 -- widget's own state only where the renderer draws it (a cooldown's swipe, an edit box's text).
-local function Tile(holder, x)
+local function Patch(holder, x)
 	local tile = holder:CreateTexture(nil, "ARTWORK")
 	tile:SetPoint("TOPLEFT", holder, "TOPLEFT", x or 2, -2)
 	tile:SetSize(10, 10)
 	tile:SetColorTexture(1, 1, 1, 1)
 	return tile
 end
-local function Recolour(texture) texture:SetColorTexture(0.5, 1, 1, 1) end
-local function Faded(alpha)
+local function Retint(texture) texture:SetColorTexture(0.5, 1, 1, 1) end
+local function Resize(texture) texture:SetSize(14, 14) end
+local function Transparent(alpha)
 	return function(env, box)
-		local tile = Tile(box)
+		local tile = Patch(box)
 		tile:SetAlpha(env.Secret(alpha))
 		return tile
 	end
 end
-local function Hung(anchored)
+local function OnFrame(anchored)
 	return function(env, box)
 		local frame = env.CreateFrame("Frame", "EffectProbeHung", box)
 		frame:SetSize(20, 20)
@@ -696,11 +683,11 @@ local function Clipped(x)
 		window:SetPoint("TOPLEFT", box, "TOPLEFT")
 		window:SetSize(20, 20)
 		window:SetClipsChildren(true)
-		return Tile(window, x)
+		return Patch(window, x)
 	end
 end
-local function Masked(env, box)
-	local tile = Tile(box)
+local function MaskOver(env, box)
+	local tile = Patch(box)
 	local mask = box:CreateMaskTexture()
 	mask:SetAllPoints(tile)
 	mask:SetTexture("Dot.png")
@@ -722,14 +709,14 @@ local function EditBox(env, box)
 	return edit
 end
 local FOLDS = {
-	{ "a texture at secret alpha 0, recoloured", Faded(0), Recolour, false },
-	{ "a texture at secret alpha 1, recoloured", Faded(1), Recolour, true },
-	{ "a texture on a named frame the renderer cannot place, recoloured", Hung(false), Recolour, false },
-	{ "a texture on a placed named frame, recoloured", Hung(true), Recolour, true },
-	{ "a texture outside its clipping parent, recoloured", Clipped(100), Recolour, false },
-	{ "a texture inside its clipping parent, recoloured", Clipped(2), Recolour, true },
-	{ "a mask over a shown texture, its vertex colour changed", Masked, function(mask) mask:SetVertexColor(1, 0, 0, 1) end, false },
-	{ "a mask over a shown texture, its file changed", Masked, function(mask) mask:SetTexture("Ring.png") end, true },
+	{ "a texture at secret alpha 0, resized", Transparent(0), Resize, false },
+	{ "a texture at secret alpha 1, resized", Transparent(1), Resize, true },
+	{ "a texture on a named frame the renderer cannot place, recoloured", OnFrame(false), Retint, false },
+	{ "a texture on a placed named frame, recoloured", OnFrame(true), Retint, true },
+	{ "a texture outside its clipping parent, recoloured", Clipped(100), Retint, false },
+	{ "a texture inside its clipping parent, recoloured", Clipped(2), Retint, true },
+	{ "a mask over a shown texture, its vertex colour changed", MaskOver, function(mask) mask:SetVertexColor(1, 0, 0, 1) end, false },
+	{ "a mask over a shown texture, its file changed", MaskOver, function(mask) mask:SetTexture("Ring.png") end, true },
 	{ "a button with nothing drawn, its state changed", Button, function(button) button:SetButtonState("PUSHED") end, false },
 	{ "an edit box, its text changed", EditBox, function(edit) edit:SetText("Probe") end, true },
 }

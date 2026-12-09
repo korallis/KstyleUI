@@ -1098,24 +1098,6 @@ function Object:CanBeAccessedInContext() return not denied(self) end
 
 local ObjectMeta = {}
 
--- madeByAddon(makers) -> true when the code that asked for a frame or region is the addon's: the first caller up the
--- stack that was not itself called by one of makers' names nor lost to a tail call comes from a Core/ or KstyleUI_
--- file. A frame skips callers called as CreateFrame (a test env's wrapper that passes the call on); a region skips only
--- callers called as its own maker, so a texture a test env's CreateFrame wrapper lays into a template is the env's. A
--- frame or region a stub or test env makes stands in for one the game, Blizzard's XML or a module the test leaves out
--- places. Only STUB_FRAME_ORIGINS asks, as the settings checker does: it walks the stack.
-local FRAME_MAKERS = { CreateFrame = true }
-local REGION_MAKERS = { CreateTexture = true, CreateFontString = true, CreateMaskTexture = true, CreateLine = true }
-local function madeByAddon(makers)
-	local level = 3
-	local info = debug.getinfo(level, "Sn")
-	while info and (makers[info.name] or info.what == "tail") do
-		level = level + 1
-		info = debug.getinfo(level, "Sn")
-	end
-	local source = info and info.source or ""
-	return source:find("^@Core/") ~= nil or source:find("^@KstyleUI_") ~= nil
-end
 -- GetSourceLocation answers where the object was made, as the client does (SimpleScriptRegionAPIDocumentation.lua:294,
 -- a string that is never nil): the file and line of the first caller outside the stub. A test's stand-in for a Blizzard
 -- frame answers its fixture's file, which, like Blizzard's own, names no other addon. The answer lives beside the object,
@@ -1452,9 +1434,6 @@ local function genericMethod(key)
 				templateFont(child, c)
 			end
 			if REGIONS[childType] then
-				if rawget(_G, "STUB_FRAME_ORIGINS") then
-					child._madeByAddon = madeByAddon(REGION_MAKERS)
-				end
 				self._regions[#self._regions + 1] = child
 				if type(b) == "string" then
 					child._state.DrawLayer = pack(b, d or 0)
@@ -2013,9 +1992,6 @@ function Stubs.NewEnv(opts)
 	function env.CreateFrame(frameType, name, parent, template)
 		local frame = newObject(env, frameType, name, parent)
 		frame._template = template
-		if rawget(_G, "STUB_FRAME_ORIGINS") then
-			frame._madeByAddon = madeByAddon(FRAME_MAKERS)
-		end
 		if parent then
 			parent._kids[#parent._kids + 1] = frame
 		end

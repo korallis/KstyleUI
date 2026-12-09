@@ -26,7 +26,6 @@
 -- value written to it may change the screen. A row that hides where its value still acts fails it, not Judge.
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 local Scene = dofile("Tools/render/scene.lua")
-rawset(_G, "STUB_FRAME_ORIGINS", true)
 
 local Effect = {}
 
@@ -108,47 +107,47 @@ local function Animations(env, object, labels)
 end
 
 -- Every read keeps only what the game draws, so a write that changes only something that draws nothing is dead. One
--- predicate decides every credit (Snapshot's Seen, Shows, Paints and Draws): a region draws when it is seen and not
--- blank, numberless, empty or an empty mask; a frame gets a line when it is seen and it paints, one of its regions draws, or
--- a shown child frame draws. Seen means shown through its parents, placed, and not unseen:
+-- predicate decides every credit (Snapshot's Seen, Shows, Paints and Draws), and where the renderer decides the same
+-- question it is the renderer's own decision (Tools/render/scene.lua Scene.Reader and Scene.FillPaint, with caches of
+-- their own, never Scene.Build): a region draws when it is seen and not blank, numberless or empty; a frame gets a line
+-- when it is seen and it paints, one of its regions draws, or a shown child frame draws. Seen means:
+--   shown through its parents;
+--   placed: the renderer's rect solver places it, so a frame or region with no anchor, and whatever is anchored only to
+--     one, draws nothing, as the game gives it no rect. A cooldown's countdown string is placed where its cooldown is,
+--     since the cooldown writes its text;
+--   seen: its alpha through its parents is above 0 as the renderer reads it (a secret alpha revealed, alpha animations
+--     applied, colour and vertex alpha included), so a fully transparent texture does not make its holder drawn;
+--   not clipped: no ancestor that clips its children (SetClipsChildren) cuts it off wholly, as the renderer drops it.
+-- And beyond seen:
 --   blank: a font string that holds no text (none given, or nil or "" last, plainly or once formatted), whatever its
 --     font, size or place, reads as the nothing it draws; a cooldown's countdown is blank while the cooldown does not run
 --     (never set, cleared, set to duration 0 or ended), since the cooldown fills it only while it runs;
 --   empty: a frame that paints nothing itself, with no region that draws and no shown child frame that draws, is left
 --     out, whatever it holds besides: a box kept only to size a backdrop that is now hidden or transparent, a holder a
 --     layout keeps shown and emptied for its next use (its ID, stacking and clipping kept), a frame that only takes the
---     mouse or only holds an animation. A frame paints itself only as a running cooldown, as a stand-in a stub or test
---     env named for one of Blizzard's frames, or as a widget type other than a plain Frame whose setters hold what it
---     draws (a status bar's fill, a button's text, an edit box's text); an empty frame the addon named paints nothing;
---   unseen: a frame or region at alpha 0, or under one at alpha 0 with nothing between that ignores its parent's alpha,
---     by SetAlpha or a colour or vertex alpha of 0, is left out and credits nothing: a fully transparent texture does
---     not make its holder drawn;
---   bars: a status bar's fill reads as the renderer paints it (Tools/render/scene.lua Scene.FillPaint): its drawn rect,
---     its share (value over range, or a timer at the stub's clock), its colour with the bar's applied, and its radial
---     sector or texture coordinates. The fill draws, in the renderer's order, while it lays by the region rules,
---     Scene.FillPaint does not drop it (its layer, its alpha through its parents, its colour's alpha), its offsets
---     leave a sector, and its share covers something: its rect has area and a radial share is above 0. A secret value,
---     range or timer bypasses only the share, which the secret hides. While it draws, the bar's line holds that paint, never the setters behind it; while it does not,
---     nothing of the fill. Either way the bar's own setter state is cut to what changes how its other regions draw (BACKING_STATE),
---     and those regions, such as a backing, draw by the region rules. A fill a drawn piece hangs from keeps its drawn
---     rect on its place line, so a cursor on its edge records the move. A bar the addon made with no fill texture
---     paints nothing;
+--     mouse or only holds an animation, a button whose only change is its state. A frame paints itself only where the
+--     renderer draws it: a cooldown's swipe while it runs, a status bar's fill, an edit box's own text;
+--   bars: a status bar's fill reads as the renderer paints it (Scene.FillPaint): its drawn rect, its share (value over
+--     range, or a timer at the stub's clock), its colour with the bar's applied, and its radial sector or texture
+--     coordinates. The fill draws, in the renderer's order, while it lays by the region rules, Scene.FillPaint does not
+--     drop it (its alpha through its parents, its colour's alpha), its offsets leave a sector, and its share covers
+--     something: its rect has area and a radial share is above 0. A secret value, range or timer bypasses only the share,
+--     which the secret hides. While it draws, the bar's line holds that paint, never the setters behind it; while it does
+--     not, nothing of the fill. Either way the bar's own setter state is cut to what changes how its other regions draw
+--     (BACKING_STATE), and those regions, such as a backing, draw by the region rules. A fill a drawn piece hangs from
+--     keeps its drawn rect on its place line, so a cursor on its edge records the move;
 --   empty regions: a font string whose text colour alpha is 0, a texture sized 0 wide or 0 high where its anchors do
 --     not span that edge pair, and a texture whose file or atlas was cleared with no colour draw nothing (Empty); a
 --     secret alpha, size or file reads as drawn;
---   unplaced: a frame or region the game gives no rect is left out: an unnamed frame the addon made and never
---     anchored, such as an event frame made on first use, a texture or text the addon laid and never anchored, and
---     whatever is anchored to one of them, its parent included where an anchor names no frame, so a texture or text
---     laid on such a frame, or on a child frame laid over it, draws nothing whatever its colour or font. A named frame
---     with no anchor stays, and so does a frame or region a stub or test env made: they stand in for what the game
---     places without a Lua anchor (Blizzard's XML, a template's textures, nameplates, aura buttons);
---   masks: a mask texture draws nothing of its own, only through a texture it masks (AddMaskTexture) that draws, so a
---     mask over hidden or transparent textures reads as nothing;
+--   masks: a mask texture gets no line of its own; a texture it masks carries the renderer's mask list (each mask's
+--     drawn rect, file path and clamp), so a mask counts only through what it cuts from a texture that draws;
 --   numbers: a cooldown's countdown font string (GetCountdownFontString) is left out while the cooldown hides its
 --     numbers (SetHideCountdownNumbers(true)): the game draws no numbers then, whatever their font;
 --   hung: lines name an anchor by its path, not its place, so any piece left out above that something drawn hangs
 --     from, directly or through other anchors, keeps a line of where it sits (its scale, size and anchors) and nothing
 --     else: moving it moves what hangs from it, while its colour, font or alpha draws nothing.
+-- Two differences from the renderer are deliberate (Tools/regression/README.md, The settings checker): a HIGHLIGHT
+-- layer counts as drawn, and a cleared texture or a missing file counts as nothing drawn.
 -- A load booted for a spec with resolved = true also reads two loads that the game draws alike as alike, where the
 -- stub keeps more than the game shows:
 --   anchors: an omitted offset is 0 and an omitted relative point is the point itself, so SetPoint("TOP", f, "TOP")
@@ -232,58 +231,30 @@ local function Runs(env, cooldown)
 	return start + duration > now
 end
 
--- Blank(env, frame, region) -> true for a font string that shows no text: never given any, or last given nil or "",
--- plainly or once formatted. Text that holds a secret is drawn: the game shows it, it only hides it from Lua. A
--- cooldown's countdown font string is blank exactly while the cooldown does not run: the cooldown writes its numbers,
--- not SetText, and only while it runs.
-local function Blank(env, frame, region)
-	if region._type ~= "FontString" then return false end
-	if rawget(frame, "_countdown") == region then return not Runs(env, frame) end
-	local text = rawget(region, "_lastText")
+-- Unwritten(env, object) -> true for a font string or edit box that shows no text: never given any, or last given nil or
+-- "", plainly or once formatted. Text that holds a secret is drawn: the game shows it, it only hides it from Lua.
+local function Unwritten(env, object)
+	local text = rawget(object, "_lastText")
 	if not text then return true end
 	for i = 1, text.n do
 		if env.issecretvalue(text[i]) then return false end
 	end
 	if text[1] == nil then return true end
-	if text ~= region._state.FormattedText then return tostring(text[1]) == "" end
+	if text ~= object._state.FormattedText then return tostring(text[1]) == "" end
 	local ok, shown = pcall(format, unpack(text, 1, text.n))
 	return ok and shown == ""
 end
 
-local REGION_TYPES = { Texture = true, FontString = true, MaskTexture = true, Line = true }
-
--- Placed(object, memo) -> true when the game gives the object a rect: each of its anchors names a frame that has one,
--- its parent where the anchor names none, and a frame named by a string is one of the game's. A frame with no anchor
--- has none when the addon made it unnamed (the stub's _madeByAddon); one a stub or test env made stands in for a frame
--- the game places without a Lua anchor (a nameplate, an aura button, Blizzard's XML, a module the test leaves out),
--- and so does a named one. A region with no anchor has none when the addon laid it (the stub's _madeByAddon), and
--- takes its frame's when a stub or test env laid it, as Blizzard's XML places a template's textures. memo holds the answers of one snapshot; a loop
--- of anchors reads as placed.
-local function Placed(object, memo)
-	local known = memo[object]
-	if known ~= nil then return known end
-	memo[object] = true
-	local placed
-	if #object._points == 0 then
-		local parent = object._parent
-		if REGION_TYPES[object._type] then
-			placed = not rawget(object, "_madeByAddon") and (not parent or Placed(parent, memo))
-		else
-			placed = object:GetName() ~= nil or not rawget(object, "_madeByAddon")
-		end
-	else
-		placed = true
-		for _, point in ipairs(object._points) do
-			local to = point[2]
-			if type(to) ~= "table" and type(to) ~= "string" then to = object._parent end
-			if type(to) == "table" then placed = placed and Placed(to, memo) end
-		end
-	end
-	memo[object] = placed
-	return placed
+-- Blank(env, frame, region) -> true for a font string that shows no text (Unwritten). A cooldown's countdown font string
+-- is blank exactly while the cooldown does not run: the cooldown writes its numbers, not SetText, and only while it runs.
+local function Blank(env, frame, region)
+	if region._type ~= "FontString" then return false end
+	if rawget(frame, "_countdown") == region then return not Runs(env, frame) end
+	return Unwritten(env, region)
 end
 
--- Zero(env, value) -> true for a plain 0; a secret reads as drawn, as the game draws it.
+local REGION_TYPES = { Texture = true, FontString = true, MaskTexture = true, Line = true }
+
 local function Zero(env, value)
 	return type(value) == "number" and not env.issecretvalue(value) and value == 0
 end
@@ -311,15 +282,6 @@ local function Secretly(env, bar)
 		for _, value in ipairs(bar._state[field] or {}) do
 			if env.issecretvalue(value) then return true end
 		end
-	end
-	return false
-end
-
-local function Unseen(object)
-	while object do
-		if rawget(object, "_alpha") == 0 then return true end
-		if rawget(object, "_ignoreParentAlpha") then return false end
-		object = object._parent
 	end
 	return false
 end
@@ -373,22 +335,24 @@ function Effect.Snapshot(env, observe)
 		lines[line] = (lines[line] or 0) + 1
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
-	local children, placed, masked, contains = Children(env), {}, {}, {}
-	for _, frame in ipairs(env._frames) do
-		for _, region in ipairs(frame._regions) do
-			for _, mask in ipairs(rawget(region, "_masks") or {}) do
-				masked[mask] = masked[mask] or {}
-				masked[mask][#masked[mask] + 1] = region
-			end
-		end
-	end
+	local children, contains, reader = Children(env), {}, Scene.Reader(env)
 	local function Visible(object)
 		if REGION_TYPES[object._type] then return object._shown == true and object._parent:IsVisible() end
 		return object:IsVisible()
 	end
-	-- Seen(object) -> shown through its parents, given a rect, and not at alpha 0 itself or through its parents.
+	-- Seen(object) -> the renderer draws the object at all (Tools/render/scene.lua Scene.Reader): it is shown through
+	-- its parents, the renderer places it, its alpha through its parents is above 0 (a secret revealed, alpha
+	-- animations applied), and no clipping ancestor cuts it off.
+	-- A cooldown's countdown font string is placed where its cooldown is: the cooldown writes its numbers, so the
+	-- renderer sizes the string from text Scene.Build writes there first, which a reader must not write; whether the
+	-- numbers draw stays with Blank and Numberless.
+	local function Placed(object)
+		local owner = object._parent
+		if owner and rawget(owner, "_countdown") == object then return reader.rect(owner) ~= nil end
+		return reader.rect(object) ~= nil
+	end
 	local function Seen(object)
-		return Visible(object) and Placed(object, placed) and not Unseen(object)
+		return Visible(object) and Placed(object) and reader.alpha(object) > 0 and not reader.cut(object)
 	end
 	-- Lays(region) -> the region is seen and draws by the region rules: not blank, numberless or empty.
 	local function Lays(region)
@@ -396,13 +360,13 @@ function Effect.Snapshot(env, observe)
 		local frame = region._parent
 		return not (Blank(env, frame, region) or Numberless(frame, region) or Empty(env, region))
 	end
-	local solver, paints, fills = nil, {}, {}
+	local paints, fills = {}, {}
 	-- Paint(bar) -> what the renderer paints for a status bar's fill (Tools/render/scene.lua Scene.FillPaint): its rect,
-	-- share, colour with the bar's, and its radial sector or texture coordinates, worked out once per snapshot.
+	-- share, colour with the bar's, and its radial sector or texture coordinates, worked out once per snapshot. A fill on
+	-- a HIGHLIGHT layer counts as hovered: the game shows it on hover.
 	local function Paint(bar)
 		if not paints[bar] then
-			solver = solver or Scene.RectSolver(env)
-			paints[bar] = Scene.FillPaint(env, solver, bar._barTexture, bar)
+			paints[bar] = Scene.FillPaint(env, reader.solver, bar._barTexture, bar, nil, true)
 		end
 		return paints[bar]
 	end
@@ -441,28 +405,19 @@ function Effect.Snapshot(env, observe)
 	-- Shows(region) -> the region draws: a status bar's fill while Fill reads it, a mask only through a texture it
 	-- masks that draws, and any other region while it lays.
 	local function Shows(region)
-		if region._type == "MaskTexture" then
-			if not Seen(region) then return false end
-			for _, texture in ipairs(masked[region] or {}) do
-				if Shows(texture) then return true end
-			end
-			return false
-		end
+		if region._type == "MaskTexture" then return false end
 		local frame = region._parent
 		if rawget(frame, "_barTexture") == region then return Fill(frame) ~= nil end
 		return Lays(region)
 	end
-	-- Paints(frame) -> the frame draws from its own state: a cooldown while it runs, a status bar the addon made while
-	-- it is filled, a stand-in a stub or test env named for one of Blizzard's frames, and any other widget type than a
-	-- plain Frame whose setters hold what it draws (a stand-in status bar's fill, a button's text, an edit box's text).
+	-- Paints(frame) -> the frame draws from its own state, as only these do in the renderer: a cooldown's swipe while it
+	-- runs, a status bar's fill while Fill reads it, and an edit box's own text. A frame of any other type, named or
+	-- not, draws only through its regions and child frames.
 	local function Paints(frame)
 		if frame._type == "Cooldown" then return Runs(env, frame) end
-		if frame._type == "StatusBar" then
-			if rawget(frame, "_barTexture") then return Fill(frame) ~= nil end
-			if rawget(frame, "_madeByAddon") then return false end
-		end
-		if frame:GetName() ~= nil and not rawget(frame, "_madeByAddon") then return true end
-		return frame._type ~= "Frame" and StateText(env, frame._state, labels, ALPHA_SETTERS) ~= ""
+		if frame._type == "StatusBar" then return rawget(frame, "_barTexture") ~= nil and Fill(frame) ~= nil end
+		if frame._type == "EditBox" then return not Unwritten(env, frame) end
+		return false
 	end
 	-- Draws(frame) -> something in the frame draws: the frame itself, seen, paints, or one of its regions shows, or a
 	-- shown child frame draws.
@@ -488,8 +443,9 @@ function Effect.Snapshot(env, observe)
 	end
 	local function Lined(object)
 		lined[object] = true
-		local filled = rawget(object, "_barTexture") ~= nil
-		add(Line(env, object, labels, false, filled, filled and Fill(object) or nil))
+		local filled, masks = rawget(object, "_barTexture") ~= nil, rawget(object, "_masks")
+		local extra = filled and Fill(object) or masks and #masks > 0 and "masks=" .. Value(env, reader.masks(object), labels, 1) or nil
+		add(Line(env, object, labels, false, filled, extra))
 		Hang(object)
 	end
 	for _, frame in ipairs(env._frames) do

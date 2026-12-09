@@ -360,6 +360,15 @@ Each `test-*.lua` file is one test. The other files are shared by the tests:
 | `render_birg_lib.lua` | The Birg reference scene's acceptance for the `test-render-scenes-reference-birg*.lua` files: the reference fight drawn under Medallions with Birg's settings bundle worn, strict and in place. |
 | `fixtures/` | Inputs for the tests. luacheck skips this folder. |
 
+## The settings checker
+
+`settings_effect_lib.lua` judges whether a settings row changes what the player sees (`Effect.Judge`, `Effect.Inert`, `Effect.Exact`). Its rules are in the file's header and are pinned by `test-settings-effect-checker.lua`. Where the renderer (`Tools/render/scene.lua`) decides whether something draws, the checker uses that decision, through `Scene.Reader` and `Scene.FillPaint`, never `Scene.Build`. That covers alpha (a secret revealed, alpha animations), placement, clipping, masks, status bar fills and what a widget draws by itself.
+
+Two differences from the renderer are deliberate:
+
+- **A HIGHLIGHT layer counts as drawn.** The renderer draws a HIGHLIGHT region only for a frame the scene says is hovered. The game shows it whenever the pointer is over the frame, so a setting that changes it acts.
+- **A cleared texture or a missing file counts as nothing drawn.** The game draws nothing there. The renderer's grey box is only an aid that shows where art is missing from a render.
+
 ## Taint scan
 
 `test-taint-scan.lua` scans every TOC-loaded Lua file outside `Libs/`. Each finding has a kind, a call, and a line.
