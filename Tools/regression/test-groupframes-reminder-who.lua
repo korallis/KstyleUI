@@ -262,5 +262,73 @@ do
 	assert(counts.n > 0, "positive control: switched on, the reminders read")
 	noErrors(env, K)
 end
+collectgarbage()
 
-print("ok groupframes reminder who: every choice of every buff in party and raid on Birg and Frames, defaults, no tank, Emma's tank and role change, secret roles, the preview, off")
+-- Draw on first show (AGENTS.md): every tile is laid out while hidden, so a member who becomes eligible later, here a damage
+-- dealer made tank with Thorns on Tanks, must draw its spell icon when the tile shows. Quiet mode is off, so the stub tracks a
+-- texture anchored while hidden (stubs/wow.lua IsRectValid); the hidden tile's invalid icon is the positive control.
+for _, style in ipairs(STYLES) do
+	local env, K, ns = G.New({ setup = H.setup })
+	G.SetRoster(env, "party", DeepCopy({ Member("Thaldren", "WARRIOR", "TANK", true), Member("Mirelle", "PRIEST", "HEALER"),
+		Member("Vexa", "ROGUE", "DAMAGER", true) }), You())
+	K.Modules.Enable(MODULE)
+	env.RunTimers()
+	if style == "Frames" then
+		K.Options.Write("HudStyle", "style", "frames")
+		env.RunTimers()
+	else
+		write(env, K, "party.line", true)
+	end
+	Know(env, { THORNS })
+	write(env, K, "reminders.thornsWho", "TANK")
+	write(env, K, "reminders.place", "TOPRIGHT")
+	local tank, vexa = H.frame(ns, "party1"), H.frame(ns, "party3")
+	eq(shown(tank) and tank.reminder.tile.icon:IsRectValid(), true, style .. ": the tank's Thorns icon draws once placed")
+	eq(shown(vexa), false, style .. ": no Thorns tile on the rogue")
+	eq(vexa.reminder.tile.icon:IsRectValid(), false, style .. ": positive control, the rogue's hidden icon was anchored while hidden")
+	env._roster.units.party1.role, env._roster.units.party3.role = "DAMAGER", "TANK"
+	env.FireEvent("PLAYER_ROLES_ASSIGNED")
+	eq(shown(vexa), true, style .. ": the rogue made tank shows Thorns")
+	eq(vexa.reminder.tile.icon:IsRectValid(), true, style .. ": and its Thorns icon draws (IsRectValid), laid out again as the tile shows")
+	noErrors(env, K)
+	collectgarbage()
+end
+
+-- A choice is read only by the reminders' decision, so writing one lays nothing out: no secure header attribute, no tile layout and
+-- no aura event registration, with Missing buffs on or off; on, the tiles still follow it. Missing buff size, a layout setting,
+-- is the positive control that the counts see a layout pass.
+do
+	local env, K, ns = Boot("party", "Birg", PARTY)
+	Know(env, { THORNS })
+	local header, sets, registers = ns.Headers.party, 0, 0
+	local set = header.SetAttribute
+	header.SetAttribute = function(self, ...)
+		sets = sets + 1
+		return set(self, ...)
+	end
+	ns.Unit.ForEach(function(f)
+		local register = f.RegisterUnitEvent
+		f.RegisterUnitEvent = function(self, ...)
+			registers = registers + 1
+			return register(self, ...)
+		end
+	end)
+	local function Layout(key, value)
+		sets, registers = 0, 0
+		write(env, K, key, value)
+		return sets, registers
+	end
+	local headerSets, auraRegisters = Layout("reminders.size", 16)
+	assert(headerSets > 0 and auraRegisters > 0, "positive control: Missing buff size lays out the headers and the tiles, got " .. headerSets .. " and " .. auraRegisters)
+	headerSets, auraRegisters = Layout("reminders.thornsWho", "TANK")
+	eq(headerSets .. " " .. auraRegisters, "0 0", "party header attributes set and aura events registered by a Who needs it write, Missing buffs on")
+	eq(Showing(env, ns, THORNS), "Thaldren", "the tiles follow the choice")
+	write(env, K, "reminders.place", "NONE")
+	headerSets, auraRegisters = Layout("reminders.thornsWho", "EVERYONE")
+	eq(headerSets .. " " .. auraRegisters, "0 0", "party header attributes set and aura events registered by a Who needs it write, Missing buffs off")
+	write(env, K, "reminders.place", "TOPRIGHT")
+	eq(Showing(env, ns, THORNS), PARTY_NEEDS.EVERYONE, "the choice written while off applies once on")
+	noErrors(env, K)
+end
+
+print("ok groupframes reminder who: every choice of every buff in party and raid on Birg and Frames, defaults, no tank, Emma's tank and role change, secret roles, the preview, off, first show, a choice write lays nothing out")
