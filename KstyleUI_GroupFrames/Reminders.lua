@@ -28,6 +28,7 @@ local OWNER, RESTRICTION = Settings.MODULE .. ":reminders", "ADDON_RESTRICTION_S
 local known
 local hasTank
 local frozen, watching = false, false
+local readable, forgetting = {}, false
 local OnRestriction
 
 local function Frozen()
@@ -65,15 +66,39 @@ local function Known()
 	return known
 end
 
-local function Has(unit, entry)
-	local api, secrets = C_UnitAuras, C_Secrets
-	if not (entry.names and api and type(api.GetAuraDataBySpellName) == "function" and secrets and type(secrets.ShouldSpellAuraBeSecret) == "function") then return nil end
+local function Forget()
+	forgetting = false
+	for entry in pairs(readable) do readable[entry] = nil end
+end
+
+local function RanksReadable(secrets, entry)
 	for _, ranks in ipairs(entry.buff.spells) do
 		for _, id in ipairs(ranks) do
 			local ok, secret = pcall(secrets.ShouldSpellAuraBeSecret, id)
-			if not ok or Plain(secret, "boolean") ~= false then return nil end
+			if not ok or Plain(secret, "boolean") ~= false then return false end
 		end
 	end
+	return true
+end
+
+local function Readable(secrets, entry)
+	local answer = readable[entry]
+	if answer ~= nil then return answer end
+	answer = RanksReadable(secrets, entry)
+	if C_Timer and C_Timer.After then
+		readable[entry] = answer
+		if not forgetting then
+			forgetting = true
+			C_Timer.After(0, Forget)
+		end
+	end
+	return answer
+end
+
+local function Has(unit, entry)
+	local api, secrets = C_UnitAuras, C_Secrets
+	if not (entry.names and api and type(api.GetAuraDataBySpellName) == "function" and secrets and type(secrets.ShouldSpellAuraBeSecret) == "function") then return nil end
+	if not Readable(secrets, entry) then return nil end
 	for _, name in ipairs(entry.names) do
 		local ok, aura = pcall(api.GetAuraDataBySpellName, unit, name, FILTER)
 		if not ok or issecretvalue(aura) then return nil end
@@ -215,6 +240,7 @@ Style.painters[#Style.painters + 1] = PaintSample
 
 local function All()
 	hasTank = nil
+	Forget()
 	if Settings.current.reminders.place == "NONE" or not Frames.Active() then return end
 	Unit.ForEach(Show)
 end
@@ -226,6 +252,7 @@ local function Thaw()
 end
 
 OnRestriction = function(_, _, state)
+	Forget()
 	local states = Enum and Enum.AddOnRestrictionState
 	if states and Plain(state, "number") == states.Activating and C_Timer and C_Timer.After then
 		C_Timer.After(0, Thaw)

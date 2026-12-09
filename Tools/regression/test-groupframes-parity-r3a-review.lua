@@ -57,9 +57,10 @@ do
 	env.FireEvent("UNIT_HEALTH", "party1")
 	assert(shown(tank), "and returns on revival")
 
+	env.RunTimers()
 	env.C_Secrets.ShouldSpellAuraBeSecret = function(id) return id == 1243 end
 	env.FireEvent("UNIT_AURA", "party1")
-	assert(not shown(tank), "a buff whose aura is secret is unknown, not missing")
+	assert(not shown(tank), "a buff whose aura is secret on a later frame is unknown, not missing")
 	env.C_Secrets.ShouldSpellAuraBeSecret = nil
 	env.FireEvent("UNIT_AURA", "party1")
 	assert(not shown(tank), "without the per-spell check nothing is known")
