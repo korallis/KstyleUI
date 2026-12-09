@@ -1,4 +1,4 @@
--- test-groupframes-reminder-ranks.lua: missing buffs count every rank Forever trains (DC-20261209-1): a player who knows any one rank of a buff, the top ranks alone included, sees it on each member who lacks it, on Birg's thin-line party rows and on the Frames style; a secret answer for any rank hides it, nothing secret is compared, aura reads stop from a restriction until a restriction-change event finds them readable, each rank's secrecy is asked once a frame, and with Missing buffs off nothing asks the spellbook or the auras or listens for the restriction.
+-- test-groupframes-reminder-ranks.lua: missing buffs count every rank Forever trains (DC-20261209-1): a player who knows any one rank of a buff, the top ranks alone included, sees it on each member who lacks it, on Birg's thin-line party rows and on the Frames style; a secret answer for any rank hides it, nothing secret is compared, aura reads open only on a plain false from ShouldAurasBeSecret (a missing predicate or a nil answer keeps them shut) and stop from a restriction until a restriction-change event finds them readable, a secret UNIT_AURA payload is never indexed, the restriction watcher follows the setting at once even in combat, each rank's secrecy is asked once a frame, and with Missing buffs off nothing asks the spellbook or the auras or listens for the restriction.
 local H = dofile("Tools/regression/groupframes_r3a.lua")
 local G, MODULE = H.G, H.MODULE
 local write, frame, shown, icon, noErrors = H.write, H.frame, H.shown, H.icon, H.noErrors
@@ -68,9 +68,7 @@ local function Spell(f)
 	return shown(f) and NAMES[icon(f) - 100000] or nil
 end
 
--- ADDON_RESTRICTION_STATE_CHANGED's payload, as Forever documents it at the pinned commit (RestrictedActionsDocumentation.lua
--- lines 97 to 106; RestrictedActionsConstantsDocumentation.lua lines 13 to 15 and 26 to 27).
-local STATE, COMBAT, ENCOUNTER = { Inactive = 0, Activating = 1, Active = 2 }, 0, 1
+local STATE, COMBAT, ENCOUNTER = H.RESTRICTION, H.COMBAT, H.ENCOUNTER
 local RESTRICTION = "ADDON_RESTRICTION_STATE_CHANGED"
 
 local function setup(env)
@@ -79,6 +77,7 @@ local function setup(env)
 	local names = env.C_Spell.GetSpellName
 	env.C_Spell.GetSpellName = function(id) return NAMES[id] or names(id) end
 	env.Enum.AddOnRestrictionState = STATE
+	env.InputUtil = { IsGamepadUIEnabled = function() return env._gamepad == true end }
 end
 
 local Count = H.Count
@@ -232,6 +231,31 @@ eq(Spell(tank), nil, "and the buff stays hidden")
 env._aurasSecret = false
 env.FireEvent(RESTRICTION, ENCOUNTER, STATE.Inactive)
 eq(Spell(tank), "Mark of the Wild", "back once a restriction-change event finds auras readable")
+
+-- Reads open only on a plain false from ShouldAurasBeSecret. With the predicate missing, or answering nil, nothing is read and the
+-- buff stays hidden, until a restriction-change event finds a plain false.
+local predicate = env.C_Secrets.ShouldAurasBeSecret
+for _, case in ipairs({ { "missing" }, { "answering nil", function() return nil end } }) do
+	env.RunTimers()
+	env.C_Secrets.ShouldAurasBeSecret = case[2]
+	frozen = reads.n
+	env.FireEvent("UNIT_AURA", "party1", { isFullUpdate = true })
+	eq(reads.n - frozen, 0, "aura lookups with ShouldAurasBeSecret " .. case[1])
+	eq(Spell(tank), nil, "the buff with ShouldAurasBeSecret " .. case[1])
+	env.C_Secrets.ShouldAurasBeSecret = predicate
+	env.FireEvent(RESTRICTION, COMBAT, STATE.Inactive)
+	eq(Spell(tank), "Mark of the Wild", "a plain false on the restriction-change event after ShouldAurasBeSecret " .. case[1])
+end
+
+-- A UNIT_AURA payload the game hands over as a secret is never indexed: it refreshes the frame through the gate. The tank gains
+-- Mark of the Wild under a payload that, read plainly, would say nothing changed, so only a full refresh shows Thorns.
+env.RunTimers()
+env._buffs.party1 = { ["Mark of the Wild"] = true }
+local fired, failure = pcall(env.FireEvent, "UNIT_AURA", "party1", env.Secret({ isFullUpdate = false }))
+assert(fired and #env._errors == 0 and K.ErrorCount() == 0, "a secret UNIT_AURA payload raised: " .. tostring(failure or env._errors[1]))
+eq(Spell(tank), "Thorns", "a secret UNIT_AURA payload refreshes the frame")
+env._buffs.party1 = {}
+env.FireEvent("UNIT_AURA", "party1", { isFullUpdate = true })
 local book = env.C_SpellBook.IsSpellKnown
 env.C_SpellBook.IsSpellKnown = function() return env.Secret(true) end
 env.FireEvent("SPELLS_CHANGED")
@@ -239,6 +263,24 @@ eq(Spell(tank), nil, "a secret spellbook answer knows nothing")
 env.C_SpellBook.IsSpellKnown = book
 env.FireEvent("SPELLS_CHANGED")
 eq(Spell(tank), "Mark of the Wild", "and a plain one knows again")
+
+-- The watcher follows the setting and whether the frames are active, not the secure layout that waits for combat to end: in
+-- combat, switching Missing buffs off or the gamepad interface on stops it at once, and switching back starts it at once.
+env.SetCombat(true)
+env.FireEvent("PLAYER_REGEN_DISABLED")
+write(env, K, "reminders.place", "NONE")
+eq(Listening(), false, "a restriction listener left after Missing buffs is switched off in combat")
+write(env, K, "reminders.place", "TOPRIGHT")
+eq(Listening(), true, "switched on again in combat, the reminders listen for the restriction event")
+env._gamepad = true
+env.FireEvent("INPUT_DEVICE_INTERFACE_TRANSITION", 1, 0)
+eq(Listening(), false, "a restriction listener left after the gamepad interface stands the frames down in combat")
+env._gamepad = false
+env.FireEvent("INPUT_DEVICE_INTERFACE_TRANSITION", 0, 1)
+eq(Listening(), true, "back to keyboard and mouse in combat, the reminders listen again")
+env.SetCombat(false)
+env.FireEvent("PLAYER_REGEN_ENABLED")
+env.RunTimers()
 
 -- Off again: every reminder hides and nothing more is asked.
 write(env, K, "reminders.place", "NONE")

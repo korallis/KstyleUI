@@ -89,6 +89,11 @@ function H.width(env, region)
 	return H.reveal(env, region:GetWidth())
 end
 
+-- Enum.AddOnRestrictionState and the restriction types ADDON_RESTRICTION_STATE_CHANGED carries, as Forever documents them at the
+-- pinned commit (RestrictedActionsDocumentation.lua lines 97 to 106; RestrictedActionsConstantsDocumentation.lua lines 13 to 15
+-- and 26 to 27).
+H.RESTRICTION, H.COMBAT, H.ENCOUNTER = { Inactive = 0, Activating = 1, Active = 2 }, 0, 1
+
 -- Count(calls) -> a count of the calls made to each { api, name } in calls, from now on.
 function H.Count(calls)
 	local count = { n = 0 }

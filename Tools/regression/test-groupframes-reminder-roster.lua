@@ -1,4 +1,4 @@
--- test-groupframes-reminder-roster.lua: missing buffs follow the roster and each member's life (DC-20261209-1 follow-up): a druid who knows only the top ranks sees Mark of the Wild on a member who joins, with no reload, and Thorns moves to a tank who joins, with FrameSort ordering the party too; a member who dies or is a ghost shows that status and no buff, and shows the missing buff again once resurrected; switched off before a roster flush, that flush reads nothing.
+-- test-groupframes-reminder-roster.lua: missing buffs follow the roster and each member's life (DC-20261209-1 follow-up): a druid who knows only the top ranks sees Mark of the Wild on a member who joins, with no reload, and Thorns moves to a tank who joins, with FrameSort ordering the party too; a member who dies or is a ghost shows that status and no buff, and shows the missing buff again once resurrected; switched off before a roster flush, that flush reads nothing, and switched off with an Activating check queued, that check asks nothing.
 local H = dofile("Tools/regression/groupframes_r3a.lua")
 local G, MODULE = H.G, H.MODULE
 local write, frame, shown, icon, noErrors, text = H.write, H.frame, H.shown, H.icon, H.noErrors, H.text
@@ -121,7 +121,23 @@ local before = asked.n
 env.RunTimers()
 eq(asked.n - before, 0, "reminder queries in the roster flush that runs after Group Frames is switched off")
 eq(Listening(), false, "a restriction listener left once Group Frames is off")
+K.Modules.Enable(MODULE)
+env.RunTimers()
+eq(Listening(), true, "switched on again with Missing buffs already placed, as after a reload, the reminders listen with no setting written")
 noErrors(env, K)
+collectgarbage()
+
+-- Switched off with an Activating restriction's check queued for the next frame: that check asks nothing, not even whether auras
+-- are secret.
+do
+	local aenv, aK = Boot(function(e) e.Enum.AddOnRestrictionState = H.RESTRICTION end)
+	aenv.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", H.ENCOUNTER, H.RESTRICTION.Activating)
+	aK.Modules.Disable(MODULE)
+	local late = H.Count({ { aenv.C_Secrets, "ShouldAurasBeSecret" }, { aenv.C_Secrets, "ShouldSpellAuraBeSecret" }, { aenv.C_UnitAuras, "GetAuraDataBySpellName" } })
+	aenv.RunTimers()
+	eq(late.n, 0, "secrecy queries after Group Frames is switched off with an Activating check queued, ShouldAurasBeSecret included")
+	noErrors(aenv, aK)
+end
 collectgarbage()
 
 -- With FrameSort ordering the party, a member who joins gets a frame only when FrameSort's list takes them in, on the frame after
