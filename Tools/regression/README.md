@@ -442,16 +442,17 @@ The campaign proves that each row's credit comes from the row's own reader. It i
 - `EFFECT_MUTATE=list` judges as usual and writes one tab-separated line to stderr per judged row: `MUTATE`, the mode, the context label, the key, whether the row acts, and a sample of what changed.
 - `EFFECT_MUTATE=freeze` writes each row's old value in place of every value it tries, the combat write included, so the store keeps the old value and `SettingChanged` carries it. Every read of the key then returns what it did before. The control row is not frozen, so its context still reaches the screen; its verdict prints no line.
 
-Run every settings-effect file in both modes, keeping the stderr lines:
+Run every settings-effect file in both modes into two fresh files, putting the test file in front of each line:
 
 ```sh
+: > list.tsv; : > freeze.tsv
 for f in Tools/regression/test-settings-effect-*.lua; do
-	EFFECT_MUTATE=list lua5.1 "$f" 2>&1 >/dev/null | grep '^MUTATE' >> list.tsv
-	EFFECT_MUTATE=freeze lua5.1 "$f" 2>&1 >/dev/null | grep '^MUTATE' >> freeze.tsv
+	EFFECT_MUTATE=list lua5.1 "$f" 2>&1 >/dev/null | grep '^MUTATE' | awk -v f="$f" '{ print f "\t" $0 }' >> list.tsv
+	EFFECT_MUTATE=freeze lua5.1 "$f" 2>&1 >/dev/null | grep '^MUTATE' | awk -v f="$f" '{ print f "\t" $0 }' >> freeze.tsv
 done
 ```
 
-A survivor is a row whose `list` line says it acts and whose `freeze` line still says it acts: something other than its reader made the change. Join the two files on file, context and key. Every row that acts in `list` must have a `freeze` line too; a row with none was not reached under the freeze, so the campaign says nothing about it. Count those rows and keep the count at 0. A survivor is triaged: a read path the freeze misses (fix the freeze), an observe line that reads the setting rather than its effect (read the effect), a repaint from the look itself, such as pool history or refresh order (find the cause; report it first when it lies in addon code), or a shared effect (add a check the reader alone controls, and prove it fails under the freeze).
+A survivor is a row whose `list` line says it acts and whose `freeze` line still says it acts: something other than its reader made the change. Join the two files on the test file, the context label and the key (the first, fourth and fifth fields); the sixth says whether the row acts. Every row that acts in `list` must have a `freeze` line too; a row with none was not reached under the freeze, so the campaign says nothing about it. Count those rows and keep the count at 0. A survivor is triaged: a read path the freeze misses (fix the freeze), an observe line that reads the setting rather than its effect (read the effect), a repaint from the look itself, such as pool history or refresh order (find the cause; report it first when it lies in addon code), or a shared effect (add a check the reader alone controls, and prove it fails under the freeze).
 
 ## Taint scan
 
