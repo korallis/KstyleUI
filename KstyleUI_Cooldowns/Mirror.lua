@@ -1,4 +1,4 @@
--- Mirror.lua: runs each group on its path: KstyleUI rows driven by duration objects and the spell rules (their icons refreshed by Refresh.lua; the tracked bars, their cooldown bars and a custom bar group lined up by Lineup.lua, the group in its own Layout element, which shifts what is attached to it while none of its spells is in the Cooldown Manager), or Blizzard's viewer restyled in place when the mirror cannot work, with Setup asked to place Blizzard's essential and utility viewers on KstyleUI's rows; it rebuilds the lists, routes the events, refreshes tracked buffs at most once a frame and freezes them while auras are restricted; the utility row's tray frame follows the row's path, drawn only while it mirrors.
+-- Mirror.lua: runs each group on its path: KstyleUI rows driven by duration objects and the spell rules (their icons refreshed by Refresh.lua; the tracked bars, their cooldown bars and a custom bar group lined up by Lineup.lua, the group in its own Layout element, which shifts what is attached to it while none of its spells is in the Cooldown Manager), or Blizzard's viewer restyled in place when the mirror cannot work, with Setup asked to place Blizzard's essential and utility viewers on KstyleUI's rows; it rebuilds the lists, routes the events, refreshes tracked buffs at most once a frame and freezes them while auras are restricted; the utility row's tray frame follows the row's path, drawn only while it mirrors; a stand-in such as Ice Lance gets its own spell range check while a row shows it with a range tint.
 local _, ns = ...
 
 local K = KstyleUI
@@ -28,6 +28,7 @@ local trackedSpells, foundAuras = {}, { player = {}, target = {} }
 local merged = { essential = {}, utility = {} }
 local trinkets = { { equipSlot = 13 }, { equipSlot = 14 } }
 local keysQueued, chargeMax, barStamp = false, {}, 0
+local rangeFed, rangeWanted = {}, {}
 
 local pcall = pcall
 local Present, Finite = ns.Present, ns.Finite
@@ -70,10 +71,13 @@ local function ApplyPath(group, path)
 	if row then K.Layout.SetLive(KEYS[group], mirrored) end
 end
 
+local SyncRanges
+
 local function Fail(group, why)
 	if Path.Fail(group, why) then
 		ApplyPath(group, Path.Get(group))
 		if group == "bars" then Mirror.Custom() end
+		SyncRanges()
 	end
 end
 
@@ -134,11 +138,11 @@ local function ShowAuraIcon(row, icon, entry)
 end
 
 local function SpellName(entry)
-	local api = C_Spell
-	if not (entry.spell and api and api.GetSpellName) then
+	local api, spell = C_Spell, Data.Shown(entry)
+	if not (spell and api and api.GetSpellName) then
 		return nil
 	end
-	local ok, name = pcall(api.GetSpellName, entry.spell)
+	local ok, name = pcall(api.GetSpellName, spell)
 	if ok then
 		return name
 	end
@@ -200,7 +204,7 @@ end
 
 local function CooldownTiming(row, bar, cooldownEvent)
 	local cfg, api, entry, status = row.cfg, C_Spell, bar.entry, bar.status
-	local spell = entry.spell
+	local spell = Data.Shown(entry)
 	local smooth = Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation[cfg.cdSmooth and "ExponentialEaseOut" or "Immediate"] or 0
 	local elapsed = Enum and Enum.StatusBarTimerDirection and Enum.StatusBarTimerDirection.ElapsedTime or 0
 	local sections, info
@@ -237,7 +241,7 @@ local function CooldownTiming(row, bar, cooldownEvent)
 end
 
 local function CooldownBar(row, bar, entry)
-	bar.entry, bar.cdStamp, bar.cooling, bar.recharging, bar.full = entry, barStamp, nil, nil, nil
+	bar.entry, bar.cdStamp, bar.cdSpell, bar.cooling, bar.recharging, bar.full = entry, barStamp, (Data.Shown(entry)), nil, nil, nil
 	Refresh.Texture(bar.icon, entry)
 	local rule = Rules.For(entry)
 	K.Widgets.SetText(bar.name, type(rule.names) == "string" and rule.names or SpellName(entry))
@@ -255,7 +259,7 @@ local function Draw(row, out, readable)
 		end
 		local entry, bar = out[i], row.bars and row.bars[i]
 		if Lineup.IsCooldown(entry) then
-			if bar.entry ~= entry or bar.cdStamp ~= barStamp then CooldownBar(row, bar, entry) end
+			if bar.entry ~= entry or bar.cdStamp ~= barStamp or bar.cdSpell ~= Data.Shown(entry) then CooldownBar(row, bar, entry) end
 		elseif not bar then
 			ShowAuraIcon(row, row.icons[i], entry)
 		elseif readable then
@@ -328,7 +332,7 @@ local function Index()
 	for group in pairs(Settings.AURA_GROUPS) do
 		if Live(group) then
 			for _, entry in ipairs(lists[group]) do
-				Track(entry.spell)
+				Track((Data.Shown(entry)))
 				Track(entry.spellID)
 				if entry.linked then
 					for _, spell in ipairs(entry.linked) do
@@ -477,9 +481,42 @@ local function OnTargetChanged()
 	end
 end
 
+function SyncRanges()
+	local enable = C_Spell and C_Spell.EnableSpellRangeCheck
+	if type(enable) ~= "function" then
+		return
+	end
+	Empty(rangeWanted)
+	for group in pairs(COOLDOWN_GROUPS) do
+		local row = rows[group]
+		if Live(group) then
+			for i = 1, row.count do
+				local icon = row.icons[i]
+				if icon.entry and (icon.rule or EMPTY).range then
+					local spell, _, standing = Data.Shown(icon.entry)
+					if standing then rangeWanted[spell] = true end
+				end
+			end
+		end
+	end
+	for spell in pairs(rangeFed) do
+		if not rangeWanted[spell] then
+			rangeFed[spell] = nil
+			pcall(enable, spell, false)
+		end
+	end
+	for spell in pairs(rangeWanted) do
+		if not rangeFed[spell] then
+			rangeFed[spell] = true
+			pcall(enable, spell, true)
+		end
+	end
+end
+
 local function Assign(group)
 	if COOLDOWN_GROUPS[group] then
 		Refresh.Assign(rows[group], Merged(group))
+		SyncRanges()
 	elseif AurasFrozen() then
 		Owe()
 		if group == "bars" then AssignAuras(rows.bars) end
@@ -487,6 +524,25 @@ local function Assign(group)
 		FindAuras(lists[group])
 		AssignAuras(rows[group], lists[group])
 	end
+end
+
+local function Redraw()
+	Lineup.ForgetOrder()
+	for _, group in ipairs(GROUPS) do
+		if Live(group) then Assign(group) end
+	end
+	Index()
+end
+
+local function StandsIn()
+	for group in pairs(COOLDOWN_GROUPS) do
+		if Live(group) then
+			for _, entry in ipairs(lists[group]) do
+				if Data.CanStandIn(entry) then return true end
+			end
+		end
+	end
+	return false
 end
 
 local function Rebuild(group)
@@ -669,7 +725,7 @@ end
 local eventSpell, eventShow, eventEntry, cooledSpell, cooledBase
 
 local function Cooled(entry)
-	return cooledSpell == nil or not entry or entry.categoryID ~= nil or entry.equipSlot ~= nil or entry.spell == cooledSpell
+	return cooledSpell == nil or not entry or entry.categoryID ~= nil or entry.equipSlot ~= nil or Data.Shown(entry) == cooledSpell
 		or entry.spellID == cooledSpell or entry.spellID == cooledBase or entry.previousOverrideSpellID == cooledSpell
 end
 
@@ -721,7 +777,7 @@ local function ProcIcon(row, icon)
 	local entry = icon.entry
 	if ns.IsSecret(eventSpell) then
 		Refresh.Proc(row, icon)
-	elseif entry and (entry.spell == eventSpell or entry.spellID == eventSpell) then
+	elseif entry and Data.Shows(entry, eventSpell) then
 		Style.SetProc(icon, eventShow and Refresh.ProcAllowed(row, icon))
 	end
 end
@@ -736,7 +792,7 @@ local eventOut
 
 local function RangeIcon(_, icon)
 	local entry = icon.entry
-	if (icon.rule or EMPTY).range and entry and (entry.spell == eventSpell or entry.spellID == eventSpell) then
+	if (icon.rule or EMPTY).range and entry and Data.Shows(entry, eventSpell) then
 		Refresh.Tint(icon, eventOut)
 	end
 end
@@ -816,7 +872,7 @@ local function OnPress(slot, down)
 			for i = 1, row.count do
 				local icon = row.icons[i]
 				local entry = icon.entry
-				if entry and (entry.spellID == spell or entry.spell == spell) and icon.AnimatePress then
+				if entry and Data.Shows(entry, spell) and icon.AnimatePress then
 					icon.pressSlot = slot
 					icon:AnimatePress(true)
 				end
@@ -895,6 +951,7 @@ local EVENTS = {
 		if eventEntry then
 			barStamp = barStamp + 1
 			EachCooldownIcon(OverrideIcon)
+			SyncRanges()
 			RequestAuras()
 		end
 		eventEntry = nil
@@ -912,6 +969,7 @@ local EVENTS = {
 	PLAYER_REGEN_ENABLED = Refresh.OnCombat,
 	SPELLS_CHANGED = function()
 		Rules.Forget()
+		if StandsIn() then Redraw() end
 		Mirror.Schedule()
 	end,
 	PLAYER_ENTERING_WORLD = Mirror.Schedule,
@@ -933,6 +991,11 @@ local function ApplyStatues()
 	Tray.Statues(rows.utility, Settings.current.utility.statues ~= false)
 end
 
+local function ApplyIceLance()
+	Settings.Read()
+	Redraw()
+end
+
 local function OnSetting(_, module, key)
 	if module ~= MODULE or not running then
 		return
@@ -941,6 +1004,8 @@ local function OnSetting(_, module, key)
 		Restart()
 	elseif key == "utility.statues" then
 		ApplyStatues()
+	elseif key == "iceLance" then
+		ApplyIceLance()
 	else
 		ApplySettings(key)
 		if type(key) == "string" and key:find("trinkets$") then Mirror.Schedule() end
@@ -1035,6 +1100,7 @@ end
 function Mirror.Stop()
 	running = false
 	pending = false
+	SyncRanges()
 	Refresh.Stop()
 	auraUnits, aurasFrozen = nil, false
 	K.Widgets.OnActionPress(nil)

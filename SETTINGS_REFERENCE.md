@@ -1167,6 +1167,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Cooldowns.<key>`.
 | `accent` | dropdown | `"quiet"` | `"quiet"` Quiet, `"class"` Class colour, `"custom"` Custom colour | Accent | Keep hairlines quiet, or use your class colour or a colour you pick. |
 | `accentColor` | color | `{ r = 0.6667, g = 0.8275, b = 0.4471 }` | a colour { r, g, b }, each 0 to 1 | Custom accent | The colour of glows and hairlines when the accent is custom. |
 | `tooltips` | toggle | `true` | `true` or `false` | Tooltips | Show a spell's tooltip when the pointer is over its icon. |
+| `iceLance` | toggle | `true` | `true` or `false` | Ice Lance for Fire Blast | Shows Ice Lance in Fire Blast's place once you have its talent. They share one cooldown. |
 | `glowsInCombat` | toggle | `false` | `true` or `false` | Glows only in combat | Hide the ready and proc glows of cooldown icons out of combat. |
 | `textAboveGlow` | toggle | `false` | `true` or `false` | Numbers above glows | Draw countdowns and counts over the proc glow. |
 | `timerFont` | dropdown | `"kit"` | one of `"kit"` KstyleUI font, then choice list 2 (end of this file) | Timer font | The font of the countdown numbers. |

@@ -1,7 +1,7 @@
 -- Lineup.lua: the ordered entries each mirrored tracked buff row and the custom bar group show and which of them draw as cooldown bars: active buffs first, then inactive or missing ones, or every buff in its own place with blanks; the tracked bars' cooldown bars after their buffs; the group's listed spells in list order, then the bars it adds; while auras are restricted a row keeps its last buffs and only the tracked bars' cooldown bars change.
 local _, ns = ...
 
-local Settings, Rules, Grid = ns.Settings, ns.Rules, ns.Grid
+local Settings, Rules, Grid, Data = ns.Settings, ns.Rules, ns.Grid, ns.Data
 
 local Lineup = {}
 ns.Lineup = Lineup
@@ -101,7 +101,7 @@ local function AddCooldownBars(out, custom, readable, lists, live)
 	for _, group in ipairs((rules.cdBars ~= "" or rules.group ~= "") and COOLDOWN_LIST or EMPTY) do
 		for _, entry in ipairs(live(group) and lists[group] or EMPTY) do
 			local rule = Rules.For(entry)
-			if entry.spell and (rule.cdBars or rule.group) and not rule.hide and not Unknown(rule) then
+			if Data.Shown(entry) and (rule.cdBars or rule.group) and not rule.hide and not Unknown(rule) then
 				if not (custom and rule.group) then
 					if rule.cdBars then out[#out + 1], cooldownBars[entry] = entry, true end
 				elseif readable then

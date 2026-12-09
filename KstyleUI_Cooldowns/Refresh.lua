@@ -43,10 +43,13 @@ local function Texture(texture, entry)
 		if ok then
 			fileID = file
 		end
-	elseif entry.iconSpell and C_Spell and C_Spell.GetSpellTexture then
-		local ok, file = pcall(C_Spell.GetSpellTexture, entry.iconSpell)
-		if ok then
-			fileID = file
+	else
+		local _, iconSpell = Data.Shown(entry)
+		if iconSpell and C_Spell and C_Spell.GetSpellTexture then
+			local ok, file = pcall(C_Spell.GetSpellTexture, iconSpell)
+			if ok then
+				fileID = file
+			end
 		end
 	end
 	local plain = not ns.IsSecret(fileID)
@@ -151,7 +154,7 @@ local function CooldownSpell(entry)
 	if entry.categoryID then
 		return CategorySpell(entry)
 	end
-	return entry.spell, nil, true
+	return (Data.Shown(entry)), nil, true
 end
 
 local function ItemFail(row, icon, why)
@@ -317,7 +320,7 @@ end
 local function Charges(icon)
 	local entry = icon.entry
 	local api = C_Spell
-	local spell = entry and entry.spell
+	local spell = entry and Data.Shown(entry)
 	if entry and entry.charges and Present(spell) and api and api.GetSpellCharges then
 		local ok, info = pcall(api.GetSpellCharges, spell)
 		if ok and not ns.IsSecret(info) and type(info) == "table" then
@@ -381,10 +384,11 @@ end
 
 local function Usable(row, icon)
 	local entry, rule = icon.entry, icon.rule or EMPTY
+	local spell = entry and Data.Shown(entry)
 	local usable, castable = true, true
 	local api = C_Spell
-	if (row.cfg.usable or rule.hideUnusable) and entry and entry.spell and api and api.IsSpellUsable then
-		local ok, isUsable, noMana = pcall(api.IsSpellUsable, entry.spell)
+	if (row.cfg.usable or rule.hideUnusable) and spell and api and api.IsSpellUsable then
+		local ok, isUsable, noMana = pcall(api.IsSpellUsable, spell)
 		if ok and not ns.IsSecret(isUsable) then
 			local short = not ns.IsSecret(noMana) and noMana == true
 			usable, castable = isUsable == true or short and rule.noCost ~= nil, isUsable == true or short
@@ -418,7 +422,11 @@ end
 
 local function Proc(row, icon)
 	local entry = icon.entry
-	local on = ProcAllowed(row, icon) and entry ~= nil and (Overlayed(entry.spell) or (entry.spellID ~= entry.spell and Overlayed(entry.spellID)))
+	local on = false
+	if ProcAllowed(row, icon) and entry ~= nil then
+		local spell, _, standing = Data.Shown(entry)
+		on = Overlayed(spell) or (not standing and entry.spellID ~= spell and Overlayed(entry.spellID))
+	end
 	Style.SetProc(icon, on)
 end
 
@@ -443,8 +451,11 @@ local function Quality(row, icon)
 end
 
 local function Hotkey(row, icon)
-	local entry = icon.entry
-	local key = row.cfg.keybind and entry and Keys.For(entry.spellID) or nil
+	local entry, key = icon.entry, nil
+	if row.cfg.keybind and entry then
+		local spell, _, standing = Data.Shown(entry)
+		key = Keys.For(standing and spell or entry.spellID)
+	end
 	if icon.keyText ~= key then
 		icon.keyText = key
 		icon:SetHotkey(key)
@@ -497,9 +508,12 @@ local function Tint(icon, out, again)
 end
 
 local function Range(icon)
-	local spell, api = icon.entry and icon.entry.spell, C_Spell
+	local api = C_Spell
+	local spell, _, standing
+	if icon.entry then spell, _, standing = Data.Shown(icon.entry) end
+	local fed = not standing or api and type(api.EnableSpellRangeCheck) == "function"
 	local out = false
-	if (icon.rule or EMPTY).range and spell and api and type(api.IsSpellInRange) == "function" then
+	if (icon.rule or EMPTY).range and spell and fed and api and type(api.IsSpellInRange) == "function" then
 		local ok, inRange = pcall(api.IsSpellInRange, spell)
 		out = ok and not ns.IsSecret(inRange) and inRange == false
 	end
@@ -507,9 +521,9 @@ local function Range(icon)
 end
 
 local function Queued(entry)
-	local api = C_Spell
-	if not (entry and entry.spell and api and type(api.IsCurrentSpell) == "function") then return false end
-	local ok, on = pcall(api.IsCurrentSpell, entry.spell)
+	local api, spell = C_Spell, entry and Data.Shown(entry)
+	if not (spell and api and type(api.IsCurrentSpell) == "function") then return false end
+	local ok, on = pcall(api.IsCurrentSpell, spell)
 	return ok and not ns.IsSecret(on) and on == true
 end
 

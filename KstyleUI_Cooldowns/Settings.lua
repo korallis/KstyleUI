@@ -150,6 +150,7 @@ Settings.defaults = {
 	accent = "quiet",
 	accentColor = { r = accentR, g = accentG, b = accentB },
 	tooltips = true,
+	iceLance = true,
 	timerFont = "kit",
 	timerOutline = "INHERIT",
 	countFont = "kit",
@@ -286,6 +287,11 @@ function Settings.Schema()
 
 	local function Mirrors(group, settings)
 		return not ns.Path.Restyles(group, settings.path) and ns.Path.Get(group) ~= "reskin"
+	end
+
+	local function MageMirrors(settings)
+		local _, class = UnitClass("player")
+		return not issecretvalue(class) and class == "MAGE" and (Mirrors("essential", settings) or Mirrors("utility", settings))
 	end
 
 	local function Splits(settings)
@@ -514,6 +520,7 @@ function Settings.Schema()
 		},
 		{ type = "color", key = "accentColor", label = L["Custom accent"], help = L["The colour of glows and hairlines when the accent is custom."], showWhen = Custom("accent") },
 		{ type = "toggle", key = "tooltips", label = L["Tooltips"], help = L["Show a spell's tooltip when the pointer is over its icon."] },
+		{ type = "toggle", key = "iceLance", label = L["Ice Lance for Fire Blast"], help = L["Shows Ice Lance in Fire Blast's place once you have its talent. They share one cooldown."], showWhen = MageMirrors },
 		{ type = "toggle", key = "glowsInCombat", label = L["Glows only in combat"], help = L["Hide the ready and proc glows of cooldown icons out of combat."], showWhen = function(settings) return Mirrors("essential", settings) end },
 		{ type = "toggle", key = "textAboveGlow", label = L["Numbers above glows"], help = L["Draw countdowns and counts over the proc glow."], showWhen = function(settings) return Mirrors("essential", settings) end },
 		{ type = "header", label = L["Text"] },
@@ -665,6 +672,7 @@ function Settings.Read()
 	current.accent = Choice(saved.accent, ACCENT, defaults.accent)
 	Color(current, "accent", saved.accentColor, defaults.accentColor)
 	current.tooltips = Bool(saved.tooltips, defaults.tooltips)
+	current.iceLance = Bool(saved.iceLance, defaults.iceLance)
 	current.glowsInCombat, current.closeGaps = saved.glowsInCombat == true, saved.closeGaps == true
 	current.fadeAlpha = Number(saved.fadeAlpha, FADE_RANGE, defaults.fadeAlpha)
 	for _, key in ipairs({ "tint", "glow", "timer" }) do current[key .. "Source"] = Choice(saved[key .. "Source"], SOURCE, "class") end
