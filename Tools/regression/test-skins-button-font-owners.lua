@@ -1167,8 +1167,8 @@ local function OnAgainInsideOnlySlotWrite(mode)
 end
 
 -- Another addon gives a character sheet button a new label and moves the old one to UIParent, and the old label's
--- GetParent hook raises the first one or two times as the skin goes off and moves its hold. The next sync, another
--- window's switch, gives the old label Blizzard's font as well as the new one.
+-- GetParent hook raises the first one or two times the skin asks, from the switch-off on. Each later sync, another
+-- window's switch, asks again, so once the hook stops raising the old label has Blizzard's font as well as the new one.
 local function HandoffGetterRaisesOnce(mode)
 	for _, times in ipairs({ 1, 2 }) do
 		local ctx = Open("character", mode)
@@ -1188,9 +1188,10 @@ local function HandoffGetterRaisesOnce(mode)
 		end)
 		local what = "a GetParent hook on the old label that raises " .. times .. " times as the hold moves"
 		local ok, err = pcall(Switch, ctx, "character", false)
-		check(ok and raised == times, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err) .. ", hook raised " .. raised .. " times")
+		check(ok and raised >= 1, ctx.label .. "|" .. what .. ": the switch-off raised " .. tostring(err) .. ", hook raised " .. raised .. " times")
 		Switch(ctx, "friends", false)
 		Switch(ctx, "friends", true)
+		check(raised == times, ctx.label .. "|" .. what .. ": the hook raised " .. raised .. " times by the next two syncs")
 		local normal = Fonts.Font(ctx.env, entry.row.normal)
 		check(Face(entry.label) == Face(normal) and not IsSkinFace(entry.label), ctx.label .. "|" .. what .. ", then the next sync: the old label draws in "
 			.. Face(entry.label) .. ", Blizzard's normal font is " .. Face(normal))
@@ -1232,6 +1233,14 @@ local function HandoffGetterAlwaysRaises(mode)
 	Slot(ctx, moved, what, "Normal", Fonts.Font(ctx.env, entry.row.normal))
 	Slot(ctx, moved, what, "Highlight", Fonts.Font(ctx.env, entry.row.highlight))
 	Draws(ctx, moved, what .. ", the new label", Blizzard(ctx, entry))
+	armed = true
+	local own = Fonts.Font(ctx.env, "GameFontHighlightLarge")
+	new:SetFontObject(own)
+	Switch(ctx, "friends", false)
+	Switch(ctx, "friends", true)
+	armed = false
+	check(new:GetFontObject() == own and Face(new) == Face(own), ctx.label .. "|" .. what .. ": another addon gave the new label " .. own:GetName()
+		.. " after its give-back, and a sync that tried the old label again left it " .. tostring(new:GetFontObject():GetName()) .. " in " .. Face(new))
 end
 
 -- With the world map's skin off, another addon's hook on the Track button's SetNormalFontObject, as the quest log's
@@ -1269,6 +1278,124 @@ local function SlotHookMovesLabel(mode)
 		check(new:GetFontObject() == trackFont and not IsSkinFace(new), ctx.label .. "|" .. what .. ": the new Track label shows "
 			.. tostring(new:GetFontObject() and new:GetFontObject():GetName()) .. " in " .. Face(new))
 	end
+end
+
+-- With the world map's skin off, another addon replaces the Track label and moves the old one to UIParent while the
+-- quest log's skin is on. As the quest log's skin goes off and gives the old label back, the old label's SetFontObject
+-- hook moves the new label onto an off map button in that button's font and gives Track a third label. The give-back
+-- writes nothing to the label the map button now shows.
+local function OldLabelHookMovesLabel(mode)
+	local ctx = Open("worldmap", mode)
+	local track = Find(ctx, TRACK)
+	local target = MapButton(ctx)
+	Switch(ctx, "worldMap", false)
+	local trackFont = Fonts.Font(ctx.env, "GameFontNormal")
+	local stock = Fonts.Font(ctx.env, "GameFontHighlightLarge")
+	local old = track.label
+	local new = NewLabel(ctx, track.button, "New quest action")
+	track.button:SetFontString(new)
+	old:SetParent(ctx.env.UIParent)
+	local moved, given = false, 0
+	ctx.env.hooksecurefunc(new, "SetFontObject", function(_, font)
+		if moved and font == trackFont then
+			given = given + 1
+		end
+	end)
+	ctx.env.hooksecurefunc(old, "SetFontObject", function()
+		if not moved then
+			moved = true
+			new:SetParent(target)
+			target:SetFontString(new)
+			new:SetFontObject(stock)
+			track.button:SetFontString(NewLabel(ctx, track.button, "Third quest action"))
+		end
+	end)
+	Switch(ctx, "questLog", false)
+	local what = "the old Track label's setter hook moved the new label onto an off map button"
+	check(moved, ctx.label .. "|" .. what .. ": the hook never ran")
+	check(given == 0 and new:GetFontObject() == stock, ctx.label .. "|" .. what .. ": the give-back wrote Track's font to the map's label " .. given
+		.. " times; it shows " .. tostring(new:GetFontObject() and new:GetFontObject():GetName()))
+	check(not IsSkinFace(old), ctx.label .. "|" .. what .. ": the old label draws in " .. Face(old))
+end
+
+-- With the world map's skin off, another addon's hook on the Track button's GetFontString, the first time the quest
+-- log's skin asks as it goes off, moves the label it returned onto an off map button in that button's font, or to
+-- UIParent, and gives Track a new label. The give-back writes nothing to the moved label; the next sync gives a label
+-- moved to UIParent Blizzard's font, and the new label Track's.
+local function LabelGetterHookMovesLabel(mode)
+	for _, place in ipairs({ "map", "UIParent" }) do
+		local ctx = Open("worldmap", mode)
+		local track = Find(ctx, TRACK)
+		local target = MapButton(ctx)
+		Switch(ctx, "worldMap", false)
+		local trackFont = Fonts.Font(ctx.env, "GameFontNormal")
+		local stock = Fonts.Font(ctx.env, "GameFontHighlightLarge")
+		local armed, new, given = true, nil, 0
+		ctx.env.hooksecurefunc(track.label, "SetFontObject", function(_, font)
+			if new and font == trackFont then
+				given = given + 1
+			end
+		end)
+		ctx.env.hooksecurefunc(track.button, "GetFontString", function()
+			if armed and not new then
+				new = NewLabel(ctx, track.button, "New quest action", "GameFontHighlightLarge")
+				if place == "map" then
+					track.label:SetParent(target)
+					target:SetFontString(track.label)
+					track.label:SetFontObject(stock)
+				else
+					track.label:SetParent(ctx.env.UIParent)
+				end
+				track.button:SetFontString(new)
+			end
+		end)
+		Switch(ctx, "questLog", false)
+		armed = false
+		local what = "a GetFontString hook on Track moved its label to " .. place .. " as the give-back read it"
+		check(new ~= nil, ctx.label .. "|" .. what .. ": the hook never ran")
+		check(given == 0, ctx.label .. "|" .. what .. ": the give-back wrote Track's font to the moved label " .. given .. " times")
+		if place == "map" then
+			check(track.label:GetFontObject() == stock, ctx.label .. "|" .. what .. ": the map's label shows "
+				.. tostring(track.label:GetFontObject():GetName()))
+		end
+		Switch(ctx, "friends", false)
+		Switch(ctx, "friends", true)
+		if place == "UIParent" then
+			check(not IsSkinFace(track.label), ctx.label .. "|" .. what .. ", then the next sync: the moved label draws in " .. Face(track.label))
+		end
+		if new then
+			check(new:GetFontObject() == trackFont and not IsSkinFace(new), ctx.label .. "|" .. what .. ", then the next sync: the new Track label shows "
+				.. tostring(new:GetFontObject():GetName()) .. " in " .. Face(new))
+		end
+	end
+end
+
+-- With the world map's skin off, another addon replaces the Track label in a font of its own and moves the old one to
+-- UIParent while the quest log's skin is on. As the quest log's skin goes off and writes Track's font to the new label,
+-- the new label's SetFontObject hook puts the old label back on Track. The next sync gives the old label Track's font.
+local function LabelSetterHookPutsOldBack(mode)
+	local ctx = Open("worldmap", mode)
+	local track = Find(ctx, TRACK)
+	Switch(ctx, "worldMap", false)
+	local old = track.label
+	local new = NewLabel(ctx, track.button, "New quest action", "GameFontHighlightLarge")
+	track.button:SetFontString(new)
+	old:SetParent(ctx.env.UIParent)
+	local back = false
+	ctx.env.hooksecurefunc(new, "SetFontObject", function()
+		if not back then
+			back = true
+			old:SetParent(track.button)
+			track.button:SetFontString(old)
+		end
+	end)
+	Switch(ctx, "questLog", false)
+	Switch(ctx, "friends", false)
+	Switch(ctx, "friends", true)
+	local what = "the new Track label's setter hook put the old label back on Track during the give-back"
+	check(back, ctx.label .. "|" .. what .. ": the hook never ran")
+	check(old:GetFontObject() == Fonts.Font(ctx.env, "GameFontNormal") and not IsSkinFace(old), ctx.label .. "|" .. what .. ", then the next sync:"
+		.. " the old label shows " .. tostring(old:GetFontObject():GetName()) .. " in " .. Face(old))
 end
 
 -- After the character sheet's skin goes off, another addon gives the Equip label a font of its own. Other windows'
@@ -1933,6 +2060,9 @@ for _, mode in ipairs(MODES) do
 	HandoffGetterAlwaysRaises(mode)
 	AddonFontAfterGiveBack(mode)
 	SlotHookMovesLabel(mode)
+	OldLabelHookMovesLabel(mode)
+	LabelGetterHookMovesLabel(mode)
+	LabelSetterHookPutsOldBack(mode)
 	StyledLabelRetriesFit(mode)
 	SetterRaisesOnceBeforeWriting(mode)
 	ProfileChangeHookRaises(mode)
@@ -1958,4 +2088,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 55 cases, harness mode " .. MODES[1].name)
+print("skins button font owners ok: 58 cases, harness mode " .. MODES[1].name)
