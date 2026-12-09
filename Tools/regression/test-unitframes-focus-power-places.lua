@@ -157,12 +157,12 @@ do
 	b.env.FireEvent("RAID_TARGET_UPDATE")
 	b.env.FireEvent("UNIT_POWER_UPDATE", "focus", "MANA")
 	b.env.RunTimers()
-	local wide = U.Shown(b.env, b.view.powerText)
+	local before = U.Shown(b.env, b.view.powerText)
 	b.K.Layout.Set("unitframes.focus", "width", 120)
 	b.env.RunTimers()
 	local narrow, g = U.Shown(b.env, b.view.powerText), b.view.geometry
 	Check(g.markedLanes and g.markedBare and not g.powerBare, f.name .. " 120 by 30 with a raid marker: the marked row drops the sign and the unmarked keeps it")
-	Check(wide == "66%" and narrow == "66", f.name .. " with a raid marker, narrowed from 160 to 120 with no power event: the number reads " .. tostring(wide)
+	Check(before == "66%" and narrow == "66", f.name .. " with a raid marker, narrowed from 160 to 120 with no power event: the number reads " .. tostring(before)
 		.. " then " .. tostring(narrow) .. ", not 66% then 66 as the marked row drops its sign")
 end
 
