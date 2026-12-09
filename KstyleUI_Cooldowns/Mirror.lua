@@ -951,6 +951,7 @@ local EVENTS = {
 		if eventEntry then
 			barStamp = barStamp + 1
 			EachCooldownIcon(OverrideIcon)
+			SyncRanges()
 			RequestAuras()
 		end
 		eventEntry = nil
