@@ -1,4 +1,4 @@
--- Mirror.lua: runs each group on its path: KstyleUI rows driven by duration objects and the spell rules (their icons refreshed by Refresh.lua; the tracked bars, their cooldown bars and a custom bar group lined up by Lineup.lua, the group in its own Layout element, which shifts what is attached to it while none of its spells is in the Cooldown Manager), or Blizzard's viewer restyled in place when the mirror cannot work, with Setup asked to place Blizzard's essential and utility viewers on KstyleUI's rows; it rebuilds the lists, routes the events, refreshes tracked buffs at most once a frame and freezes them while auras are restricted; the utility row's tray frame follows the row's path, drawn only while it mirrors.
+-- Mirror.lua: runs each group on its path: KstyleUI rows driven by duration objects and the spell rules (their icons refreshed by Refresh.lua; the tracked bars, their cooldown bars and a custom bar group lined up by Lineup.lua, the group in its own Layout element, which shifts what is attached to it while none of its spells is in the Cooldown Manager), or Blizzard's viewer restyled in place when the mirror cannot work, with Setup asked to place Blizzard's essential and utility viewers on KstyleUI's rows; it rebuilds the lists, routes the events, refreshes tracked buffs at most once a frame and freezes them while auras are restricted; the utility row's tray frame follows the row's path, drawn only while it mirrors; a stand-in such as Ice Lance gets its own spell range check while a row shows it with a range tint.
 local _, ns = ...
 
 local K = KstyleUI
@@ -28,6 +28,7 @@ local trackedSpells, foundAuras = {}, { player = {}, target = {} }
 local merged = { essential = {}, utility = {} }
 local trinkets = { { equipSlot = 13 }, { equipSlot = 14 } }
 local keysQueued, chargeMax, barStamp = false, {}, 0
+local rangeFed, rangeWanted = {}, {}
 
 local pcall = pcall
 local Present, Finite = ns.Present, ns.Finite
@@ -70,10 +71,13 @@ local function ApplyPath(group, path)
 	if row then K.Layout.SetLive(KEYS[group], mirrored) end
 end
 
+local SyncRanges
+
 local function Fail(group, why)
 	if Path.Fail(group, why) then
 		ApplyPath(group, Path.Get(group))
 		if group == "bars" then Mirror.Custom() end
+		SyncRanges()
 	end
 end
 
@@ -477,9 +481,42 @@ local function OnTargetChanged()
 	end
 end
 
+function SyncRanges()
+	local enable = C_Spell and C_Spell.EnableSpellRangeCheck
+	if type(enable) ~= "function" then
+		return
+	end
+	Empty(rangeWanted)
+	for group in pairs(COOLDOWN_GROUPS) do
+		local row = rows[group]
+		if Live(group) then
+			for i = 1, row.count do
+				local icon = row.icons[i]
+				if icon.entry and (icon.rule or EMPTY).range then
+					local spell, _, standing = Data.Shown(icon.entry)
+					if standing then rangeWanted[spell] = true end
+				end
+			end
+		end
+	end
+	for spell in pairs(rangeFed) do
+		if not rangeWanted[spell] then
+			rangeFed[spell] = nil
+			pcall(enable, spell, false)
+		end
+	end
+	for spell in pairs(rangeWanted) do
+		if not rangeFed[spell] then
+			rangeFed[spell] = true
+			pcall(enable, spell, true)
+		end
+	end
+end
+
 local function Assign(group)
 	if COOLDOWN_GROUPS[group] then
 		Refresh.Assign(rows[group], Merged(group))
+		SyncRanges()
 	elseif AurasFrozen() then
 		Owe()
 		if group == "bars" then AssignAuras(rows.bars) end
@@ -1062,6 +1099,7 @@ end
 function Mirror.Stop()
 	running = false
 	pending = false
+	SyncRanges()
 	Refresh.Stop()
 	auraUnits, aurasFrozen = nil, false
 	K.Widgets.OnActionPress(nil)

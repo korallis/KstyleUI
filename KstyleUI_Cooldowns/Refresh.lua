@@ -508,9 +508,12 @@ local function Tint(icon, out, again)
 end
 
 local function Range(icon)
-	local api, spell = C_Spell, icon.entry and Data.Shown(icon.entry)
+	local api = C_Spell
+	local spell, _, standing
+	if icon.entry then spell, _, standing = Data.Shown(icon.entry) end
+	local fed = not standing or api and type(api.EnableSpellRangeCheck) == "function"
 	local out = false
-	if (icon.rule or EMPTY).range and spell and api and type(api.IsSpellInRange) == "function" then
+	if (icon.rule or EMPTY).range and spell and fed and api and type(api.IsSpellInRange) == "function" then
 		local ok, inRange = pcall(api.IsSpellInRange, spell)
 		out = ok and not ns.IsSecret(inRange) and inRange == false
 	end

@@ -1,4 +1,4 @@
--- test-cooldowns-ice-lance.lua: a mage with Forever's Ice Lance talent sees Ice Lance where the Cooldown Manager lists Fire Blast, whose cooldown it shares, with Ice Lance's icon, tooltip, name, cooldown, usability, key, range tint, proc glow and press, in and out of combat, starting the shared 8 s countdown after either cast and clearing at expiry; learning the talent or flipping Ice Lance for Fire Blast keeps the icon, key and tooltip together, also while Blizzard's layout data is dirty and after it turns readable; a rule that names Fire Blast's override keeps matching; a mage without the talent, a secret answer and every other class keep Blizzard's spell.
+-- test-cooldowns-ice-lance.lua: a mage with Forever's Ice Lance talent sees Ice Lance where the Cooldown Manager lists Fire Blast, whose cooldown it shares, with Ice Lance's icon, tooltip, name, cooldown, usability, key, range tint, proc glow and press, in and out of combat, starting the shared 8 s countdown after either cast and clearing at expiry; learning the talent or flipping Ice Lance for Fire Blast keeps the icon, key and tooltip together, also while Blizzard's layout data is dirty and after it turns readable; Ice Lance's own range check is enabled while a row shows it with a range tint and released after; a rule that names Fire Blast's override keeps matching; a mage without the talent, a secret answer and every other class keep Blizzard's spell.
 local C = dofile("Tools/regression/cooldowns_env.lua")
 local Duration = dofile("Tools/regression/duration_fixture.lua")
 local W = C.W
@@ -44,7 +44,8 @@ local function ShareCooldown(e, game)
 end
 
 local function New(opts)
-	local known, asked, game = opts.known, {}, {}
+	local known, asked = opts.known, {}
+	local game = { ranged = { [FIRE_BLAST] = true }, enables = {} }
 	local profile = { enabled = true, path = opts.path or "mirror", iceLance = opts.iceLance }
 	local saved = { version = 42, profiles = { Default = { Cooldowns = profile } }, characters = {} }
 	local env, K, ns = C.New({ saved = saved, cooldowns = opts.cooldowns or MageSet(), layout = opts.layout, setup = function(e)
@@ -66,6 +67,10 @@ local function New(opts)
 		e.GetBindingKey = function(command) return ({ ACTIONBUTTON5 = "5", ACTIONBUTTON7 = "7" })[command] end
 		e.GetBindingText = function(key) return key end
 		e.GetActionInfo = function(slot) if SLOT_SPELLS[slot] then return "spell", SLOT_SPELLS[slot] end end
+		e.C_Spell.EnableSpellRangeCheck = function(spell, enable)
+			game.enables[#game.enables + 1] = { spell, enable }
+			game.ranged[spell] = enable and true or nil
+		end
 		if opts.shared then ShareCooldown(e, game) end
 	end })
 	env.RunTimers()
@@ -104,6 +109,22 @@ local function SettingsRow(K, key)
 	for _, row in ipairs(K.Options.Get("Cooldowns")) do
 		if row.key == key then return row end
 	end
+end
+
+-- The target moves: the client sends SPELL_RANGE_CHECK_UPDATE only for the spells whose range check is enabled
+-- (SpellDocumentation.lua:62 and :1131 at Forever 9dc84f0), Blizzard's viewer having enabled Fire Blast, its own base
+-- spell (CooldownViewer.lua:736). Fire Blast's update comes last, so it would overwrite Ice Lance's if it reached it.
+local function Move(env, game, inRange)
+	local spells = {}
+	for spell in pairs(game.ranged) do spells[#spells + 1] = spell end
+	table.sort(spells, function(a, b) return a > b end)
+	for _, spell in ipairs(spells) do
+		Fire(env, "SPELL_RANGE_CHECK_UPDATE", spell, inRange[spell] ~= false, true)
+	end
+end
+
+local function Tinted(icon)
+	return icon.tint[1] ~= 1 or icon.tint[2] ~= 1 or icon.tint[3] ~= 1
 end
 
 local function Tooltip(env, icon)
@@ -275,21 +296,56 @@ Case("the switch with dirty layout data", function()
 	Clean(env, K, "the switch with dirty layout data")
 end)
 
+-- Ice Lance's range tint is fed by Ice Lance's own range check, which KstyleUI enables while a row shows Ice Lance
+-- with a range tint and releases when it stops: the switch, the talent, the range rule and the restyled path.
+Case("Ice Lance's range feed", function()
+	local known = { [ICE_LANCE_6] = true }
+	local env, K, ns, Write, _, game = New({ known = known })
+	assert(not game.ranged[ICE_LANCE_6], "no range check for Ice Lance while no range tint wants it")
+	Write("rules.range", tostring(FIRE_BLAST))
+	assert(game.ranged[ICE_LANCE_6], "a row showing Ice Lance with the range tint enables Ice Lance's own range check")
+	local icon = IconOf(ns, "essential", FIRE_BLAST_ID)
+	Move(env, game, { [ICE_LANCE_6] = false, [FIRE_BLAST] = true })
+	assert(Tinted(icon), "the target leaves Ice Lance's range while Fire Blast still reaches it: tinted")
+	Move(env, game, { [ICE_LANCE_6] = true, [FIRE_BLAST] = false })
+	assert(not Tinted(icon), "back inside Ice Lance's range while out of Fire Blast's: clear")
+	Write("iceLance", false)
+	assert(not game.ranged[ICE_LANCE_6], "switching off releases Ice Lance's range check")
+	Move(env, game, { [ICE_LANCE_6] = false, [FIRE_BLAST] = false })
+	assert(Tinted(icon), "Fire Blast shows again, tinted by its own range")
+	Write("iceLance", true)
+	assert(game.ranged[ICE_LANCE_6], "switching on enables it again")
+	known[ICE_LANCE_6] = nil
+	Fire(env, "SPELLS_CHANGED")
+	assert(not game.ranged[ICE_LANCE_6], "losing the talent releases it")
+	known[ICE_LANCE_6] = true
+	Fire(env, "SPELLS_CHANGED")
+	assert(game.ranged[ICE_LANCE_6], "learning it again enables it again")
+	Write("rules.range", "")
+	assert(not game.ranged[ICE_LANCE_6], "clearing the range tint releases it")
+	Write("rules.range", tostring(FIRE_BLAST))
+	Write("path", "reskin")
+	assert(not game.ranged[ICE_LANCE_6], "Blizzard's restyled rows release it")
+	local on, off = 0, 0
+	for _, call in ipairs(game.enables) do
+		assert(call[1] == ICE_LANCE_6, "KstyleUI enables and releases only Ice Lance's range check, got " .. tostring(call[1]))
+		if call[2] then on = on + 1 else off = off + 1 end
+	end
+	assert(on == 4 and off == 4, "every enable is released once, got " .. on .. " on and " .. off .. " off")
+	assert(game.ranged[FIRE_BLAST], "Blizzard's own Fire Blast check is left alone")
+	Clean(env, K, "Ice Lance's range feed")
+end)
+
 -- Range, proc and press events follow the spell the icon shows: Fire Blast's own events leave Ice Lance's icon alone.
 Case("events for the shown spell", function()
-	local env, K, ns, Write = New({ known = { [ICE_LANCE_6] = true } })
+	local env, K, ns, Write, _, game = New({ known = { [ICE_LANCE_6] = true } })
 	Write("rules.range", tostring(ICE_LANCE_6))
 	Write("essential.pressMirror", true)
 	local icon = IconOf(ns, "essential", FIRE_BLAST_ID)
-	local function Tinted() return icon.tint[1] ~= 1 or icon.tint[2] ~= 1 or icon.tint[3] ~= 1 end
-	Fire(env, "SPELL_RANGE_CHECK_UPDATE", ICE_LANCE_6, false, true)
-	assert(Tinted(), "Ice Lance out of range tints the icon")
-	Fire(env, "SPELL_RANGE_CHECK_UPDATE", FIRE_BLAST, true, true)
-	assert(Tinted(), "Fire Blast in range leaves Ice Lance's tint on")
-	Fire(env, "SPELL_RANGE_CHECK_UPDATE", ICE_LANCE_6, true, true)
-	assert(not Tinted(), "Ice Lance back in range clears the tint")
-	Fire(env, "SPELL_RANGE_CHECK_UPDATE", FIRE_BLAST, false, true)
-	assert(not Tinted(), "Fire Blast out of range does not tint Ice Lance's icon")
+	Move(env, game, { [ICE_LANCE_6] = false, [FIRE_BLAST] = true })
+	assert(Tinted(icon), "Ice Lance out of range tints the icon, though Fire Blast's in-range update comes after")
+	Move(env, game, { [ICE_LANCE_6] = true, [FIRE_BLAST] = false })
+	assert(not Tinted(icon), "Ice Lance back in range clears the tint, though Fire Blast's out-of-range update comes after")
 
 	Fire(env, "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", FIRE_BLAST)
 	assert(not icon.proc, "Fire Blast's proc does not light Ice Lance's icon")
