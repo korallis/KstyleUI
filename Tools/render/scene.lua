@@ -1293,7 +1293,8 @@ end
 
 -- Blank(item) -> true for an item Scene.Build returns that the page (Tools/render/render.js) draws nothing of, by kind:
 --   texture (drawTexture): a rect with no area, no alpha with its vertex colour's, a radial fill whose offsets and share
---     sweep no turn, or nothing to paint: no file, flat colour, atlas, missing file, file ID or gradient;
+--     sweep no turn, a gradient whose stops both have no alpha (the page cuts the texture by the stops' alphas), or
+--     nothing to paint: no file, flat colour, atlas, missing file, file ID or gradient;
 --   text (drawText): no alpha, no ink (no text, or colour codes, links and spaces only, with no inline glyph), a zoom with
 --     no size, or a colour with no alpha unless an outline, a shadow or an inline glyph still draws;
 --   swipe (drawSwipe): a rect with no area, no alpha, or none of its parts drawn (Scene.SwipeParts): its sector only
@@ -1312,6 +1313,10 @@ function Scene.Blank(item, unpainted)
 		end
 		local r = item.radial
 		if r and max(0, 1 - r.start - r.finish) * max(0, min(1, r.fraction)) <= 0 then
+			return true
+		end
+		local g = item.gradient
+		if g and (g.from[4] or 1) <= 0 and (g.to[4] or 1) <= 0 then
 			return true
 		end
 		return not unpainted and not (item.file or item.color or item.atlas or item.missing or item.fileID or item.gradient)
@@ -1337,7 +1342,7 @@ end
 -- SwipeParts(item) -> what the page draws of a swipe item (Tools/render/render.js drawSwipe): its sector, in its colour,
 -- texture and direction, only while the swipe draws, its colour has alpha and the sector sweeps something (the remaining
 -- share, or the elapsed share when reversed); its edge, at the hand the share sets, only while the share is between 0 and
--- 1; its countdown numbers in their font and zoom; and its alpha, rect and clip. The seconds left draw nothing of
+-- 1 and it has art or its colour has alpha (with no art, the stroke and its glow both take the colour's alpha); its countdown numbers in their font and zoom; and its alpha, rect and clip. The seconds left draw nothing of
 -- themselves: the countdown text carries them.
 function Scene.SwipeParts(item)
 	local out = { kind = item.kind, rect = item.rect, alpha = item.alpha, clip = item.clip }
@@ -1345,7 +1350,7 @@ function Scene.SwipeParts(item)
 	if item.drawSwipe ~= false and swept > 0 and colour and (colour[4] or 1) > 0 then
 		out.fraction, out.reverse, out.color, out.path = item.fraction, item.reverse, colour, item.path or item.file
 	end
-	if item.edge and item.fraction > 0 and item.fraction < 1 then
+	if item.edge and item.fraction > 0 and item.fraction < 1 and (item.edgeFile or (item.edge[4] or 1) > 0) then
 		out.fraction, out.edge, out.edgeScale, out.edgeFile = item.fraction, item.edge, item.edgeScale, item.edgeFile
 	end
 	if item.countdown then

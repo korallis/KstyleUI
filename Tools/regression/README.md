@@ -393,10 +393,10 @@ A read is read-only. It runs none of the addon's code: no ornament restyle, no m
 
 A read keeps only what the page paints, decided once in `scene.lua` and shared by the renderer and the checker:
 
-- **Items the page paints nothing of drop** (`Scene.Blank`, per item kind). Examples: a rect with no area, no alpha, a radial fill that sweeps nothing, a texture with nothing to paint, text with no ink (no text, or colour codes and spaces only), text in a colour with no alpha unless an outline, a shadow or an inline glyph still draws, and a swipe none of whose parts draw.
+- **Items the page paints nothing of drop** (`Scene.Blank`, per item kind). Examples: a rect with no area, no alpha, a radial fill that sweeps nothing, a gradient whose stops both have no alpha, a texture with nothing to paint, text with no ink (no text, or colour codes and spaces only), text in a colour with no alpha unless an outline, a shadow or an inline glyph still draws, and a swipe none of whose parts draw.
 - **A texture paints its one active source** (`Scene.PaintSource`: flat colour, atlas, file or cleared), whichever setter came last. A cleared texture paints nothing whatever colour it held before. A flat fill reads no texture coordinates, rotation, wrap, tiling or desaturation.
-- **A swipe reads by the parts the page draws** (`Scene.SwipeParts`). The sector draws only while the swipe draws, its colour has alpha and the sector sweeps something (a reversed swipe at full time sweeps nothing). The edge draws only between 0 and 1. The countdown numbers carry their font and zoom. The swipe's clip counts.
-- **A playing animation reads by what it draws over its whole run**, not where the clock has it. The read samples every playing group at the start of its run, and, while any plays, again with each one-shot group at its end, through the renderer's own sampling (`Scene.Build` with `settle`). The line also names each playing group's configuration. A restart reads alike; a changed configuration, or a group starting or stopping, counts.
+- **A swipe reads by the parts the page draws** (`Scene.SwipeParts`). The sector draws only while the swipe draws, its colour has alpha and the sector sweeps something (a reversed swipe at full time sweeps nothing). The edge draws only between 0 and 1, and only with art or a colour with alpha: with no art the page takes the edge colour's alpha for both its stroke and its glow. The countdown numbers carry their font and zoom. The swipe's clip counts.
+- **A playing animation reads by what it draws over its whole run**, not where the clock has it. The read samples every playing group at the start of its run, and, while any plays, again with each one-shot group at its end, through the renderer's own sampling (`Scene.Build` with `settle`). The end adds a line only for an item it paints otherwise than the start: a changed item, one that appears, or one that is gone. The line also names each playing group's configuration. A restart reads alike; a changed configuration, or a group starting or stopping, counts; an animation that changes nothing it draws adds nothing.
 - **A colour reads as the page paints it:** red, green and blue in steps of 1/255, a texture's colour times its vertex colour, alpha as it is. Nothing else is rounded beyond the renderer's own precision.
 
 A line also carries the item's place in the draw order (`Scene.DrawOrder`), the items of the same draw key it overlaps and is drawn over, and the animations playing on its object and parents. So two overlapping pieces swapping places on top read as a change, while the order unrelated pieces were made in does not, nor the order of two overlapping additive pieces, whose light the page sums, or of two pieces that paint the same solid colour. A button's state, the mouse, an attribute, a cooldown with nothing on, or an alpha an animation overrides counts only through what the renderer then paints, or through a behaviour check (`observe`).
@@ -434,6 +434,24 @@ Some effects have no art for the checker to read in the stub. A family's `observ
 | The corner a moved bag window holds (Hold the nearest corner), which shows only when the window next grows or shrinks | `bags_effect_env.lua`, `Held` | `test-bags-parity.lua` |
 
 Aura buttons draw only once a unit has auras. `aura_fixture_engine.lua` (unit frames) and `auras_env.lua` (Auras) place only the buttons an aura fills, through `aura_flow.lua`, which follows the client's flow layout at the pinned commit. An empty button stays unplaced, as in the game.
+
+### The reader mutation campaign
+
+The campaign proves that each row's credit comes from the row's own reader. It is a one-off run, never part of checks. `EFFECT_MUTATE` changes `Effect.Judge`:
+
+- `EFFECT_MUTATE=list` judges as usual and writes one tab-separated line to stderr per judged row: `MUTATE`, the mode, the context label, the key, whether the row acts, and a sample of what changed.
+- `EFFECT_MUTATE=freeze` writes each row's old value in place of every value it tries, the combat write included, so the store keeps the old value and `SettingChanged` carries it. Every read of the key then returns what it did before. The control row is not frozen, so its context still reaches the screen; its verdict prints no line.
+
+Run every settings-effect file in both modes, keeping the stderr lines:
+
+```sh
+for f in Tools/regression/test-settings-effect-*.lua; do
+	EFFECT_MUTATE=list lua5.1 "$f" 2>&1 >/dev/null | grep '^MUTATE' >> list.tsv
+	EFFECT_MUTATE=freeze lua5.1 "$f" 2>&1 >/dev/null | grep '^MUTATE' >> freeze.tsv
+done
+```
+
+A survivor is a row whose `list` line says it acts and whose `freeze` line still says it acts: something other than its reader made the change. Join the two files on file, context and key. Every row that acts in `list` must have a `freeze` line too; a row with none was not reached under the freeze, so the campaign says nothing about it. Count those rows and keep the count at 0. A survivor is triaged: a read path the freeze misses (fix the freeze), an observe line that reads the setting rather than its effect (read the effect), a repaint from the look itself, such as pool history or refresh order (find the cause; report it first when it lies in addon code), or a shared effect (add a check the reader alone controls, and prove it fails under the freeze).
 
 ## Taint scan
 

@@ -91,9 +91,10 @@ end
 --   motion: the animation groups playing on the object or its parents, with the fields the renderer samples them by
 --     (scene.lua animationState), so a write that changes how something moves acts. A group that is not playing draws
 --     nothing. A playing group is read by what it draws over its whole run, not where the clock has it: the read samples
---     every group at the start of its run, and, while any plays, again with each one-shot group at its end (lines
---     prefixed "at end:"), through the renderer's own sampling (Scene.Build opts.settle). A restart reads alike; a group
---     that starts, stops or changes its configuration still counts.
+--     every group at the start of its run, and, while any plays, again with each one-shot group at its end, through the
+--     renderer's own sampling (Scene.Build opts.settle); the end adds a line ("at end:") only for an item it paints
+--     otherwise than the start. A restart reads alike; a group that starts, stops or changes its configuration still
+--     counts, and one that changes nothing it draws adds nothing.
 --   stacking: the items of the same draw key that it overlaps and that the renderer draws under it, so a write that
 --     changes which of two overlapping pieces is on top acts, while the order unrelated pieces were made in does not;
 --     two additive pieces (ADD) are left unordered, as the page sums their light in either order, and so are two pieces
@@ -273,8 +274,9 @@ function Effect.Snapshot(env, observe)
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
 	local now = Clock(env)
-	for _, settle in ipairs(Playing(env) and { "start", "end" } or { "start" }) do
-		local ties, prefix = {}, settle == "end" and "at end: " or ""
+	-- Phase(settle) -> each item's full line in that read, keyed by its object and kind, as a list per key.
+	local function Phase(settle)
+		local ties, out = {}, {}
 		for _, item in ipairs(Read(env, now, settle)) do
 			local line = ItemLine(env, item, labels, motions)
 			local key = concat({ Scene.DrawOrder(item) }, ",")
@@ -287,7 +289,34 @@ function Effect.Snapshot(env, observe)
 			end
 			tie[#tie + 1] = { rect = item.rect, line = line, additive = additive, solid = solid }
 			sort(under)
-			add(prefix .. (under[1] and line .. " over=[" .. concat(under, " | ") .. "]" or line))
+			local id = item.object or line
+			out[id] = out[id] or {}
+			local each = out[id]
+			each[#each + 1] = under[1] and line .. " over=[" .. concat(under, " | ") .. "]" or line
+		end
+		return out
+	end
+	local start = Phase("start")
+	for _, list in pairs(start) do
+		for _, line in ipairs(list) do add(line) end
+	end
+	-- The end of each one-shot run counts only where it paints otherwise than the start: an item whose line differs, one
+	-- that appears, or one that is gone ("at end: gone"). An animation that changes nothing it draws adds nothing.
+	if Playing(env) then
+		local finish = Phase("end")
+		for id, list in pairs(finish) do
+			local before = {}
+			for _, line in ipairs(start[id] or {}) do before[line] = (before[line] or 0) + 1 end
+			for _, line in ipairs(list) do
+				if (before[line] or 0) > 0 then before[line] = before[line] - 1 else add("at end: " .. line) end
+			end
+		end
+		for id, list in pairs(start) do
+			local after = {}
+			for _, line in ipairs(finish[id] or {}) do after[line] = (after[line] or 0) + 1 end
+			for _, line in ipairs(list) do
+				if (after[line] or 0) > 0 then after[line] = after[line] - 1 else add("at end: gone " .. line) end
+			end
 		end
 	end
 	local cvars = rawget(env, "_cvars")
