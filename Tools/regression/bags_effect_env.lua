@@ -57,6 +57,9 @@ local DISENCHANT = 13262
 -- use, as the game reports it after a cast, and two currencies, one tracked; on a first load they pin a potion. With visits, also what a visit needs, and what the add-on says in chat is kept.
 -- As in the game, Core's login starts the module only when the saved switch is on.
 local HEARTH_SLOT = 8
+-- NOW: the stub's clock (env._now) for these loads, which GetTime answers too; the hearthstone was used 100 seconds
+-- before it, so its 30-minute cooldown runs at every look.
+local NOW = 1700000000
 local function Bags(visits)
 	return {
 		[0] = { size = 16, items = {
@@ -64,7 +67,7 @@ local function Bags(visits)
 			Item("helm", { bind = 2, bound = true, equipLoc = "INVTYPE_HEAD", expansion = 1 }),
 			Item("ring", { bound = true, equipLoc = "INVTYPE_FINGER" }),
 			Item("junk"), Item("greyNoValue"), Item("potion"), Item("cloth"),
-			[HEARTH_SLOT] = Item("hearth", { cooldown = { 100, 1800 } }),
+			[HEARTH_SLOT] = Item("hearth", { cooldown = { NOW - 100, 1800 } }),
 		} },
 		[1] = { size = 8, items = { Item("potion"), Item("potion"), Item("potion"), Item("potion"), Item("potion"), Item("potion") } },
 		[2] = visits and { size = 36, items = {} } or nil,
@@ -112,6 +115,8 @@ local function Boot(saved, visits)
 		currencies = { { name = "Honor", quantity = 120, iconFileID = 1, currencyTypesID = 43 } },
 		setup = function(e)
 			e.SetCallLog(false)
+			e._now = NOW
+			e.GetTime = function() return e._now end
 			if visits then
 				e.CreateFrame("Frame", "CharacterFrame", e.UIParent):Hide()
 				SellJunk(e)
