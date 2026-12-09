@@ -229,9 +229,10 @@ local function Judge(b, nameOff, whole, clear, marked)
 		faults[#faults + 1] = string.format("%q's centre line is at %.2f, outside the frame's %.2f to %.2f", number.text,
 			centre - fr.bottom, 0, fr.top - fr.bottom)
 	end
-	-- The number crosses the frame's left or right edge, by more than the pixel the grid may move an edge, only where no
-	-- free run of its row holds it, and then only on the side away from the name and its level; or where it rides a
-	-- detached bar the player made wider than the frame, inside that bar.
+	-- The number crosses the frame's left or right edge, by more than the pixel the grid may move an edge, only where it
+	-- must be whole (a percentage) and no free run of its row holds it, and then only on the side away from the name and
+	-- its level; or where it rides a detached bar the player made wider than the frame, inside that bar. A wider format
+	-- stops at the edge, for the client to shorten.
 	local width, pixel = fr.right - fr.left, b.K.Widgets.Border(view.parent)
 	if number.x0 < -pixel or number.x1 > width + pixel then
 		local name = Run(env, view.name, frame)
@@ -241,7 +242,8 @@ local function Judge(b, nameOff, whole, clear, marked)
 		local onWideBar = bar and (bar.left < -EPS or bar.right > width + EPS) and number.x0 >= bar.left - EPS and number.x1 <= bar.right + EPS
 		local need = number.need
 		if not (PERCENT[format] or whole) then need = math.min(need, D.TextWidth(L.WIDEST.current[1], number.path, number.size) * number.k) end
-		if not ((away and not RoomInRow(b, number, width, need)) or onWideBar) then
+		local keepsWhole = PERCENT[format] or whole
+		if not ((keepsWhole and away and not RoomInRow(b, number, width, need)) or onWideBar) then
 			faults[#faults + 1] = string.format("%q runs %.2f to %.2f, outside the frame's 0 to %.2f", number.text, number.x0, number.x1, width)
 		end
 	end
