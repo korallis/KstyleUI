@@ -1,4 +1,4 @@
--- Reminders.lua: the missing buff on each group frame: the first buff you know that a member lacks, read by spell name only while the game says neither aura data nor that buff's aura is secret.
+-- Reminders.lua: the missing buff on each group frame: the first buff you know any rank of that a member lacks, read by spell name only while the game says neither aura data nor any of its ranks' auras is secret.
 local _, ns = ...
 
 local K = KstyleUI
@@ -10,15 +10,15 @@ local Reminders = {}
 ns.Reminders = Reminders
 
 local BUFFS = {
-	{ key = "fortitude", spells = { 1243, 21562 } },
-	{ key = "wild", spells = { 1126, 21849 } },
-	{ key = "intellect", spells = { 1459, 23028 }, mana = true },
-	{ key = "spirit", spells = { 14752, 27681 }, mana = true },
-	{ key = "thorns", spells = { 467 }, tanks = true },
-	{ key = "salvation", spells = { 1038, 25895 }, notTanks = true },
-	{ key = "MIGHT", spells = { 19740, 25782 }, blessing = true },
-	{ key = "WISDOM", spells = { 19742, 25894 }, blessing = true },
-	{ key = "KINGS", spells = { 20217, 25898 }, blessing = true },
+	{ key = "fortitude", spells = { { 1243, 1244, 1245, 2791, 10937, 10938 }, { 21562, 21564 } } },
+	{ key = "wild", spells = { { 1126, 5232, 6756, 5234, 8907, 9884, 9885 }, { 21849, 21850 } } },
+	{ key = "intellect", spells = { { 1459, 1460, 1461, 10156, 10157 }, { 23028 } }, mana = true },
+	{ key = "spirit", spells = { { 14752, 14818, 14819, 27841 }, { 27681 } }, mana = true },
+	{ key = "thorns", spells = { { 467, 782, 1075, 8914, 9756, 9910 } }, tanks = true },
+	{ key = "salvation", spells = { { 1038 }, { 25895 } }, notTanks = true },
+	{ key = "MIGHT", spells = { { 19740, 19834, 19835, 19836, 19837, 19838, 25291 }, { 25782, 25916 } }, blessing = true },
+	{ key = "WISDOM", spells = { { 19742, 19850, 19852, 19853, 19854, 25290 }, { 25894, 25918 } }, blessing = true },
+	{ key = "KINGS", spells = { { 20217 }, { 25898 } }, blessing = true },
 }
 local ROLE_BLESSING = { TANK = "tankBlessing", HEALER = "healerBlessing" }
 local FILTER = "HELPFUL"
@@ -26,6 +26,15 @@ local MANA = 0
 
 local known
 local hasTank
+
+local function KnownRank(book, buff)
+	for _, ranks in ipairs(buff.spells) do
+		for _, id in ipairs(ranks) do
+			local ok, has = pcall(book.IsSpellKnown, id)
+			if ok and Plain(has, "boolean") then return id end
+		end
+	end
+end
 
 local function Known()
 	if known then return known end
@@ -36,18 +45,11 @@ local function Known()
 		return known
 	end
 	for _, buff in ipairs(BUFFS) do
-		local id
-		for _, each in ipairs(buff.spells) do
-			local ok, has = pcall(book.IsSpellKnown, each)
-			if ok and Plain(has, "boolean") then
-				id = each
-				break
-			end
-		end
+		local id = KnownRank(book, buff)
 		if id then
 			local names = {}
-			for _, each in ipairs(buff.spells) do
-				names[#names + 1] = Plain(spell.GetSpellName(each), "string")
+			for _, ranks in ipairs(buff.spells) do
+				names[#names + 1] = Plain(spell.GetSpellName(ranks[1]), "string")
 			end
 			known[#known + 1] = { buff = buff, names = #names == #buff.spells and names or nil, icon = spell.GetSpellTexture and spell.GetSpellTexture(id) }
 		end
@@ -58,9 +60,11 @@ end
 local function Has(unit, entry)
 	local api, secrets = C_UnitAuras, C_Secrets
 	if not (entry.names and api and type(api.GetAuraDataBySpellName) == "function" and secrets and type(secrets.ShouldSpellAuraBeSecret) == "function") then return nil end
-	for _, id in ipairs(entry.buff.spells) do
-		local ok, secret = pcall(secrets.ShouldSpellAuraBeSecret, id)
-		if not ok or Plain(secret, "boolean") ~= false then return nil end
+	for _, ranks in ipairs(entry.buff.spells) do
+		for _, id in ipairs(ranks) do
+			local ok, secret = pcall(secrets.ShouldSpellAuraBeSecret, id)
+			if not ok or Plain(secret, "boolean") ~= false then return nil end
+		end
 	end
 	for _, name in ipairs(entry.names) do
 		local ok, aura = pcall(api.GetAuraDataBySpellName, unit, name, FILTER)
@@ -183,7 +187,7 @@ local function PaintSample(f, sample)
 			break
 		end
 	end
-	local icon = buff and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(buff.spells[1])
+	local icon = buff and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(buff.spells[1][1])
 	tile.tile.icon:SetTexture(icon)
 	tile:SetShown(cfg.place ~= "NONE" and sample.role == "HEALER" and icon ~= nil)
 end
