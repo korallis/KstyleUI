@@ -480,15 +480,15 @@ local function ownAlpha(node)
 	return alpha
 end
 
--- alphaThrough(object, clock, own) -> the alpha an object draws at: own(node) for it and each parent, each times its
--- animations' alpha at clock, up to a node that ignores its parent's alpha.
-local function alphaThrough(object, clock, own)
+-- effectiveAlpha(object) -> the alpha an object draws at: its own and each parent's, each times its animations' alpha at
+-- the build's clock, up to a node that ignores its parent's alpha.
+local function effectiveAlpha(object)
 	local alpha = 1
 	local node = object
 	while node do
-		local value = own(node)
+		local value = ownAlpha(node)
 		if animated(node) then
-			local _, _, scale, absolute = animationState(node, clock)
+			local _, _, scale, absolute = animationState(node, animationClock)
 			value = absolute and scale or value * scale
 		end
 		alpha = alpha * value
@@ -498,16 +498,6 @@ local function alphaThrough(object, clock, own)
 		node = node._parent
 	end
 	return alpha
-end
-
-local function effectiveAlpha(object)
-	return alphaThrough(object, animationClock, ownAlpha)
-end
-
--- Alpha(object, clock) -> the alpha Scene.Build draws an object at, read fresh: its own alpha, revealed where secret,
--- times its parents', with animations at clock.
-function Scene.Alpha(object, clock)
-	return alphaThrough(object, clock, findOwnAlpha)
 end
 
 -- layerOf(region, hovered) -> the draw layer Scene.Build draws a region on and its sublevel, the layer nil on a
@@ -807,11 +797,11 @@ end
 
 -- Anchors -----------------------------------------------------------------------------------------
 
--- natural(env, region, log): a font string with no width or height of its own takes its natural size from its text,
--- approximately, as the game sizes it.
+-- natural(env, region, log) -> { w, h, sideW, sideH, wrapSpec }: a font string with no width or height of its own takes
+-- its natural size from its text, approximately, as the game sizes it; sideW and sideH are the sides its anchors fix,
+-- and wrapSpec what a wrapping text needs to grow taller. It writes nothing on the region: a solver keeps the measure.
 local function natural(env, region, log)
-	region._naturalW, region._naturalH, region._naturalSideW, region._naturalSideH = nil, nil, nil, nil
-	region._wrapSpec, region._wrapped = nil, nil
+	local measure = {}
 	local text = textOf(env, region)
 	if text ~= "" then
 		local fontPath, size = fontOf(env, region, log)
@@ -828,20 +818,21 @@ local function natural(env, region, log)
 		if not hasW and not (xs[0] and xs[1]) then
 			-- The natural width is the drawn words', without colour codes, links and textures, as the game sizes it,
 			-- plus each inline atlas (|A:name:height:width|a) at its width.
-			region._naturalW = textWidthEm(plainText(text), fontPath) * size
-			for _, _, width in text:gmatch("|A:([^:|]+):(%d+):(%d+)[^|]*|a") do region._naturalW = region._naturalW + tonumber(width) end
-			region._naturalSideW = xs[1] and "right" or xs[0.5] and "center" or "left"
+			measure.w = textWidthEm(plainText(text), fontPath) * size
+			for _, _, width in text:gmatch("|A:([^:|]+):(%d+):(%d+)[^|]*|a") do measure.w = measure.w + tonumber(width) end
+			measure.sideW = xs[1] and "right" or xs[0.5] and "center" or "left"
 		end
 		if not hasH and not (ys[0] and ys[1]) then
 			local _, breaks = text:gsub("\n", "")
 			local spacing = spacingOf(env, region)
-			region._naturalH = size * lineEm(region) * (breaks + 1) + spacing * breaks
-			region._naturalSideH = ys[1] and "top" or ys[0.5] and "middle" or "bottom"
+			measure.h = size * lineEm(region) * (breaks + 1) + spacing * breaks
+			measure.sideH = ys[1] and "top" or ys[0.5] and "middle" or "bottom"
 			if state(region, "WordWrap") ~= false then
-				region._wrapSpec = { text = text, size = size, fontPath = fontPath, spacing = spacing, em = lineEm(region) }
+				measure.wrapSpec = { text = text, size = size, fontPath = fontPath, spacing = spacing, em = lineEm(region) }
 			end
 		end
 	end
+	return measure
 end
 
 local Solver = {}
@@ -851,8 +842,21 @@ local function newSolver(env, opts, log)
 	return setmetatable({
 		env = env, opts = opts, log = log,
 		rects = {}, solving = {},
+		-- What the solver works out about an object it places, kept here rather than on the object: a font string's
+		-- natural size (natural), a line's turn, and whether a text wrapped onto more than one line.
+		naturals = {}, turns = {}, wrapped = {},
 		screen = nil,
 	}, Solver)
+end
+
+-- naturalOf(object) -> the natural size the solver measured for a font string, else the one a test set on the object
+-- itself (_naturalW, _naturalH, _naturalSideW, _naturalSideH, _wrapSpec), as a scene that sizes a text by its own words
+-- does.
+function Solver:naturalOf(object)
+	return self.naturals[object] or {
+		w = rawget(object, "_naturalW"), h = rawget(object, "_naturalH"), sideW = rawget(object, "_naturalSideW"),
+		sideH = rawget(object, "_naturalSideH"), wrapSpec = rawget(object, "_wrapSpec"),
+	}
 end
 
 local function parsePoint(pack)
@@ -914,7 +918,7 @@ function Solver:solve(object)
 		return self.screen
 	end
 	-- A Line's unturned rect lies around the middle of its start and end points, as long as they are apart and as tall
-	-- as its thickness; object._turn is the angle the page turns the whole quad by, as the game draws it.
+	-- as its thickness; turns[object] is the angle the page turns the whole quad by, as the game draws it.
 	if object._type == "Line" then
 		local scale, ends = effectiveScale(object), {}
 		for i, key in ipairs({ "StartPoint", "EndPoint" }) do
@@ -929,23 +933,24 @@ function Solver:solve(object)
 		local dx, dy = ends[2][1] - ends[1][1], ends[2][2] - ends[1][2]
 		local half, thick = math.sqrt(dx * dx + dy * dy) / 2, num(env, state(object, "Thickness"), 1) * scale / 2
 		local cx, cy = (ends[1][1] + ends[2][1]) / 2, (ends[1][2] + ends[2][2]) / 2
-		object._turn = math.atan2(dy, dx)
+		self.turns[object] = math.atan2(dy, dx)
 		return { cx - half, cy - thick, cx + half, cy + thick }
 	end
 	local width, height = num(env, object._width), num(env, object._height)
 	if self.natural and object._type == "FontString" and not ((width or 0) > 0 and (height or 0) > 0) then
-		natural(env, object, self.log)
+		self.naturals[object] = natural(env, object, self.log)
 	end
 	local scale = effectiveScale(object)
 	if object._atlasSize then
 		width, height = object._atlasSize[1], object._atlasSize[2]
 	end
-	if (not width or width == 0) and object._naturalW then
-		width = object._naturalW
+	local measure = self:naturalOf(object)
+	if (not width or width == 0) and measure.w then
+		width = measure.w
 	end
-	local wrap = object._wrapSpec
-	if (not height or height == 0) and object._naturalH then
-		height = object._naturalH
+	local wrap = measure.wrapSpec
+	if (not height or height == 0) and measure.h then
+		height = measure.h
 	else
 		wrap = nil
 	end
@@ -955,7 +960,7 @@ function Solver:solve(object)
 	if height then
 		height = height * scale
 	end
-	local owner = object._barOwner or self.fills and object._parent and rawget(object._parent, "_barTexture") == object and object._parent
+	local owner = object._barOwner
 	if owner then
 		return self:barFill(object, owner)
 	end
@@ -1009,7 +1014,7 @@ function Solver:solve(object)
 		return nil, "width unknown"
 	end
 	-- A wrapping text with a width from its anchors is as tall as the lines it wraps into.
-	object._wrapped = nil
+	self.wrapped[object] = nil
 	local lo, hi = false, false
 	for _, a in ipairs(ys) do
 		lo, hi = lo or a[1] == 0, hi or a[1] == 1
@@ -1017,7 +1022,7 @@ function Solver:solve(object)
 	if wrap and not (lo and hi) then
 		local lines = Scene.WrappedLines(wrap.text, wrap.size, wrap.fontPath, (right - left) / scale)
 		height = (wrap.size * wrap.em * lines + wrap.spacing * (lines - 1)) * scale
-		object._wrapped = lines > 1
+		self.wrapped[object] = lines > 1
 	end
 	local bottom, top = self:span(ys, height)
 	if not bottom then
@@ -1205,19 +1210,76 @@ end
 
 local DRAW = setmetatable({}, { __mode = "k" })
 
--- Blank(item) -> true for an item Scene.Build returns that the page (Tools/render/render.js) draws nothing of: a rect
--- with no area, a radial fill whose offsets and share sweep no turn (drawItem, the radial sweep), and text in a colour
--- with no alpha.
-function Scene.Blank(item)
-	local rect = item.rect
-	if rect and (rect[3] <= 0 or rect[4] <= 0) then
+-- colourWins(region) -> true while a texture's flat colour came after its file or atlas, as SetColorTexture replaces the
+-- file in the game and a file set after the colour replaces the colour. The stub records which came last
+-- (_colourLast), call log or not; only a fixture that sets the state alone leaves the call log to decide.
+local function colourWins(region)
+	local last = rawget(region, "_colourLast")
+	if last ~= nil then
+		return last
+	end
+	for i = #region._calls, 1, -1 do
+		local method = region._calls[i].method
+		if method == "SetColorTexture" then
+			return true
+		elseif method == "SetTexture" or method == "SetAtlas" then
+			return false
+		end
+	end
+	return true
+end
+
+-- PaintSource(env, region) -> what a texture paints, decided once from the setter that came last: "colour" (a flat
+-- colour), "atlas", "file" (a path or file ID, a secret one revealed as the engine draws it), "cleared" (a file or atlas
+-- last set to nothing, which the game draws nothing of), or nil for a texture never given any.
+function Scene.PaintSource(env, region)
+	local st = region._state
+	if st.ColorTexture and colourWins(region) then
+		return "colour"
+	end
+	if st.Atlas then
+		local atlas = st.Atlas[1]
+		return (atlas == nil or atlas == "") and "cleared" or "atlas"
+	end
+	if st.Texture then
+		local path = reveal(env, st.Texture[1])
+		return (path == nil or path == "") and "cleared" or "file"
+	end
+	return st.ColorTexture and "colour" or nil
+end
+
+-- Blank(item) -> true for an item Scene.Build returns that the page (Tools/render/render.js) draws nothing of, by kind:
+--   texture (drawTexture): a rect with no area, no alpha with its vertex colour's, a radial fill whose offsets and share
+--     sweep no turn, or nothing to paint: no file, flat colour, atlas, missing file, file ID or gradient;
+--   text (drawText): no alpha or no text, a zoom with no size, or a colour with no alpha;
+--   swipe (drawSwipe): a rect with no area, no alpha, or none of its parts drawn (Scene.SwipeParts): its sector only
+--     while the swipe draws, its edge only while the share is between 0 and 1, and its countdown numbers.
+-- With unpainted, a texture with nothing to paint still counts: one the engine paints with no Lua call the stubs see.
+function Scene.Blank(item, unpainted)
+	local rect, kind = item.rect, item.kind
+	local flat = rect and (rect[3] <= 0 or rect[4] <= 0)
+	if (item.alpha or 1) <= 0 then
 		return true
 	end
-	local r = item.radial
-	if r and max(0, 1 - r.start - r.finish) * max(0, min(1, r.fraction)) <= 0 then
-		return true
+	if kind == "texture" then
+		local vertex = item.vertex
+		if flat or (vertex and (vertex[4] or 1) <= 0) then
+			return true
+		end
+		local r = item.radial
+		if r and max(0, 1 - r.start - r.finish) * max(0, min(1, r.fraction)) <= 0 then
+			return true
+		end
+		return not unpainted and not (item.file or item.color or item.atlas or item.missing or item.fileID or item.gradient)
+	elseif kind == "text" then
+		local zoom = item.zoom
+		return item.text == nil or item.text == "" or (zoom ~= nil and not (zoom[1] > 0 and zoom[2] > 0))
+			or (type(item.color) == "table" and item.color[4] == 0)
+	elseif kind == "swipe" then
+		local parts = Scene.SwipeParts(item)
+		return flat or not (parts.color or parts.edge or parts.countdown)
 	end
-	return item.kind == "text" and type(item.color) == "table" and item.color[4] == 0
+	return false
 end
 
 -- SwipeParts(item) -> what the page draws of a swipe item (Tools/render/render.js drawSwipe): its sector, in its colour,
@@ -1338,71 +1400,13 @@ local function maskPaints(solver, region, place, resolve, unresolved)
 	return out
 end
 
--- Reader(env, clock) -> what Scene.Build decides about drawing one object, asked one object at a time, with caches of its
--- own (Scene.Build's are its own), so it reads a load as it stands and writes nothing to the stub objects; its
--- animations and timer fills are at clock, as Scene.Build's at opts.time. Its fields:
---   solver        the rect solver (Scene.RectSolver at clock) it places objects with, which places a status bar's fill as
---                 Scene.Build does (Solver:barFill) without the mark the build writes on it;
---   alpha(o)      the alpha o draws at, as Scene.Build's walk reads it (Scene.Alpha at clock);
---   rect(o)       o's rect in world units, nil where the solver cannot place it, which Scene.Build then drops;
---   drawn(o, r)   a rect of o as its own and its ancestors' frame Scales draw it, in screen units;
---   cut(o)        true when o lies wholly outside the bound its clipping ancestors (SetClipsChildren) set, which
---                 Scene.Build drops: a region's bound is its frame's, its frame's own clipping included, and a frame's
---                 is its parent's;
---   masks(r)      the masks a texture draws through (Scene.Build's item.masks), their files left unresolved.
-function Scene.Reader(env, clock)
-	local solver, maps, clips = Scene.RectSolver(env, clock), {}, {}
-	solver.fills = true
-	local reader = { solver = solver }
-	function reader.alpha(object)
-		return alphaThrough(object, clock, findOwnAlpha)
-	end
-	function reader.rect(object)
-		return solver:rect(object)
-	end
-	function reader.drawn(object, rect)
-		return screenRect(drawn(drawMapIn(maps, clock, solver, object), rect))
-	end
-	local function bound(frame)
-		if not frame then
-			return nil
-		end
-		if clips[frame] == nil then
-			local clip = bound(frame._parent)
-			local rect = state(frame, "ClipsChildren") == true and solver:rect(frame)
-			if rect then
-				clip = intersect(clip, reader.drawn(frame, rect))
-			end
-			clips[frame] = clip or false
-		end
-		return clips[frame] or nil
-	end
-	function reader.cut(object)
-		local clip = bound(object._parent)
-		local rect = clip and solver:rect(object)
-		if not rect then
-			return false
-		end
-		local turn = (object._turn or 0) + (animated(object) and select(7, animationState(object, clock)) or 0)
-		return outside(reader.drawn(object, rect), clip, turn ~= 0) == true
-	end
-	function reader.masks(region)
-		return maskPaints(solver, region, reader.drawn, function() return nil end)
-	end
-	return reader
-end
-
--- FillPaint(env, solver, fill, bar, now, hovered) -> what a status bar's fill texture paints, as Scene.Build draws it,
--- writing nothing to the stub objects: dropped, true where Scene.Build drops the shown fill before painting it, in its
--- order (on a HIGHLIGHT layer unless hovered, at alpha 0 through its parents, or in a colour with no alpha); rect, the
--- fill's rect in world units (Solver:barFill, nil where the bar's rect does not resolve); fraction, the filled share;
--- vertex, its colour with the bar's (Scene.Vertex); and in the Radial render mode radial { fraction, start, finish,
--- reverse }, the sector the page cuts from the whole rect, else texCoord, the share of the texture a linear fill shows,
--- which a texture's own coordinates override.
-function Scene.FillPaint(env, solver, fill, bar, now, hovered)
+-- FillPaint(env, fill, bar, now) -> what a status bar's fill texture paints of the bar, as Scene.Build draws it, writing
+-- nothing to the stub objects: fraction, the filled share; and in the Radial render mode radial { fraction, start,
+-- finish, reverse }, the sector the page cuts from the whole rect, else texCoord, the share of the texture a linear fill
+-- shows, which a texture's own coordinates override.
+function Scene.FillPaint(env, fill, bar, now)
 	local f = Scene.BarFraction(env, bar, now)
-	local paint = { rect = solver:barFill(fill, bar), fraction = round4(f), vertex = Scene.Vertex(env, fill, bar) }
-	paint.dropped = layerOf(fill, hovered) == nil or Scene.Alpha(fill, now) <= 0 or Scene.Drops(paint.vertex)
+	local paint = { fraction = round4(f) }
 	if Scene.Radial(env, bar) then
 		-- The Radial render mode drives the texture's radial fill (SimpleStatusBarConstantsDocumentation.lua): offsets
 		-- are shares of a turn, 0 at the bottom, and the fill runs clockwise, anticlockwise when reversed
@@ -1567,11 +1571,11 @@ function Scene.Build(env, opts)
 		item.rect = drawnRect(object, rect)
 		item.object = object
 		-- A Rotation animation turns the whole quad about its middle, as a line's own turn does.
-		local turn = (object._turn or 0) + (animated(object) and select(7, animationState(object, animationClock)) or 0)
+		local turn = (solver.turns[object] or 0) + (animated(object) and select(7, animationState(object, animationClock)) or 0)
 		if turn ~= 0 then item.turn = round4(turn) end
 		-- A wrapped text's height came from the solver; the page keeps it instead of re-deriving one line, and
 		-- draws a block it measures shorter from the side the text grows from, as the game does.
-		if object._wrapped and item.natural then
+		if solver.wrapped[object] and item.natural then
 			item.grow = item.natural.height
 			item.natural.height = nil
 			if next(item.natural) == nil then
@@ -1585,35 +1589,12 @@ function Scene.Build(env, opts)
 		return maskPaints(solver, region, drawnRect, resolve, function(unplaced) logLine("mask unresolved: " .. describe(unplaced)) end)
 	end
 
-	-- A flat colour set after the file replaces it, as SetColorTexture does in the game; a file set after the
-	-- colour replaces the colour. The stub records which came last (_colourLast), call log or not.
-	local function colourWins(region)
-		if not region._state.ColorTexture then
-			return false
-		end
-		local last = rawget(region, "_colourLast")
-		if last ~= nil then
-			return last
-		end
-		for i = #region._calls, 1, -1 do
-			local method = region._calls[i].method
-			if method == "SetColorTexture" then
-				return true
-			elseif method == "SetTexture" or method == "SetAtlas" then
-				return false
-			end
-		end
-		return true
-	end
-
 	local function textureItem(region, frame, alpha)
 		local item = { kind = "texture", alpha = round4(alpha) }
+		local source = Scene.PaintSource(env, region)
 		local path, wrapH, wrapV = state(region, "Texture")
 		-- A secret file ID (the aura engine's secretwrap) is revealed here, as the engine draws it.
-		path = reveal(env, path)
-		if path ~= nil and colourWins(region) then
-			path = nil
-		end
+		path = source == "file" and reveal(env, path) or nil
 		if path ~= nil then
 			local resolved = resolve(path)
 			if resolved then
@@ -1633,7 +1614,7 @@ function Scene.Build(env, opts)
 			end
 			item.wrap = (wrapH == "REPEAT" or wrapV == "REPEAT") and { wrapH == "REPEAT", wrapV == "REPEAT" } or nil
 		end
-		local atlas = state(region, "Atlas")
+		local atlas = source == "atlas" and state(region, "Atlas") or nil
 		if atlas then
 			item.atlas = atlas
 			local info = Scene.AtlasInfo(atlas)
@@ -1646,8 +1627,8 @@ function Scene.Build(env, opts)
 				item.pendingLog = "atlas " .. tostring(atlas) .. " is drawn as a grey box: the client's atlas tables have no such name, or the atlas cache is not built (python3 Tools/render/atlas.py build --scan)"
 			end
 		end
-		local colour = color4(region._state.ColorTexture, nil, env)
-		if colour and (item.file == nil or colourWins(region)) then
+		local colour = source == "colour" and color4(region._state.ColorTexture, nil, env)
+		if colour then
 			item.color = colour
 			item.color[4] = 1
 		end
@@ -1721,7 +1702,7 @@ function Scene.Build(env, opts)
 		end
 		item.masks = masks(region)
 		if region._barOwner then
-			local paint = Scene.FillPaint(env, solver, region, region._barOwner, now)
+			local paint = Scene.FillPaint(env, region, region._barOwner, now)
 			item.fraction = paint.fraction
 			item.bar = true
 			item.radial = paint.radial
@@ -1774,12 +1755,13 @@ function Scene.Build(env, opts)
 		if region._lineEm then
 			item.lineEm = region._lineEm
 		end
-		if region._naturalW then
-			item.natural = { width = region._naturalSideW }
+		local measure = solver:naturalOf(region)
+		if measure.w then
+			item.natural = { width = measure.sideW }
 		end
-		if region._naturalH then
+		if measure.h then
 			item.natural = item.natural or {}
-			item.natural.height = region._naturalSideH
+			item.natural.height = measure.sideH
 		end
 		item.mark = region._renderMark or frame._renderMark
 		return zoomed(item, region)
@@ -2007,7 +1989,7 @@ function Scene.Build(env, opts)
 					region._atlasSize = { info.width, info.height }
 				end
 			elseif region._type == "FontString" then
-				natural(env, region, logLine)
+				solver.naturals[region] = natural(env, region, logLine)
 			end
 		end
 	end
@@ -2041,6 +2023,19 @@ function Scene.Build(env, opts)
 		DRAW[item] = { item.strata, item.level, item.layer, item.sublevel }
 		item.strata, item.level, item.layer, item.sublevel, item.seq = nil, nil, nil, nil, nil
 	end
+	-- A read keeps only what the page draws (Scene.Blank), and a texture never given a file, atlas or colour: the
+	-- engine paints such textures (a portrait, an aura button's icon) with no Lua call the stubs see.
+	if opts.read then
+		local kept = {}
+		for _, item in ipairs(items) do
+			local object = item.object
+			local unpainted = item.kind == "texture" and object ~= nil and Scene.PaintSource(env, object) == nil
+			if not Scene.Blank(item, unpainted) then
+				kept[#kept + 1] = item
+			end
+		end
+		items = kept
+	end
 
 	animationClock = nil
 	ownAlphaCache, drawMaps = {}, {}
@@ -2061,12 +2056,11 @@ function Scene.Font(env, region)
 	return path, size, flags
 end
 
--- RectSolver(env, time) -> a solver on the owner's screen and UIParent that RectIn resolves objects with, its
--- animations and timer bar fills at time (none played without one, as Scene.Build without opts.time). It caches
+-- RectSolver(env) -> a solver on the owner's screen and UIParent that RectIn resolves objects with. It caches
 -- each rect it resolves, so a caller that reads many rects between layout changes (the stubs' GetLeft and
 -- friends) makes one and keeps it until an anchor, size, scale or text changes.
-function Scene.RectSolver(env, time)
-	local solver = newSolver(env, { time = time }, function() end)
+function Scene.RectSolver(env)
+	local solver = newSolver(env, {}, function() end)
 	solver.natural = true
 	local width, height = env.GetPhysicalScreenSize()
 	local uiParent = env.UIParent

@@ -91,10 +91,14 @@ end
 --   motion: the animation groups playing on the object or its parents, with the fields the renderer samples them by
 --     (scene.lua animationState), so a write that changes how something moves acts though the frame at the clock does
 --     not show it. A group that is not playing draws nothing.
--- Two differences from the renderer are deliberate (Tools/regression/README.md, The settings checker): a HIGHLIGHT layer
--- counts as drawn (the build hovers every frame), and a texture whose file or atlas was cleared, with no colour, counts
--- as nothing drawn. An item the page draws nothing of (Scene.Blank) counts as nothing too.
--- The build writes caches on the stub objects; Read puts back each that a later read of the stub would see, so a read
+--   stacking: the items of the same draw key that it overlaps and that the renderer draws under it, so a write that
+--     changes which of two overlapping pieces is on top acts, while the order unrelated pieces were made in does not.
+-- The read keeps what the page draws (Scene.Blank): a texture draws its one active paint source (Scene.PaintSource), so
+-- a cleared texture draws nothing whatever colour it held. Two differences from the page are deliberate
+-- (Tools/regression/README.md, The settings checker): a HIGHLIGHT layer counts as drawn (the build hovers every frame),
+-- and a texture never given a file, atlas or colour counts as drawn, as the engine paints those with no Lua call the
+-- stubs see.
+-- The build keeps its measures in its own solver; Read puts back the three caches it leaves on stub objects, so a read
 -- changes nothing the addon or a later read sees.
 
 -- Clock(env) -> the env's clock, the one time a snapshot reads everything that changes with time at: the game's GetTime
@@ -109,11 +113,10 @@ end
 
 local HOVERED = setmetatable({}, { __index = function() return true end })
 
--- Read(env, now) -> the items Scene.Build draws at now with every frame hovered. The build writes three caches that
--- outlive it and that later reads of the stub would see: a countdown's text (_renderText), a fill's owner (_barOwner,
--- which the rect solver reads) and an atlas size (_atlasSize); Read puts each back as it was. The caches it writes on a
--- font string or a line (natural size, wrapping, angle) are worked out afresh at every solve, by a build and by the
--- stub's own measuring alike, so they hold nothing of an earlier read.
+-- Read(env, now) -> the items Scene.Build draws at now with every frame hovered, in read mode. The build writes three
+-- caches on stub objects that the stub's own measuring and the render audits read after it: a countdown's text
+-- (_renderText), a fill's owner (_barOwner) and a texture's atlas size (_atlasSize, cleared on every texture); Read puts
+-- each back as it was. Everything else it works out stays in its solver.
 local function Read(env, now)
 	local saved, n = {}, 0
 	local function keep(object, field)
@@ -125,30 +128,12 @@ local function Read(env, now)
 		if countdown then keep(countdown, "_renderText") end
 		if fill then keep(fill, "_barOwner") end
 		for _, region in ipairs(frame._regions) do
-			if region._type == "Texture" and region._state.Atlas then keep(region, "_atlasSize") end
+			if region._type == "Texture" and (region._state.Atlas or rawget(region, "_atlasSize") ~= nil) then keep(region, "_atlasSize") end
 		end
 	end
 	local scene = Scene.Build(env, { time = now, hover = HOVERED, read = true })
 	for i = 1, n, 3 do rawset(saved[i], saved[i + 1], saved[i + 2]) end
 	return scene.items
-end
-
--- Cleared(object) -> true for a texture whose file or atlas was last set to nothing and that holds no colour. A texture
--- never given a file stays drawn: the engine fills such textures with no Lua call the stubs see (SetPortraitTexture, an
--- aura button's icon).
-local function Cleared(object)
-	local state = object._state
-	if state.ColorTexture then return false end
-	local file, atlas = state.Texture, state.Atlas
-	return (file and (file[1] == nil or file[1] == "")) or (atlas and (atlas[1] == nil or atlas[1] == "")) or false
-end
-
--- Nothing(item) -> true for an item that draws nothing: the page draws nothing of it (Scene.Blank), or it is a cleared
--- texture, the deliberate difference above.
-local function Nothing(item)
-	if Scene.Blank(item) then return true end
-	local object = item.object
-	return item.kind == "texture" and object ~= nil and rawget(object, "_state") ~= nil and Cleared(object)
 end
 
 local LEFT_OUT = { object = true, mark = true, missing = true }
@@ -198,7 +183,8 @@ local function Encode(env, value, labels)
 	return "(" .. concat(parts, ",") .. ")"
 end
 
--- ItemLine(env, item, labels, motions) -> one line that holds everything the renderer draws of one item (see above).
+-- ItemLine(env, item, labels, motions) -> one line that holds everything the renderer draws of one item but its stacking
+-- (see above).
 local function ItemLine(env, item, labels, motions)
 	local object = item.object
 	local drawn = item.kind == "swipe" and Scene.SwipeParts(item) or item
@@ -218,6 +204,11 @@ end
 
 local kept = setmetatable({}, { __mode = "k" })
 
+-- Overlap(a, b) -> true when two item rects ({ x, y, width, height }) share some area.
+local function Overlap(a, b)
+	return a ~= nil and b ~= nil and a[1] < b[1] + b[3] and b[1] < a[1] + a[3] and a[2] < b[2] + b[4] and b[2] < a[2] + a[4]
+end
+
 -- Snapshot(env, observe) -> { lines = { [line] = count } }: one line per item the renderer draws (see above), plus the
 -- CVars a stub keeps in env._cvars, the lines observe(env) returns for effects no frame shows, and the rounds Keep kept.
 function Effect.Snapshot(env, observe)
@@ -226,8 +217,19 @@ function Effect.Snapshot(env, observe)
 		lines[line] = (lines[line] or 0) + 1
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
+	local ties = {}
 	for _, item in ipairs(Read(env, Clock(env))) do
-		if not Nothing(item) then add(ItemLine(env, item, labels, motions)) end
+		local line = ItemLine(env, item, labels, motions)
+		local key = concat({ Scene.DrawOrder(item) }, ",")
+		local tie = ties[key] or {}
+		ties[key] = tie
+		local under = {}
+		for _, other in ipairs(tie) do
+			if Overlap(other.rect, item.rect) then under[#under + 1] = other.line end
+		end
+		tie[#tie + 1] = { rect = item.rect, line = line }
+		sort(under)
+		add(under[1] and line .. " over=[" .. concat(under, " | ") .. "]" or line)
 	end
 	local cvars = rawget(env, "_cvars")
 	if type(cvars) == "table" then
