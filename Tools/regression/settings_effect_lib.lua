@@ -89,8 +89,11 @@ end
 --     justification and shadow; a swipe only the parts the page draws of it (Scene.SwipeParts); never the local file a
 --     path resolves to, nor the marks and missing-art flags that only help a person read a render;
 --   motion: the animation groups playing on the object or its parents, with the fields the renderer samples them by
---     (scene.lua animationState), so a write that changes how something moves acts though the frame at the clock does
---     not show it. A group that is not playing draws nothing.
+--     (scene.lua animationState), so a write that changes how something moves acts. A group that is not playing draws
+--     nothing. A playing group is read by what it draws over its whole run, not where the clock has it: the read samples
+--     every group at the start of its run, and, while any plays, again with each one-shot group at its end (lines
+--     prefixed "at end:"), through the renderer's own sampling (Scene.Build opts.settle). A restart reads alike; a group
+--     that starts, stops or changes its configuration still counts.
 --   stacking: the items of the same draw key that it overlaps and that the renderer draws under it, so a write that
 --     changes which of two overlapping pieces is on top acts, while the order unrelated pieces were made in does not.
 -- The read keeps what the page draws (Scene.Blank): a texture draws its one active paint source (Scene.PaintSource), so
@@ -117,7 +120,7 @@ local HOVERED = setmetatable({}, { __index = function() return true end })
 -- caches on stub objects that the stub's own measuring and the render audits read after it: a countdown's text
 -- (_renderText), a fill's owner (_barOwner) and a texture's atlas size (_atlasSize, cleared on every texture); Read puts
 -- each back as it was. Everything else it works out stays in its solver.
-local function Read(env, now)
+local function Read(env, now, settle)
 	local saved, n = {}, 0
 	local function keep(object, field)
 		n = n + 3
@@ -131,7 +134,7 @@ local function Read(env, now)
 			if region._type == "Texture" and (region._state.Atlas or rawget(region, "_atlasSize") ~= nil) then keep(region, "_atlasSize") end
 		end
 	end
-	local scene = Scene.Build(env, { time = now, hover = HOVERED, read = true })
+	local scene = Scene.Build(env, { time = now, hover = HOVERED, read = true, settle = settle })
 	for i = 1, n, 3 do rawset(saved[i], saved[i + 1], saved[i + 2]) end
 	return scene.items
 end
@@ -229,6 +232,18 @@ end
 
 local kept = setmetatable({}, { __mode = "k" })
 
+-- Playing(env) -> true while some animation group in the load is playing.
+local function Playing(env)
+	for _, frame in ipairs(env._frames) do
+		for _, object in ipairs({ frame, unpack(frame._regions) }) do
+			for _, group in ipairs(rawget(object, "_groups") or {}) do
+				if type(rawget(group, "_playedAt")) == "number" then return true end
+			end
+		end
+	end
+	return false
+end
+
 -- Overlap(a, b) -> true when two item rects ({ x, y, width, height }) share some area.
 local function Overlap(a, b)
 	return a ~= nil and b ~= nil and a[1] < b[1] + b[3] and b[1] < a[1] + a[3] and a[2] < b[2] + b[4] and b[2] < a[2] + a[4]
@@ -242,19 +257,22 @@ function Effect.Snapshot(env, observe)
 		lines[line] = (lines[line] or 0) + 1
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
-	local ties = {}
-	for _, item in ipairs(Read(env, Clock(env))) do
-		local line = ItemLine(env, item, labels, motions)
-		local key = concat({ Scene.DrawOrder(item) }, ",")
-		local tie = ties[key] or {}
-		ties[key] = tie
-		local under = {}
-		for _, other in ipairs(tie) do
-			if Overlap(other.rect, item.rect) then under[#under + 1] = other.line end
+	local now = Clock(env)
+	for _, settle in ipairs(Playing(env) and { "start", "end" } or { "start" }) do
+		local ties, prefix = {}, settle == "end" and "at end: " or ""
+		for _, item in ipairs(Read(env, now, settle)) do
+			local line = ItemLine(env, item, labels, motions)
+			local key = concat({ Scene.DrawOrder(item) }, ",")
+			local tie = ties[key] or {}
+			ties[key] = tie
+			local under = {}
+			for _, other in ipairs(tie) do
+				if Overlap(other.rect, item.rect) then under[#under + 1] = other.line end
+			end
+			tie[#tie + 1] = { rect = item.rect, line = line }
+			sort(under)
+			add(prefix .. (under[1] and line .. " over=[" .. concat(under, " | ") .. "]" or line))
 		end
-		tie[#tie + 1] = { rect = item.rect, line = line }
-		sort(under)
-		add(under[1] and line .. " over=[" .. concat(under, " | ") .. "]" or line)
 	end
 	local cvars = rawget(env, "_cvars")
 	if type(cvars) == "table" then

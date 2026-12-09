@@ -16,6 +16,8 @@
 --   iconDirs   folders searched for <fileID>.png, in order
 --   read       true for a read of the load as it stands, such as the settings checker's: no ornament restyle and no
 --              material painting, the two render aids that run addon code
+--   settle     with read, where each playing animation group is sampled: "start" (each at the start of its run) or
+--              "end" (a one-shot group at its end, a looping one at its start)
 
 local Scene = {}
 
@@ -313,6 +315,9 @@ end
 
 -- The clock Scene.Build samples playing animation groups at, set for the duration of a build.
 local animationClock = nil
+-- Where a read samples each playing group (opts.settle, read mode only): "start", every group at the start of its run;
+-- "end", a one-shot group at its end and a looping one at its start. nil samples each group where the clock has it.
+local settledAt = nil
 -- The alpha each node's own calls give it, found once per build: a node's call log can run to thousands of
 -- entries, and every drawable asks for the alpha of each of its ancestors.
 local ownAlphaCache = {}
@@ -328,7 +333,24 @@ local function eased(p, smoothing)
 	return p
 end
 
-local function animationSchedule(group)
+local animationSchedule
+
+-- startOf(group, now) -> the time a playing group's run is read from: when it was played, or, in a settled read, the
+-- time that puts the group at the point of its run the read samples (settledAt), so a restart reads alike.
+local function startOf(group, now)
+	local started = group._playedAt
+	if type(started) ~= "number" or not settledAt or type(now) ~= "number" then
+		return started
+	end
+	local looping = state(group, "Looping")
+	if settledAt == "end" and looping ~= "REPEAT" and looping ~= "BOUNCE" then
+		local _, total = animationSchedule(group)
+		return now - total
+	end
+	return now
+end
+
+function animationSchedule(group)
 	local orders, lengths, offsets = {}, {}, {}
 	for _, anim in ipairs(group._anims or {}) do
 		local order = state(anim, "Order") or 1
@@ -399,7 +421,7 @@ local function animationState(frame, now, active)
 		only[pair[1]][pair[2]] = true
 	end
 	for _, group in ipairs(groups) do
-		local started = group._playedAt
+		local started = startOf(group, now)
 		if type(started) == "number" and now >= started then
 			local elapsed = now - started
 			local offsets, total = animationSchedule(group)
@@ -1523,6 +1545,7 @@ function Scene.Build(env, opts)
 	end
 	local solver = newSolver(env, opts, logLine)
 	animationClock = opts.time
+	settledAt = opts.read and opts.settle or nil
 	ownAlphaCache, drawMaps = {}, {}
 	aimed, clipping = {}, env._clip == true
 	local function aim(object)
@@ -1691,7 +1714,7 @@ function Scene.Build(env, opts)
 		-- A playing FlipBook animation shows the cell its progress has reached, counted along the rows from the top
 		-- left, as the engine steps it; a repeating group starts over each cycle.
 		for _, group in ipairs(region._groups or {}) do
-			local started = group._playedAt
+			local started = startOf(group, animationClock)
 			for _, anim in ipairs(type(started) == "number" and type(animationClock) == "number" and group._anims or {}) do
 				if anim._type == "FlipBook" then
 					local fRows, fColumns = num(env, state(anim, "FlipBookRows"), 1), num(env, state(anim, "FlipBookColumns"), 1)
@@ -2079,7 +2102,7 @@ function Scene.Build(env, opts)
 		items = kept
 	end
 
-	animationClock = nil
+	animationClock, settledAt = nil, nil
 	ownAlphaCache, drawMaps = {}, {}
 	local physical = { width = width, height = height }
 	return {
