@@ -91,7 +91,9 @@ local function NumberSpot(s, scale, places, last)
 	local need = last.w >= signed and not last.bareOnly and signed or bare
 	local least = PERCENT_FORMATS[s.powerText] and need or min(need, first)
 	if last.w < least then
-		last.x, last.w = last.x + (last.w - least) * (last.grow or 0.5), least
+		local x, room = last.x + (last.w - least) * (last.grow or 0.5), last.room
+		if room and least <= room.w then x = max(room.x, min(x, room.x + room.w - least)) end
+		last.x, last.w = x, least
 	end
 	return last, need < signed, min(need, last.w)
 end
@@ -241,6 +243,10 @@ local function Full(out, s, scale, height)
 			local alone = { x = left, w = rest, bareOnly = true }
 			local whole = { x = bar.x + TEXT_GAP, w = max(0, right - bar.x - TEXT_GAP), bareOnly = true }
 			local across = { x = ix, w = iw }
+			local portrait = out.portrait
+			if portrait and rowY >= portrait.y + portrait.h then
+				across.room = Rect(glass.x + PAD_X, rowY, max(0, glass.w - 2 * PAD_X), rowH)
+			end
 			local spot, bare, need = NumberSpot(s, scale, { sharing or lane, onBar, alone, whole }, across)
 			out.numberSpot, out.powerBare = spot, bare
 			if spot == sharing and detail then
@@ -323,6 +329,15 @@ local function NumberMid(out, s, scale, spot)
 	return box.y + box.h / 2
 end
 
+local MARKER_EXTRA, MARKER_GAP = 4, 4
+Geometry.MARKER_EXTRA, Geometry.MARKER_GAP = MARKER_EXTRA, MARKER_GAP
+
+local function MarkerCut(s, rowTop)
+	if not s.raidMarker then return 0 end
+	local size = (s.markerSize or 0) > 0 and s.markerSize or (s.iconSize or 12) + MARKER_EXTRA
+	return size / 2 > rowTop and size + MARKER_GAP or 0
+end
+
 local function Compact(out, s, scale, left, right, height)
 	local ix, iw = left + COMPACT_PAD, right - left - 2 * COMPACT_PAD
 	local top, bottom = COMPACT_PAD, height - COMPACT_PAD
@@ -334,10 +349,12 @@ local function Compact(out, s, scale, left, right, height)
 	local healthW = min(Column(s, s.healthText, Size(s, "health", scale), iw), span)
 	if powerH > 0 then
 		out.power = Rect(ix, top + healthH + GAP, iw, powerH)
-		if s.name then healthW = min(healthW, max(0, span - NAME_SHOWN_EM * DrawnSize(s, "name", scale) - GAP)) end
+		local nameFloor = NAME_SHOWN_EM * DrawnSize(s, "name", scale)
+		if s.name then healthW = min(healthW, max(0, span - nameFloor - GAP)) end
 		if BarNumber(s) then
 			local healthCost = healthW > 0 and healthW + GAP or 0
-			local nameCost = s.name and min(span - healthCost, NAME_SHOWN_EM * DrawnSize(s, "name", scale)) + GAP or 0
+			if healthW <= 0 then nameFloor = nameFloor + MarkerCut(s, top) end
+			local nameCost = s.name and min(span - healthCost, nameFloor) + GAP or 0
 			local room = span - nameCost
 			local across, column = { x = ix, w = iw }, { x = nameX + nameCost, w = max(0, room), grow = 0 }
 			local reach = max(Reach(s, scale, "health"), s.name and Reach(s, scale, "name") or 0)
@@ -892,14 +909,12 @@ end
 
 local LUMEN = { vitals = Vitals, sigil = Sigil, card = Card, row = PillRow, column = ColumnFrame, bar = BarFrame, slab = SlabFrame, line = LineFrame }
 
-local MARKER_EXTRA, MARKER_GAP = 4, 4
-Geometry.MARKER_EXTRA, Geometry.MARKER_GAP = MARKER_EXTRA, MARKER_GAP
 
 function Geometry.Overlaps(a, b)
 	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 end
 
-local function Marker(out, s)
+local function Marker(out, s, scale)
 	if not s.raidMarker then
 		return
 	end
@@ -927,6 +942,13 @@ local function Marker(out, s)
 	out.marker = Rect(name.x, name.y + name.h / 2 - size / 2, size, size)
 	out.markedName = Rect(name.x + cut, name.y, name.w - (centred and 2 or 1) * cut, name.h)
 	out.markerCentred = centred
+	local health, marked = out.healthText, out.markedName
+	local short = NAME_SHOWN_EM * DrawnSize(s, "name", scale) - marked.w
+	if short > 0 and not centred and health and health.y == name.y and health.x >= name.x + name.w then
+		local give = min(short, health.w)
+		marked.w = marked.w + give
+		out.markedHealth = Rect(health.x + give, health.y, health.w - give, health.h)
+	end
 end
 
 local NEIGHBOURS = { { "name", "name" }, { "healthText", "health" }, { "healthSub", "sub" }, { "levelText", "level" }, { "caption", "caption" }, { "cast", "cast" } }
@@ -994,7 +1016,8 @@ local function PowerLane(out, s, scale, width, height, beside)
 			places[2] = { x = after, w = max(0, panel.x + panel.w - after) }
 			places[3] = { x = panel.x, w = max(0, power.x - TEXT_GAP - panel.x) }
 		end
-		spot, out.powerBare = NumberSpot(s, scale, places, { x = panel.x, w = panel.w })
+		local area = out.chrome and out.glass or panel
+		spot, out.powerBare = NumberSpot(s, scale, places, { x = area.x, w = area.w })
 	end
 	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, scale, NumberBox(out, s, scale, spot), min(0, power.x), max(width, power.x + power.w)))
 end
@@ -1068,13 +1091,13 @@ function Geometry.Frame(s, width, height, fontScale)
 		lumen(out, s, width, height, scale)
 		PowerAbove(out, s)
 		PowerLane(out, s, scale, width, height)
-		Marker(out, s)
+		Marker(out, s, scale)
 		return out
 	end
 	local out = Plate(s, width, height, scale, height < FULL_MIN_HEIGHT) or Plate(s, width, height, scale, true)
 	PowerAbove(out, s)
 	PowerLane(out, s, scale, width, height)
-	Marker(out, s)
+	Marker(out, s, scale)
 	return out
 end
 
