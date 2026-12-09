@@ -1,0 +1,2 @@
+-- test-settings-effect-unitframes-cast-icon-agree-more.lua: the second half of test-settings-effect-unitframes-cast-icon-agree.lua: the target Column short and at its own height, the icon's X on a Column and on the Medallions slab, the pet Plate matched narrower and switched off, and the spell texture inside the icon's border on a narrow caption bar.
+assert(loadfile("Tools/regression/test-settings-effect-unitframes-cast-icon-agree.lua"))("second")
