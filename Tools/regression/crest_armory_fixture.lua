@@ -20,7 +20,7 @@ function F.New(class, known, frames)
 			e.GetShapeshiftFormID = function() return e._form end
 			e.C_Item = { GetItemCount = function() return 1 end, GetItemCooldown = function() return 10, 120, true end, GetItemIconByID = function(id) return 200000 + id end,
 				GetItemSpell = function(id) if id == 4001 then return "Use", 23723 end end }
-			e.C_DurationUtil = { CreateDuration = function() return { SetTimeFromStart = function(d, start, duration) d.start, d.duration = start, duration end } end }
+			e.C_DurationUtil = { CreateDuration = function() return { SetTimeFromStart = function(d, start, duration) d.start, d.duration, d.finish = start, duration, start + duration end } end }
 			e._slotGroups = true
 			Slots.Install(e)
 			e.AuraContainerSortMethod, e.AuraContainerSortDirection = { Default = 0, AuraInstanceIDOnly = 8 }, { Normal = 0, Reverse = 1 }

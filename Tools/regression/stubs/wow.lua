@@ -575,11 +575,14 @@ function Object:GetAlpha()
 	return self._alpha
 end
 
+-- A texture shows whichever of a flat colour (SetColorTexture) and a file or atlas (SetTexture, SetAtlas) came last, as
+-- the game does; _colourLast records which, whether or not the call log is on (Tools/render/scene.lua colourWins).
 for _, field in ipairs({ "VertexColor", "ColorTexture" }) do
 	Object["Set" .. field] = function(self, ...)
 		local a = select(4, ...)
 		if field == "ColorTexture" then
 			self._state.Atlas = nil
+			self._colourLast = true
 		end
 		self._state[field] = pack(...)
 		self._alpha = a == nil and 1 or a
@@ -1363,11 +1366,13 @@ function Object:GetMaskTexture(i) return self._masks and self._masks[i] end
 function Object:SetTexture(...)
 	self._state.Atlas = nil
 	self._state.Texture = pack(...)
+	self._colourLast = false
 end
 
 function Object:SetAtlas(...)
 	self._state.Texture = nil
 	self._state.Atlas = pack(...)
+	self._colourLast = false
 end
 
 -- The file ID a texture shows: the number SetTexture last got, as the game reports it. A secret
@@ -1801,12 +1806,14 @@ local setTexture = quietSetter("Texture")
 function Quiet:SetTexture(...)
 	self._state.Atlas = nil
 	setTexture(self, ...)
+	self._colourLast = false
 end
 
 local setAtlas = quietSetter("Atlas")
 function Quiet:SetAtlas(...)
 	self._state.Texture = nil
 	setAtlas(self, ...)
+	self._colourLast = false
 end
 
 local setAlpha, setBooleanAlpha = quietSetter("Alpha"), quietSetter("AlphaFromBoolean")
@@ -1815,6 +1822,7 @@ for _, field in ipairs({ "VertexColor", "ColorTexture" }) do
 	Quiet["Set" .. field] = function(self, ...)
 		if field == "ColorTexture" then
 			self._state.Atlas = nil
+			self._colourLast = true
 		end
 		set(self, ...)
 		local a = select(4, ...)

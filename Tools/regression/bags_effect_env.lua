@@ -317,6 +317,19 @@ local function Drag(env, K)
 	env.RunTimers()
 end
 
+-- Held(env) -> what Observe reads, and the corner the bag window holds. Hold the nearest corner re-saves a moved window
+-- at the corner nearest it with offsets that keep it where it is, so nothing moves when it is written; it shows when
+-- the window next grows or shrinks toward that corner. The renderer cannot see that from one look, so the row is judged
+-- by the corner it holds, which test-bags-parity.lua proves (lines 249-253: a window near the top left holds that
+-- corner; lines 673-688: off gives each window its own anchor back and leaves it where it is).
+local function Held(env)
+	local out = Observe(env)
+	local layout = modules[env] and env._addons.KstyleUI and env._addons.KstyleUI.Layout
+	local held = layout and layout.Get("bags.inventory")
+	out[#out + 1] = "bag window holds " .. tostring(held and held.anchor)
+	return out
+end
+
 -- Visits: the families of rows that act only on a visit or an action, each with its show, in five files to keep each
 -- well under its time budget. Character window opens bags starts on, so its sibling sees the bags it opens.
 S.VISITS = {
@@ -342,7 +355,7 @@ S.VISITS = {
 	actions = {
 		{ "sorting", {}, { "sortDirection", "sortBottom" }, Sort },
 		{ "sections emptied while open", { compactBags = true }, { "shrink" }, Shrink },
-		{ "after a drag to the top left", {}, { "nearestCorner" }, Drag },
+		{ "after a drag to the top left", {}, { "nearestCorner" }, Drag, Held },
 		{ "the bags open", {}, { "rows", "maxHeight" } },
 	},
 }

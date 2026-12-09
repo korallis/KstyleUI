@@ -46,7 +46,7 @@ local function New(class, opts)
 			e.Enum.PowerType = e.Enum.PowerType or { Mana = 0 }
 			e.UnitPowerPercent = function() return 0.25 end
 			e.C_CurveUtil = { CreateCurve = function() return { AddPoint = function() end, SetType = function() end } end }
-			e.C_DurationUtil = { CreateDuration = function() return { SetTimeFromStart = function(d, start, duration) d.start, d.duration = start, duration end } end }
+			e.C_DurationUtil = { CreateDuration = function() return { SetTimeFromStart = function(d, start, duration) d.start, d.duration, d.finish = start, duration, start + duration end } end }
 			e.GetTime = e.GetTime or function() return e._now or 0 end
 			e._petSpells = {}
 			for _, id in ipairs(opts.petSpells or {}) do e._petSpells[id] = true end

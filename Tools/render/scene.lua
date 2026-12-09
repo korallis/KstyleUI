@@ -1155,12 +1155,14 @@ end
 -- remaining and total, are understood.
 function Scene.CooldownFraction(env, cooldown, now)
 	now = now or env._time or (type(env.GetTime) == "function" and env.GetTime()) or 0
-	-- The stub marks a cooldown cleared since it last started (_lastCooldown false), call log or not.
-	if rawget(cooldown, "_lastCooldown") == false then
+	-- The stub records the setter that last started a cooldown (_lastCooldown), or false once Clear came after it,
+	-- whether or not the call log is on. Only a fixture that sets the state alone leaves it unset; then the call log
+	-- decides: the latest call wins, and Clear wins when it came last.
+	local last = rawget(cooldown, "_lastCooldown")
+	if last == false then
 		return nil
 	end
-	-- The stub keeps every setter's last arguments; the latest call decides, and Clear wins when it came last.
-	local calls = cooldown._calls or {}
+	local calls = last == nil and cooldown._calls or {}
 	for i = #calls, 1, -1 do
 		local method = calls[i].method
 		if method == "Clear" then
@@ -1169,7 +1171,9 @@ function Scene.CooldownFraction(env, cooldown, now)
 			break
 		end
 	end
-	local object = cooldown._state.CooldownFromDurationObject and cooldown._state.CooldownFromDurationObject[1]
+	-- A duration object counts while it is the latest start, or where the stub has no record of the latest.
+	local current = last == nil or last.field == "CooldownFromDurationObject"
+	local object = current and cooldown._state.CooldownFromDurationObject and cooldown._state.CooldownFromDurationObject[1]
 	if type(object) == "table" then
 		local remaining, total = num(env, object.remaining), num(env, object.total)
 		if remaining and total and total > 0 then
@@ -1582,10 +1586,14 @@ function Scene.Build(env, opts)
 	end
 
 	-- A flat colour set after the file replaces it, as SetColorTexture does in the game; a file set after the
-	-- colour replaces the colour.
+	-- colour replaces the colour. The stub records which came last (_colourLast), call log or not.
 	local function colourWins(region)
 		if not region._state.ColorTexture then
 			return false
+		end
+		local last = rawget(region, "_colourLast")
+		if last ~= nil then
+			return last
 		end
 		for i = #region._calls, 1, -1 do
 			local method = region._calls[i].method

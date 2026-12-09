@@ -401,6 +401,7 @@ Some effects have no art for the checker to read in the stub. A family's `observ
 | The crest's click target (Crest travel clicks) | `actionbars_crest_rows_lib.lua`, `Clicks` | `test-actionbars-travel.lua` |
 | The game's raid frames and raid manager (Hide Blizzard raid frames, Keep raid tools available) | `groupframes_effect_env.lua`, `BlizzardRaid` | `test-groupframes-blizzard-raid.lua` |
 | The fonts of the game tooltip's lines, which the engine places (Fonts by role, Names and Title) | `test-settings-effect-appearance-fonts.lua`, `TooltipFonts` | `test-tooltips-role-fonts.lua` |
+| The corner a moved bag window holds (Hold the nearest corner), which shows only when the window next grows or shrinks | `bags_effect_env.lua`, `Held` | `test-bags-parity.lua` |
 
 Aura buttons draw only once a unit has auras. `aura_fixture_engine.lua` (unit frames) and `auras_env.lua` (Auras) place only the buttons an aura fills, through `aura_flow.lua`, which follows the client's flow layout at the pinned commit. An empty button stays unplaced, as in the game.
 
