@@ -188,6 +188,9 @@ local function Judge(b, nameOff, whole, clear, marked)
 		faults[#faults + 1] = "the number does not show"
 		return faults
 	end
+	if not Shows(number) then
+		faults[#faults + 1] = string.format("%q's box is %.2f, too narrow for its first character and an ellipsis", number.text, number.box)
+	end
 	-- A casting focus's spell name may meet the number only where no height inside the frame clears it and the frame's
 	-- own texts, and then the number keeps clear of those (review r4: a slab too short for every text at its size).
 	local own, all = {}, {}
@@ -229,10 +232,10 @@ local function Judge(b, nameOff, whole, clear, marked)
 		faults[#faults + 1] = string.format("%q's centre line is at %.2f, outside the frame's %.2f to %.2f", number.text,
 			centre - fr.bottom, 0, fr.top - fr.bottom)
 	end
-	-- The number crosses the frame's left or right edge, by more than the pixel the grid may move an edge, only where it
-	-- must be whole (a percentage) and no free run of its row holds it, and then only on the side away from the name and
-	-- its level; or where it rides a detached bar the player made wider than the frame, inside that bar. A wider format
-	-- stops at the edge, for the client to shorten.
+	-- The number crosses the frame's left or right edge, by more than the pixel the grid may move an edge, only where no
+	-- free run of its row holds what it must show (a percentage whole; a wider format its first character and an
+	-- ellipsis, as it otherwise stops at the edge for the client to shorten), and then only on the side away from the
+	-- name and its level; or where it rides a detached bar the player made wider than the frame, inside that bar.
 	local width, pixel = fr.right - fr.left, b.K.Widgets.Border(view.parent)
 	if number.x0 < -pixel or number.x1 > width + pixel then
 		local name = Run(env, view.name, frame)
@@ -240,10 +243,9 @@ local function Judge(b, nameOff, whole, clear, marked)
 		if name and level then name = { x0 = math.min(name.x0, level.x0), x1 = math.max(name.x1, level.x1) } end
 		local away = name and (number.x0 >= name.x1 - EPS or number.x1 <= name.x0 + EPS)
 		local onWideBar = bar and (bar.left < -EPS or bar.right > width + EPS) and number.x0 >= bar.left - EPS and number.x1 <= bar.right + EPS
-		local need = number.need
-		if not (PERCENT[format] or whole) then need = math.min(need, D.TextWidth(L.WIDEST.current[1], number.path, number.size) * number.k) end
 		local keepsWhole = PERCENT[format] or whole
-		if not ((keepsWhole and away and not RoomInRow(b, number, width, need)) or onWideBar) then
+		local need = keepsWhole and number.need or D.TextWidth(number.text:sub(1, 1) .. "...", number.path, number.size) * number.k
+		if not ((away and not RoomInRow(b, number, width, need)) or onWideBar) then
 			faults[#faults + 1] = string.format("%q runs %.2f to %.2f, outside the frame's 0 to %.2f", number.text, number.x0, number.x1, width)
 		end
 	end
@@ -421,6 +423,10 @@ local CASES = {
 		writes = { { "focus.fonts.name.size", 32 }, { "focus.name", false }, { "focus.level", false }, { "focus.healthText", "none" }, { "focus.castbar", false } } },
 	{ id = "S7-1", form = 2, w = 100, h = 60, font = "PTSerifRegular", setup = function(b) local undo = Sized(1.0, 1.15)(b); return undo end, unit = { name = "Morwenna", power = 10200, powerMax = 10200 }, what = "an unfitted slab 100 by 60 at text size 1.15, name font 32: the name re-bound to the room the number leaves", writes = { { "focus.powerText", "auto" }, { "focus.fonts.name.size", 32 }, { "focus.fonts.health.size", 6 }, { "focus.fonts.power.size", 12 }, { "focus.fonts.level.size", 12 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "currentMax" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" } } },
 	{ id = "S8-1", form = 4, w = 120, h = 70, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.8, 1.30)(b); return undo end, unit = { name = "Willowbrook", power = 10200, powerMax = 10200 }, what = "a compact plate 120 by 70 with its portrait, Both at PT Serif 16 and text size 1.3: across the bar where the health text gives way", writes = { { "focus.powerText", "both" }, { "focus.fonts.name.size", 28 }, { "focus.fonts.health.size", 28 }, { "focus.fonts.power.size", 16 }, { "focus.fonts.level.size", 9 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "both" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" }, { "focus.portrait", true }, { "focus.portraitSide", "LEFT" } } },
+	{ id = "R7-1", form = 7, w = 120, h = 30, setup = Fixed, font = "PTSerifRegular", unit = { name = "Willowbrook", marker = 5 }, marked = true,
+		what = "portrait on the left, cast bar and health text off, a 48-unit raid marker, name font 20, Current and max at 24: a digit and an ellipsis at least",
+		writes = { { "focus.portrait", true }, { "focus.portraitSide", "LEFT" }, { "focus.castbar", false }, { "focus.healthText", "none" }, { "focus.markerSize", 48 },
+			{ "focus.fonts.name.size", 20 }, { "focus.powerText", "currentMax" }, { "focus.fonts.power.size", 24 } } },
 	{ id = "A2-8b", form = 6, w = 120, h = 55, clear = true, what = "interface size 0.6, the focus casting Frostbolt: clear of the card's cast line",
 		setup = function(b) local undo, stop = Sized(0.6, 1)(b), Cast(b); return function() stop(); undo() end end },
 	{ id = "A2-8", form = 6, w = 180, h = 55, what = "power font 32, the focus casting Frostbolt",
@@ -478,7 +484,13 @@ local function Check(b, c, h)
 	Lay(b, c.w, h)
 	local nameOff = Shows(Run(env, b.view.name, b.view.button))
 	Write(b, "focus.power", true)
-	Lay(b, c.w, h)
+	if c.from then
+		Lay(b, c.from, h)
+		b.K.Layout.Set("unitframes.focus", "width", c.w)
+		env.RunTimers()
+	else
+		Lay(b, c.w, h)
+	end
 	if c.marker then
 		env._units.focus.marker = c.marker
 		env.FireEvent("RAID_TARGET_UPDATE")

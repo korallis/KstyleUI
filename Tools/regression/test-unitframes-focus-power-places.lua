@@ -164,6 +164,11 @@ do
 	Check(g.markedLanes and g.markedBare and not g.powerBare, f.name .. " 120 by 30 with a raid marker: the marked row drops the sign and the unmarked keeps it")
 	Check(before == "66%" and narrow == "66", f.name .. " with a raid marker, narrowed from 160 to 120 with no power event: the number reads " .. tostring(before)
 		.. " then " .. tostring(narrow) .. ", not 66% then 66 as the marked row drops its sign")
+	b.K.Layout.Set("unitframes.focus", "width", 160)
+	b.env.RunTimers()
+	local widened = U.Shown(b.env, b.view.powerText)
+	Check(widened == "66%", f.name .. " with a raid marker, widened back to 160 with no power event: the number reads " .. tostring(widened)
+		.. ", not 66% as the marked row keeps its sign again")
 end
 
 assert(#faults == 0, #faults .. " places fail:\n  " .. table.concat(faults, "\n  "))
