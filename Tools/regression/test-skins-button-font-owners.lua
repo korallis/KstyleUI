@@ -1356,34 +1356,36 @@ local function OldLabelGetterHookMovesIt(mode)
 end
 
 -- Another addon replaces a character sheet button's label and moves the old one to UIParent. As the skin goes off and
--- reads the old label's font to give it back, the old label's GetFontObject hook switches the friends list off, and
--- that sync gives the old label back first. The old label takes Blizzard's font once.
+-- reads the old label's font, or its parent, to give it back, the old label's hook on that getter switches the friends
+-- list off, and that sync gives the old label back first. The old label takes Blizzard's font once.
 local function OldLabelSettleReentered(mode)
-	local ctx = Open("character", mode)
-	local entry = Held(ctx, function(row)
-		return row.highlight ~= nil
-	end)[1]
-	local old = entry.label
-	entry.button:SetFontString(NewLabel(ctx, entry.button, old:GetText(), entry.row.normal))
-	old:SetParent(ctx.env.UIParent)
-	old:Show()
-	local armed, fired = false, false
-	ctx.env.hooksecurefunc(old, "GetFontObject", function()
-		if armed and not fired then
-			fired = true
-			Switch(ctx, "friends", false)
-		end
-	end)
-	local before = Writes(old, "SetFontObject")
-	armed = true
-	Switch(ctx, "character", false)
-	armed = false
-	local what = "the old label's GetFontObject hook switched the friends list off during its give-back"
-	local normal = Fonts.Font(ctx.env, entry.row.normal)
-	check(fired, ctx.label .. "|" .. what .. ": the hook never ran")
-	check(Writes(old, "SetFontObject") - before == 1 and Face(old) == Face(normal), ctx.label .. "|" .. what .. ": the old label took "
-		.. Writes(old, "SetFontObject") - before .. " fonts and draws in " .. Face(old) .. ", Blizzard's normal font is " .. Face(normal))
-	Clean(ctx)
+	for _, getter in ipairs({ "GetFontObject", "GetParent" }) do
+		local ctx = Open("character", mode)
+		local entry = Held(ctx, function(row)
+			return row.highlight ~= nil
+		end)[1]
+		local old = entry.label
+		entry.button:SetFontString(NewLabel(ctx, entry.button, old:GetText(), entry.row.normal))
+		old:SetParent(ctx.env.UIParent)
+		old:Show()
+		local armed, fired = false, false
+		ctx.env.hooksecurefunc(old, getter, function()
+			if armed and not fired then
+				fired = true
+				Switch(ctx, "friends", false)
+			end
+		end)
+		local before = Writes(old, "SetFontObject")
+		armed = true
+		Switch(ctx, "character", false)
+		armed = false
+		local what = "the old label's " .. getter .. " hook switched the friends list off during its give-back"
+		local normal = Fonts.Font(ctx.env, entry.row.normal)
+		check(fired, ctx.label .. "|" .. what .. ": the hook never ran")
+		check(Writes(old, "SetFontObject") - before == 1 and Face(old) == Face(normal), ctx.label .. "|" .. what .. ": the old label took "
+			.. Writes(old, "SetFontObject") - before .. " fonts and draws in " .. Face(old) .. ", Blizzard's normal font is " .. Face(normal))
+		Clean(ctx)
+	end
 end
 
 -- With the world map's skin off and the quest log's on, another addon replaces the Track label and moves the old one to
