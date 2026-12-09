@@ -314,10 +314,12 @@ local function Ticking(alpha, seconds, direction)
 		backing:SetColorTexture(0.1, 0.1, 0.1, 1)
 	end
 end
--- Made(redFirst, gap, blend) dresses a holder with a red and a blue opaque unnamed texture on one layer, in blend mode
--- blend, the red made first or second, gap apart: apart, the order they were made in draws nothing; overlapping, the
--- later one draws on top, unless both add their light (ADD), which the page sums in either order.
-local function Made(redFirst, gap, blend)
+-- Made(redFirst, gap, blend, shade) dresses a holder with a red and a blue opaque unnamed texture on one layer, in blend
+-- mode blend, the red made first or second, gap apart; with shade, each shows a file tinted grey shade at its own alpha.
+-- Apart, the order they were made in draws nothing; overlapping, the later one draws on top, unless both add their
+-- light (ADD), which the page sums in either order, or both paint one solid colour (black), whose layers blend alike in
+-- either order.
+local function Made(redFirst, gap, blend, shade)
 	return function(_, holder)
 		local function Square(x, r, b)
 			local tile = holder:CreateTexture(nil, "ARTWORK")
@@ -325,6 +327,10 @@ local function Made(redFirst, gap, blend)
 			tile:SetSize(10, 10)
 			tile:SetColorTexture(r, 0, b, 1)
 			if blend then tile:SetBlendMode(blend) end
+			if shade then
+				tile:SetTexture("Media/Logo/Logo64.png")
+				tile:SetVertexColor(shade, shade, shade, r > 0 and 0.7 or 0.4)
+			end
 		end
 		if redFirst then
 			Square(2, 1, 0)
@@ -339,6 +345,8 @@ local PAIRS = {
 	{ "two apart textures on one layer, made in the other order", Made(true, 20), Made(false, 20), false },
 	{ "two overlapping textures on one layer, made in the other order", Made(true, 4), Made(false, 4), true },
 	{ "two overlapping additive textures on one layer, made in the other order", Made(true, 4, "ADD"), Made(false, 4, "ADD"), false },
+	{ "two overlapping files tinted black on one layer, made in the other order", Made(true, 4, nil, 0), Made(false, 4, nil, 0), false },
+	{ "two overlapping files tinted white on one layer, made in the other order", Made(true, 4, nil, 1), Made(false, 4, nil, 1), true },
 	{ "a backed bar with a transparent fill, its timer direction changed", Ticking(0, 5, 0), Ticking(0, 5, 1), false },
 	{ "a backed bar with a transparent fill, its timer duration changed", Ticking(0, 5, 0), Ticking(0, 9, 0), false },
 	{ "a backed bar with an opaque fill, its timer direction changed", Ticking(1, 5, 0), Ticking(1, 5, 1), true },
