@@ -990,24 +990,24 @@ local function ClearOfTexts(out, s, scale, height, box, detached)
 		end
 		return false
 	end
-	local function Nearest(texts, bounded)
+	local function Nearest(texts, half)
 		local low, high = topEdge + slack, bottom - slack
-		if not Meets(texts, mid) and (not bounded or mid >= low - 1e-6 and mid <= high + 1e-6) then return mid end
+		if not Meets(texts, mid) and (not half or mid >= low - 1e-6 and mid <= high + 1e-6) then return mid end
 		local safe = min(max(mid, low), high)
-		if bounded and low <= high and mid >= topEdge - 1e-6 and mid <= bottom + 1e-6 and not Meets(texts, safe) then return safe end
+		if half and low <= high and mid >= topEdge - 1e-6 and mid <= bottom + 1e-6 and not Meets(texts, safe) then return safe end
 		local best
 		local function Try(at)
-			local inside = not bounded or at - band >= topEdge - 1e-6 and at + band <= bottom + 1e-6
+			local inside = not half or at - half >= topEdge - 1e-6 and at + half <= bottom + 1e-6
 			if inside and not Meets(texts, at) and (not best or math.abs(at - mid) < math.abs(best - mid)) then best = at end
 		end
-		if bounded then Try(min(max(mid, topEdge + band), bottom - band)) end
+		if half then Try(min(max(mid, topEdge + half), bottom - half)) end
 		for _, other in ipairs(texts) do
 			Try(other.mid - other.reach - slack)
 			Try(other.mid + other.reach + slack)
 		end
 		return best
 	end
-	local at = Nearest(all, true) or Nearest(shown, true) or Nearest(shown, false) or mid
+	local at = Nearest(all, band) or Nearest(shown, band) or Nearest(shown, slack) or Nearest(shown) or mid
 	if at ~= mid then box.y = at - box.h / 2 end
 	return box
 end
