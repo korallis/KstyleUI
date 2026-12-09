@@ -604,7 +604,23 @@ local function Radial(alpha, gap)
 		fill:SetRadialProgressBarEndOffset(gap)
 	end
 end
+-- SecretValue(alpha) dresses the bar with a secret value of a quarter and a bar colour at alpha: the renderer drops a
+-- fill whose colour has no alpha before it reads the share, so a secret share earns a transparent fill nothing.
+local function SecretValue(alpha)
+	return function(env, bar)
+		bar:SetValue(env.Secret(0.25))
+		bar:SetStatusBarColor(1, 1, 1, alpha)
+	end
+end
+local function SecretRadial(env, bar)
+	Radial(1, 0.05)(env, bar)
+	bar:SetValue(env.Secret(0))
+end
+local function Rgb(alpha) return function(bar) bar:SetStatusBarColor(0.5, 1, 1, alpha) end end
 local BARS = {
+	{ "a transparent bar of secret value, its colour's RGB changed", 10, SecretValue(0), Rgb(0), false },
+	{ "an opaque bar of secret value, its colour's RGB changed", 10, SecretValue(1), Rgb(1), true },
+	{ "an opaque radial bar of secret value, recoloured", 10, SecretRadial, Rgb(1), true },
 	{ "an opaque radial bar, its value changed", 10, Radial(1, 0.05), Longer, true },
 	{ "a transparent radial bar, its value changed", 10, Radial(0, 0.05), Longer, false },
 	{ "a radial bar whose offsets leave no sector, its value changed", 10, Radial(1, 0.5), Longer, false },

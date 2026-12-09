@@ -125,9 +125,10 @@ end
 --     not make its holder drawn;
 --   bars: a status bar's fill reads as the renderer paints it (Tools/render/scene.lua Scene.FillPaint): its drawn rect,
 --     its share (value over range, or a timer at the stub's clock), its colour with the bar's applied, and its radial
---     sector or texture coordinates. The fill draws while it lays by the region rules, that colour has alpha, and it
---     sweeps something: its rect has area and a radial fill's sector is above 0; a secret value, range or timer reads
---     as drawn. While it draws, the bar's line holds that paint, never the setters behind it; while it does not,
+--     sector or texture coordinates. The fill draws, in the renderer's order, while it lays by the region rules,
+--     Scene.FillPaint does not drop it (its layer, its alpha through its parents, its colour's alpha), its offsets
+--     leave a sector, and its share covers something: its rect has area and a radial share is above 0. A secret value,
+--     range or timer bypasses only the share, which the secret hides. While it draws, the bar's line holds that paint, never the setters behind it; while it does not,
 --     nothing of the fill. Either way the bar's own setter state is cut to what changes how its other regions draw (BACKING_STATE),
 --     and those regions, such as a backing, draw by the region rules. A fill a drawn piece hangs from keeps its drawn
 --     rect on its place line, so a cursor on its edge records the move. A bar the addon made with no fill texture
@@ -405,24 +406,32 @@ function Effect.Snapshot(env, observe)
 		end
 		return paints[bar]
 	end
-	-- Swept(paint) -> the fill covers something: its rect has area (where the bar's rect does not resolve, its share is
-	-- above 0) and, in the Radial render mode, the sector the share sweeps over the turn its offsets leave is above 0.
-	local function Swept(paint)
+	-- Open(paint) -> a radial fill's offsets leave it a sector to sweep, as they do a linear fill always: known
+	-- without the share, so a secret share never opens a sector the offsets close.
+	local function Open(paint)
+		local radial = paint.radial
+		return not radial or 1 - radial.start - radial.finish > 0
+	end
+	-- Covers(paint) -> the share covers something: the fill's rect has area (where the bar's rect does not resolve, its
+	-- share is above 0) and a radial fill's share sweeps some of its sector.
+	local function Covers(paint)
 		local rect, radial = paint.rect, paint.radial
 		local area = rect and rect[3] > rect[1] and rect[4] > rect[2] or not rect and paint.fraction > 0
-		return area and (not radial or (1 - radial.start - radial.finish) * radial.fraction > 0)
+		return area and (not radial or radial.fraction > 0)
 	end
 	-- Fill(bar) -> what a status bar's fill texture draws, as one text for the bar's line, or nil while it draws
-	-- nothing: it lays by the region rules, its colour has alpha and it sweeps something (Swept). A secret value, range
-	-- or timer reads as drawn. The text is the renderer's whole paint for the fill, never the value, range or timer
-	-- behind it, so equal fills read alike however they were set.
+	-- nothing, decided in the renderer's order: it lays by the region rules (shown, placed, not blank or empty);
+	-- Scene.FillPaint does not drop it (its layer, its alpha through its parents and its colour's alpha, as
+	-- Scene.Build drops a fill); its offsets leave a sector open; and its share covers something. A secret value,
+	-- range or timer bypasses only that last step, the one a secret hides. The text is the renderer's whole paint for
+	-- the fill, never the value, range or timer behind it, so equal fills read alike however they were set.
 	local function Fill(bar)
 		if fills[bar] == nil then
 			fills[bar] = false
 			local fill = rawget(bar, "_barTexture")
 			if fill and Lays(fill) then
 				local paint = Paint(bar)
-				if Secretly(env, bar) or (paint.vertex[4] > 0 and Swept(paint)) then
+				if not paint.dropped and Open(paint) and (Secretly(env, bar) or Covers(paint)) then
 					fills[bar] = "fill=" .. Value(env, paint, labels, 1)
 				end
 			end
