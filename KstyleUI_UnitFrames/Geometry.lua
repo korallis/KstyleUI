@@ -996,12 +996,10 @@ local function ClearOfTexts(out, s, scale, height, box)
 	return box
 end
 
-local function InsideFrame(s, scale, box, left, right)
+local function InsideFrame(s, box, left, right)
 	if PERCENT_FORMATS[s.powerText] then return box end
-	local _, _, size = NumberWidths(s, scale)
 	local x0, x1 = max(box.x, left), min(box.x + box.w, right)
-	if x1 - x0 < min(box.w, size) then return box end
-	box.x, box.w = x0, x1 - x0
+	box.x, box.w = x0, max(0, x1 - x0)
 	return box
 end
 
@@ -1016,10 +1014,9 @@ local function PowerLane(out, s, scale, width, height, beside)
 			places[2] = { x = after, w = max(0, panel.x + panel.w - after) }
 			places[3] = { x = panel.x, w = max(0, power.x - TEXT_GAP - panel.x) }
 		end
-		local area = out.chrome and out.glass or panel
-		spot, out.powerBare = NumberSpot(s, scale, places, { x = area.x, w = area.w })
+		spot, out.powerBare = NumberSpot(s, scale, places, { x = panel.x, w = panel.w })
 	end
-	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, scale, NumberBox(out, s, scale, spot), min(0, power.x), max(width, power.x + power.w)))
+	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, NumberBox(out, s, scale, spot), min(0, power.x), max(width, power.x + power.w)))
 end
 
 local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "caption", "trackLine" }
