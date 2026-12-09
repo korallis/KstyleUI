@@ -26,7 +26,7 @@ local MANA = 0
 local OWNER, RESTRICTION = Settings.MODULE .. ":reminders", "ADDON_RESTRICTION_STATE_CHANGED"
 local OPEN, FROZEN = "open", "frozen"
 
-local state = { live = false, gate = OPEN, sequence = 0, known = nil, readable = {}, forgetting = false }
+local state = { live = false, observing = false, gate = OPEN, seen = 0, pending = false, frozenAt = 0, known = nil, readable = {}, forgetting = false }
 
 local function Live()
 	return Settings.current.reminders.place ~= "NONE" and Frames.Active() and Unit.running == true and K.Modules.IsEnabled(Settings.MODULE)
@@ -183,7 +183,7 @@ local function Clear(f)
 end
 
 local function Freeze()
-	state.gate = FROZEN
+	state.gate, state.frozenAt = FROZEN, state.seen
 	Unit.ForEach(Clear)
 end
 
@@ -280,45 +280,63 @@ local function Activating(phase)
 	return states ~= nil and Plain(phase, "number") == states.Activating
 end
 
-local function Check(sequence)
-	if sequence ~= state.sequence or not Live() then return end
+local function Recheck()
 	if AurasReadable() then
 		state.gate = OPEN
-		Unit.ForEach(Decide)
-	else
-		Freeze()
+		return true
 	end
+	Freeze()
+	return false
+end
+
+local function Settle(seen)
+	if seen ~= state.seen then return end
+	state.pending = false
+	if Live() and Recheck() then Unit.ForEach(Decide) end
 end
 
 local function OnRestriction(_, _, phase)
-	state.sequence = state.sequence + 1
+	local seen = state.seen + 1
+	state.seen, state.pending = seen, Activating(phase)
 	Reset()
+	if state.pending and C_Timer and C_Timer.After then
+		C_Timer.After(0, function() Settle(seen) end)
+	end
 	if not Live() then return end
-	local sequence = state.sequence
-	if not Activating(phase) then return Check(sequence) end
-	Freeze()
-	if C_Timer and C_Timer.After then
-		C_Timer.After(0, function() Check(sequence) end)
+	if state.pending then
+		Freeze()
+	elseif Recheck() then
+		Unit.ForEach(Decide)
+	end
+end
+
+local function Observe(running)
+	if running == state.observing then return end
+	state.observing = running
+	if running then
+		state.gate, state.frozenAt = OPEN, state.seen
+		K.Events.Register(OWNER, RESTRICTION, OnRestriction)
+	else
+		K.Events.Unregister(OWNER, RESTRICTION)
 	end
 end
 
 local function Start()
 	Reset()
-	K.Events.Register(OWNER, RESTRICTION, OnRestriction)
-end
-
-local function Stop()
-	state.sequence = state.sequence + 1
-	K.Events.Unregister(OWNER, RESTRICTION)
-	Unit.ForEach(Clear)
+	if state.pending then
+		Freeze()
+	elseif state.gate == FROZEN and state.seen > state.frozenAt then
+		Recheck()
+	end
 end
 
 function Reminders.Sync(changed)
+	Observe(Frames.running)
 	local live = Live()
 	if live == state.live and not (live and changed) then return end
 	if live ~= state.live then
 		state.live = live
-		if not live then return Stop() end
+		if not live then return Unit.ForEach(Clear) end
 		Start()
 	end
 	Unit.ForEach(Layout)
