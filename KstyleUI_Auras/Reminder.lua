@@ -34,7 +34,7 @@ local FLASKS = { { 13510, 17626 }, { 13511, 17627 }, { 13512, 17628 }, { 13513, 
 local EVENTS = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }
 
 local card, known, shown, checking, ends, carried, pending, subscribed, Watch
-local on, frozen = false, false
+local on, frozen, holding, sequence = false, false, false, 0
 local readable, forgetting = {}, false
 
 local function Plain(value, kind)
@@ -163,6 +163,7 @@ local function AurasReadable()
 end
 
 local function AurasFrozen()
+	if holding then return true end
 	frozen = frozen or not AurasReadable()
 	return frozen
 end
@@ -239,10 +240,27 @@ local function Refresh(event)
 	card:SetShown(entry ~= nil)
 end
 
-local function Thaw(event)
-	frozen = false
+local function Activating(phase)
+	local states = Enum and Enum.AddOnRestrictionState
+	return states ~= nil and Plain(phase, "number") == states.Activating
+end
+
+local function Release(current)
+	if current ~= sequence then return end
+	holding = false
+	Forget()
+	Refresh()
+end
+
+local function Thaw(event, _, phase)
+	sequence = sequence + 1
+	frozen, holding = false, Activating(phase)
 	Forget()
 	Refresh(event)
+	if holding and C_Timer and C_Timer.After then
+		local current = sequence
+		C_Timer.After(0, function() Release(current) end)
+	end
 end
 
 local function SpellsChanged()
