@@ -1031,6 +1031,30 @@ local function Pulsing(looping)
 		return { env = env, group = group, fade = fade }
 	end
 end
+-- Ready(alpha, from, to) -> a texture at its own alpha with a looping alpha animation from from to to, made and not
+-- played; the write starts it.
+local function Ready(alpha, from, to)
+	return function(_, box)
+		local tile = Patch(box)
+		tile:SetAlpha(alpha)
+		local group = tile:CreateAnimationGroup()
+		local fade = group:CreateAnimation("Alpha")
+		fade:SetFromAlpha(from)
+		fade:SetToAlpha(to)
+		fade:SetDuration(1)
+		group:SetLooping("REPEAT")
+		return group
+	end
+end
+local function Start(group) group:Play() end
+-- Graded(alpha) -> a white texture under a gradient whose stops have alpha (alpha, alpha), or (0, 1) when alpha is nil.
+local function Graded(alpha)
+	return function(_, box)
+		local tile = Patch(box)
+		tile:SetGradient("HORIZONTAL", { r = 1, g = 1, b = 1, a = alpha or 0 }, { r = 1, g = 1, b = 1, a = alpha or 1 })
+		return tile
+	end
+end
 local function Restart(pulse)
 	pulse.group:Stop()
 	pulse.env._now = pulse.env._now + 0.4
@@ -1088,6 +1112,10 @@ local FOLDS = {
 	{ "a repeating pulse, its duration doubled", Pulsing(true), function(pulse) pulse.fade:SetDuration(2) end, true },
 	{ "a repeating pulse, its amplitude changed", Pulsing(true), function(pulse) pulse.fade:SetToAlpha(0.6) end, true },
 	{ "a repeating pulse, turned off", Pulsing(true), function(pulse) pulse.group:Stop() end, true },
+	{ "a cooldown that draws only its edge, in a colour with no alpha, halfway, resized",
+		function(env, box) local timer = Cooling(false, true, false, 15)(env, box) timer:SetEdgeColor(1, 0, 0, 0) return timer end, Grow, false },
+	{ "a texture under a gradient whose stops have no alpha, resized", Graded(0), Resize, false },
+	{ "a texture under a gradient with one stop at full alpha, resized", Graded(nil), Resize, true },
 	{ "a texture a playing alpha animation holds at 1, its own alpha halved", Held(1), function(tile) tile:SetAlpha(0.5) end, false },
 	{ "a texture, its alpha halved", function(_, box) return Patch(box) end, function(tile) tile:SetAlpha(0.5) end, true },
 	{ "a running cooldown that draws no swipe, edge or numbers, its swipe recoloured", Cooling(false, false, false), Reswipe, false },
@@ -1144,6 +1172,31 @@ do
 	end
 end
 
+-- In a load where nothing else plays, starting an animation that draws nothing (a looping alpha held at 0 on an invisible
+-- texture) changes nothing a snapshot holds, while starting a visible pulse does.
+do
+	local Stubs = dofile("Tools/regression/stubs/wow.lua")
+	for _, case in ipairs({
+		{ "an invisible texture, an animation held at alpha 0 started on it", Ready(0, 0, 0), false },
+		{ "a visible texture, a pulse started on it", Ready(1, 1, 0.3), true },
+	}) do
+		local env = Stubs.NewEnv()
+		local box = env.CreateFrame("Frame", nil, env.UIParent)
+		box:SetSize(100, 100)
+		box:SetPoint("CENTER")
+		local fill = box:CreateTexture(nil, "BACKGROUND")
+		fill:SetAllPoints(box)
+		fill:SetColorTexture(0.2, 0.2, 0.2, 1)
+		local group = case[2](env, box)
+		local before = Effect.Snapshot(env)
+		Start(group)
+		local lines, count = Effect.Mismatch(before, Effect.Snapshot(env))
+		if count > 0 then seen = seen + 1 end
+		if (count > 0) ~= case[3] then
+			problems[#problems + 1] = case[1] .. (case[3] and ": reads as unchanged" or ": reads as changed: " .. table.concat(lines, "; "))
+		end
+	end
+end
 assert(seen > 0, "positive control: no case read as drawn")
 assert(#problems == 0, #problems .. " problems:\n  " .. table.concat(problems, "\n  "))
 print("settings checker ok (" .. #CASES + #PAIRS + 1 .. " cases, " .. seen + 1 .. " drawn, " .. judged .. " judged)")
