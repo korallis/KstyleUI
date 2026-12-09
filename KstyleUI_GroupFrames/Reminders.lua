@@ -89,9 +89,9 @@ end
 local function HasTank()
 	if hasTank == nil then
 		hasTank = false
-		Unit.ForEach(function(f)
-			hasTank = hasTank or f.unit ~= nil and Role(f.unit) == "TANK"
-		end)
+		for _, unit in ipairs(Unit.Members()) do
+			hasTank = hasTank or Role(unit) == "TANK"
+		end
 	end
 	return hasTank
 end

@@ -40,18 +40,6 @@ local function Wanted(mode)
 	return mode == "BOTH" and (raid or party) or mode == "RAID" and raid or mode == "PARTY" and party
 end
 
-local function Members()
-	local count = Plain(GetNumGroupMembers and GetNumGroupMembers(), "number") or 0
-	local out = {}
-	if InRaid() then
-		for i = 1, count do out[i] = "raid" .. i end
-	else
-		out[1] = "player"
-		for i = 1, count - 1 do out[#out + 1] = "party" .. i end
-	end
-	return out
-end
-
 local function ManaColor()
 	local cfg = Settings.current.mana
 	if cfg.colorSource == "custom" then
@@ -126,7 +114,7 @@ local function Mana()
 	mana = mana or Holder(MANA_KEY, MANA_AT, L["Healer mana"])
 	mana.rows = mana.rows or {}
 	local healers = {}
-	for _, unit in ipairs(on and Members() or {}) do
+	for _, unit in ipairs(on and Unit.Members() or {}) do
 		if Plain(UnitGroupRolesAssigned and UnitGroupRolesAssigned(unit), "string") == "HEALER" then healers[#healers + 1] = unit end
 	end
 	for i, unit in ipairs(healers) do

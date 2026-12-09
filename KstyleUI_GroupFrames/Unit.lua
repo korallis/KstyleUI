@@ -610,6 +610,18 @@ local function PartyCount(deferGroups)
 	end
 end
 
+function Unit.Members()
+	local count = Unit.Plain(GetNumGroupMembers and GetNumGroupMembers(), "number") or 0
+	local out = {}
+	if Unit.Plain(IsInRaid and IsInRaid(), "boolean") == true then
+		for i = 1, count do out[i] = "raid" .. i end
+	else
+		out[1] = "player"
+		for i = 1, count - 1 do out[#out + 1] = "party" .. i end
+	end
+	return out
+end
+
 function Unit.GroupSizes(count)
 	if not count or type(GetRaidRosterInfo) ~= "function" then
 		return nil
