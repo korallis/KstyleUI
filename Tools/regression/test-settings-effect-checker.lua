@@ -755,6 +755,21 @@ local function Carried(x)
 		return tile
 	end
 end
+-- Cooling(swipe, edge, numbers) -> a cooldown over the box running from the stub's clock, drawing its swipe, its edge and
+-- its countdown numbers as each is true: with all three off the game draws nothing of it.
+local function Cooling(swipe, edge, numbers)
+	return function(env, box)
+		local timer = env.CreateFrame("Cooldown", nil, box)
+		timer:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2)
+		timer:SetSize(20, 20)
+		timer:SetCooldown(env._now, 30)
+		timer:SetDrawSwipe(swipe)
+		timer:SetDrawEdge(edge)
+		timer:SetHideCountdownNumbers(not numbers)
+		return timer
+	end
+end
+local function Reswipe(timer) timer:SetSwipeColor(1, 0, 0, 0.8) end
 -- Pressed(art) -> a button that draws a texture; with art its pushed state shows another texture in its place, as the
 -- engine shows a button's pushed art while it is pushed. The write pushes it (PushTo).
 local function Pressed(art)
@@ -801,6 +816,11 @@ local FOLDS = {
 	{ "an edit box, its text changed", EditBox, function(edit) edit:SetText("Probe") end, true },
 	{ "a texture a playing alpha animation holds at 0, recoloured", Held(0), Retint, false },
 	{ "a texture a playing alpha animation holds at 1, recoloured", Held(1), Retint, true },
+	{ "a texture a playing alpha animation holds at 1, its own alpha halved", Held(1), function(tile) tile:SetAlpha(0.5) end, false },
+	{ "a texture, its alpha halved", function(_, box) return Patch(box) end, function(tile) tile:SetAlpha(0.5) end, true },
+	{ "a running cooldown that draws no swipe, edge or numbers, its swipe recoloured", Cooling(false, false, false), Reswipe, false },
+	{ "a running cooldown that draws only its edge, its swipe recoloured", Cooling(false, true, false), Reswipe, false },
+	{ "a running cooldown that draws its swipe, recoloured", Cooling(true, false, false), Reswipe, true },
 	{ "a texture a playing animation carries outside its clipping parent, recoloured", Carried(100), Retint, false },
 	{ "a texture a playing animation keeps inside its clipping parent, recoloured", Carried(0), Retint, true },
 	{ "a button with an unchanged texture and no pushed art, NORMAL to PUSHED", Pressed(false), PushTo, false },
