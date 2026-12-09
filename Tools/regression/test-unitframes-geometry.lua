@@ -314,9 +314,10 @@ for _, frames in ipairs({ false, true }) do
 						return false
 					end
 					local onBar = centre >= bar.y - 1e-6 and centre <= bar.y + bar.h + 1e-6
-					local atEdge = mid(bar) < EDGE_SLACK or mid(bar) > height - EDGE_SLACK
-					assert(onBar or Meets(mid(bar)) or atEdge, where .. "the number's centre " .. centre .. " lies on its bar, " .. bar.y .. " to " .. bar.y + bar.h
-						.. ", unless it would meet a text there or the bar's centre lies within the pixel grid's allowance of the frame's edge")
+					local atEdge = bar.y + bar.h < EDGE_SLACK or bar.y > height - EDGE_SLACK
+					local safe = centre >= EDGE_SLACK - 1e-6 and centre <= height - EDGE_SLACK + 1e-6
+					assert(onBar or Meets(mid(bar)) or atEdge and safe, where .. "the number's centre " .. centre .. " lies on its bar, " .. bar.y .. " to " .. bar.y + bar.h
+						.. ", unless it would meet a text there or the whole bar lies within the pixel grid's allowance of the frame's edge, and then the centre lies that allowance inside")
 					assert(not Meets(centre), where .. "the number's glyphs meet the " .. tostring(Meets(centre)))
 					if f.chrome and bar.y >= frameGlass.y and bar.y + bar.h <= frameGlass.y + frameGlass.h then
 						held = held + 1

@@ -260,11 +260,12 @@ local function Judge(b, nameOff, whole, clear, marked)
 	-- ellipsis, as it otherwise stops at the edge for the client to shorten), and then only on the side away from the
 	-- name and its level; or where it rides a detached bar the player made wider than the frame, inside that bar.
 	local width = fr.right - fr.left
-	if number.x0 < -pixel or number.x1 > width + pixel then
+	if number.x0 < -pixel - EPS or number.x1 > width + pixel + EPS then
 		local name = Run(env, view.name, frame)
 		local level = view.slabLevel and Run(env, view.slabLevel, frame)
-		if name and level then name = { x0 = math.min(name.x0, level.x0), x1 = math.max(name.x1, level.x1) } end
-		local away = name and (number.x0 >= name.x1 - EPS or number.x1 <= name.x0 + EPS)
+		local span = name or level
+		if name and level then span = { x0 = math.min(name.x0, level.x0), x1 = math.max(name.x1, level.x1) } end
+		local away = not span or number.x0 >= span.x1 - EPS or number.x1 <= span.x0 + EPS
 		local onWideBar = bar and (bar.left < -EPS or bar.right > width + EPS) and number.x0 >= bar.left - EPS and number.x1 <= bar.right + EPS
 		local keepsWhole = PERCENT[format] or whole
 		local need = keepsWhole and number.need or Least(number)
@@ -453,6 +454,9 @@ local CASES = {
 	{ id = "R8-1", form = 1, w = 120, h = 46, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.6, 1.30)(b); return undo end, unit = { name = "Morwenna", power = 4400, powerMax = 4400 }, what = "a fitted slab 120 by 46 at interface size 0.6 and text size 1.3, level font 6 drawn at the text floor: the inline level keeps the column it draws in", writes = { { "focus.powerText", "currentMax" }, { "focus.fonts.name.size", 20 }, { "focus.fonts.health.size", 32 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 6 }, { "focus.name", true }, { "focus.level", true }, { "focus.healthText", "both" }, { "focus.castbar", false }, { "focus.powerAbove", false }, { "singleSlabLevel", false }, { "focus.powerTextAlign", "CENTER" } } },
 	{ id = "R9-1", form = 1, cold = 4, into = { { "focus.style", "lumen" } }, intoForm = "slab", w = 120, h = 46, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.6, 1.30)(b); return undo end, unit = { name = "Morwenna", power = 4400, powerMax = 4400 }, what = "as R8-1, its first layout as a slab, switched from a Medallions plate with no resize: a fitted slab 120 by 46 at interface size 0.6 and text size 1.3, level font 6 drawn at the text floor: the inline level keeps the column it draws in", writes = { { "focus.powerText", "currentMax" }, { "focus.fonts.name.size", 20 }, { "focus.fonts.health.size", 32 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 6 }, { "focus.name", true }, { "focus.level", true }, { "focus.healthText", "both" }, { "focus.castbar", false }, { "focus.powerAbove", false }, { "singleSlabLevel", false }, { "focus.powerTextAlign", "CENTER" } } },
 	{ id = "R9-2", form = 1, w = 160, h = 24, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.8, 1.30)(b); local stop = Cast(b); return function() stop(); undo() end end, unit = { name = "Willowbrook", power = 80, powerMax = 80 }, what = "a fitted slab 160 by 24, name off, Above on, power font 20 at interface size 0.8 and text size 1.3: the number's centre kept a pixel grid inside the frame", writes = { { "focus.powerText", "auto" }, { "focus.fonts.name.size", 16 }, { "focus.fonts.health.size", 16 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 12 }, { "focus.name", false }, { "focus.level", true }, { "focus.healthText", "none" }, { "focus.castbar", false }, { "focus.powerAbove", true }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "RIGHT" } } },
+	{ id = "R10-1", form = 3, w = 160, h = 28, from = 240, cold = 5, into = { { "focus.style", "lumen" } }, intoForm = "slab", font = "CinzelSemiBold", setup = function(b) local undo = Sized(1.0, 1.15)(b); return undo end, unit = { name = "Morwenna", power = 4400, powerMax = 4400 }, what = "Birg's strip 160 by 28, switched from Birg's plate with no resize, name font 32 fitted down to its room: the number placed for the name as it draws", writes = { { "focus.powerText", "auto" }, { "focus.fonts.name.size", 32 }, { "focus.fonts.health.size", 9 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 28 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "current" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", false }, { "focus.powerTextAlign", "LEFT" } } },
+	{ id = "R10-2", form = 4, w = 130, h = 110, from = 120, font = "CinzelSemiBold", setup = function(b) local undo = Sized(0.8, 1.30)(b); return undo end, unit = { name = "Morwenna", power = 80, powerMax = 80 }, what = "a compact plate 130 by 110 with its portrait on the right above the bar's row, Both in Cinzel 24 at text size 1.3: the room below the portrait holds the number's first value", writes = { { "focus.powerText", "both" }, { "focus.fonts.name.size", 16 }, { "focus.fonts.health.size", 32 }, { "focus.fonts.power.size", 24 }, { "focus.fonts.level.size", 12 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "percent" }, { "focus.castbar", false }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" }, { "focus.portrait", true }, { "focus.portraitSide", "RIGHT" } } },
+	{ id = "R10-3", form = 3, w = 160, h = 28, font = "CinzelSemiBold", setup = function(b) local undo = Sized(1.0, 1.15)(b); return undo end, unit = { name = "Din", power = 4400, powerMax = 4400 }, names = { "Morwenna", "Din" }, what = "Birg's strip 160 by 28, name font 32, the focus swapped from Din to Morwenna and back with no resize: the number placed for the name as each draws", writes = { { "focus.powerText", "auto" }, { "focus.fonts.name.size", 32 }, { "focus.fonts.health.size", 9 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 28 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "current" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", false }, { "focus.powerTextAlign", "LEFT" } } },
 	{ id = "S7-1", form = 2, w = 100, h = 60, font = "PTSerifRegular", setup = function(b) local undo = Sized(1.0, 1.15)(b); return undo end, unit = { name = "Morwenna", power = 10200, powerMax = 10200 }, what = "an unfitted slab 100 by 60 at text size 1.15, name font 32: the name re-bound to the room the number leaves", writes = { { "focus.powerText", "auto" }, { "focus.fonts.name.size", 32 }, { "focus.fonts.health.size", 6 }, { "focus.fonts.power.size", 12 }, { "focus.fonts.level.size", 12 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "currentMax" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" } } },
 	{ id = "S8-1", form = 4, w = 120, h = 70, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.8, 1.30)(b); return undo end, unit = { name = "Willowbrook", power = 10200, powerMax = 10200 }, what = "a compact plate 120 by 70 with its portrait, Both at PT Serif 16 and text size 1.3: across the bar where the health text gives way", writes = { { "focus.powerText", "both" }, { "focus.fonts.name.size", 28 }, { "focus.fonts.health.size", 28 }, { "focus.fonts.power.size", 16 }, { "focus.fonts.level.size", 9 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "both" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" }, { "focus.portrait", true }, { "focus.portraitSide", "LEFT" } } },
 	{ id = "R7-1", form = 7, w = 120, h = 30, setup = Fixed, font = "PTSerifRegular", unit = { name = "Willowbrook", marker = 5 }, marked = true,
@@ -523,10 +527,43 @@ local function Arrive(b, c, h)
 	end
 end
 
--- One case at one height: the name's showing with the Power bar off, then the contract with it on, over the same
--- history, at each pool.
-local function Check(b, c, h)
-	local env, faults = b.env, {}
+-- The focus renamed, as a focus swap does, with no resize and no power event.
+local function Rename(b, name)
+	b.env._units.focus.name = name
+	b.env.FireEvent("PLAYER_FOCUS_CHANGED")
+	b.env.RunTimers()
+end
+
+-- Whether the name shows, after the case's history and then after each rename it lists.
+local function NameShows(b, c)
+	local shows = { Shows(Run(b.env, b.view.name, b.view.button)) }
+	for i, name in ipairs(c.names or {}) do
+		Rename(b, name)
+		shows[i + 1] = Shows(Run(b.env, b.view.name, b.view.button))
+	end
+	return shows
+end
+
+-- The faults now and after each rename the case lists, against whether the name showed with the bar off.
+local function Renamed(b, c, nameOff, faults)
+	local steps = { false }
+	for i, name in ipairs(c.names or {}) do steps[i + 1] = name end
+	for i, name in ipairs(steps) do
+		if name then Rename(b, name) end
+		local label = name and ("renamed " .. name .. ": ") or ""
+		for _, pool in ipairs(c.pools or { false }) do
+			if pool then Refill(b, pool) end
+			for _, fault in ipairs(Judge(b, nameOff[i], c.whole, c.clear, c.marked)) do
+				faults[#faults + 1] = label .. (pool and ("pool " .. pool .. ": ") or "") .. fault
+			end
+		end
+	end
+	return faults
+end
+
+-- The case's unit and settings on a build.
+local function Prepare(b, c)
+	local env = b.env
 	U.SetUnit(env, "focus", Mage(c.unit))
 	env.FireEvent("PLAYER_FOCUS_CHANGED")
 	env.RunTimers()
@@ -534,48 +571,52 @@ local function Check(b, c, h)
 	for i, w in ipairs(c.writes or {}) do writes[i] = w end
 	if c.font then writes[#writes + 1] = { "focus.fonts.power.font", b.K.Tokens.FontPath(c.font) } end
 	local undo = Set(b, writes)
-	local teardown = c.setup and c.setup(b)
+	return undo, c.setup and c.setup(b)
+end
+
+-- One case at one height: the name's showing with the Power bar off, then the contract with it on, over the same
+-- history, at each pool and after each rename.
+local function Check(b, c, h)
+	local env = b.env
+	local undo, teardown = Prepare(b, c)
 	Write(b, "focus.power", false)
 	Arrive(b, c, h)
-	local nameOff = Shows(Run(env, b.view.name, b.view.button))
+	local nameOff = NameShows(b, c)
+	if c.names then Rename(b, Mage(c.unit).name) end
 	Write(b, "focus.power", true)
 	Arrive(b, c, h)
-	for _, pool in ipairs(c.pools or { false }) do
-		if pool then Refill(b, pool) end
-		for _, fault in ipairs(Judge(b, nameOff, c.whole, c.clear, c.marked)) do
-			faults[#faults + 1] = (pool and ("pool " .. pool .. ": ") or "") .. fault
-		end
-	end
+	local faults = Renamed(b, c, nameOff, {})
 	if teardown then teardown() end
 	undo()
 	assert(#env._errors == 0 and b.K.ErrorCount() == 0, c.id .. ": no error: " .. tostring(env._errors[1]))
 	return faults
 end
 
--- A case laid out first in the form it names as cold, on a fresh build, then switched to its own form with no resize,
--- and judged on that first layout (review r9: a slab built by the switch measured its inline level only on the next).
-local function Cold(c)
+-- A fresh build that starts in the form the case names as cold, from its saved settings, with the case's history and
+-- the Power bar as given, then switched to the case's own form with no resize.
+local function ColdBuild(c, power)
 	local focus = {}
 	for key, value in pairs(FORMS[c.cold].writes or {}) do focus[key:match("^focus%.(.+)") or key] = value end
 	local b = L.Build(FORMS[c.cold], { version = 2, profiles = { Default = { UnitFrames = { enabled = true, focus = focus } } }, characters = {} })
 	assert(not b.view.slabLevel, c.id .. ": the slab is not built before the switch")
-	local env = b.env
-	env.SetCallLog(true)
-	U.SetUnit(env, "focus", Mage(c.unit))
-	env.FireEvent("PLAYER_FOCUS_CHANGED")
-	env.RunTimers()
-	local writes = {}
-	for i, w in ipairs(c.writes or {}) do writes[i] = w end
-	if c.font then writes[#writes + 1] = { "focus.fonts.power.font", b.K.Tokens.FontPath(c.font) } end
-	Set(b, writes)
-	if c.setup then c.setup(b) end
-	Write(b, "focus.power", true)
+	b.env.SetCallLog(true)
+	Prepare(b, c)
+	Write(b, "focus.power", power)
 	Arrive(b, c, c.h)
 	for _, w in ipairs(c.into) do Write(b, w[1], w[2]) end
-	env.RunTimers()
+	b.env.RunTimers()
 	assert(b.view.geometry.form == c.intoForm, c.id .. ": the switch draws a " .. tostring(b.view.geometry.form) .. ", not a " .. c.intoForm)
-	local faults = Judge(b, false, c.whole, c.clear, c.marked)
-	assert(#env._errors == 0 and b.K.ErrorCount() == 0, c.id .. ": no error: " .. tostring(env._errors[1]))
+	return b
+end
+
+-- A case laid out first in the form it names as cold, then switched to its own form with no resize, and judged on
+-- that first layout (review r9: a slab built by the switch measured its inline level only on the next), with the
+-- name's showing taken from the same history with the bar off.
+local function Cold(c)
+	local nameOff = NameShows(ColdBuild(c, false), c)
+	local b = ColdBuild(c, true)
+	local faults = Renamed(b, c, nameOff, {})
+	assert(#b.env._errors == 0 and b.K.ErrorCount() == 0, c.id .. ": no error: " .. tostring(b.env._errors[1]))
 	return faults, { c.h }
 end
 

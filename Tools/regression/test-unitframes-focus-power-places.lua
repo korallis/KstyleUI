@@ -181,5 +181,34 @@ do
 		.. ", not 66% as the marked row keeps its sign again")
 end
 
+do
+	local f = FORMS[3]
+	local b = L.Build(f)
+	local K, env, view = b.K, b.env, b.view
+	K.Scale.SetAuto(false)
+	K.Scale.SetUserScale(1)
+	K.Theme.SetFontScale(1.15)
+	for key, value in pairs({ ["focus.powerText"] = "auto", ["focus.fonts.name.size"] = 32, ["focus.fonts.health.size"] = 9, ["focus.fonts.power.size"] = 20,
+		["focus.fonts.level.size"] = 28, ["focus.level"] = false, ["focus.healthText"] = "current", ["focus.castbar"] = true, ["focus.powerTextAlign"] = "LEFT",
+		["singleSlabLevel"] = false }) do
+		K.Options.Write("UnitFrames", key, value)
+	end
+	K.Options.Write("UnitFrames", "focus.fonts.power.font", K.Tokens.FontPath("CinzelSemiBold"))
+	env._units.focus.name, env._units.focus.power, env._units.focus.powerMax = "Morwenna", 4400, 4400
+	env.FireEvent("PLAYER_FOCUS_CHANGED")
+	K.Layout.Set("unitframes.focus", "width", 300)
+	K.Layout.Set("unitframes.focus", "height", 28)
+	env.RunTimers()
+	view.uf.holder:SetSize(160, view.uf.holder:GetHeight())
+	local room, bound, text = view.geometry.nameRoom, view.name:GetWidth(), view.name:GetUnboundedStringWidth()
+	local drawn = bound > 0 and math.min(bound, text) or text
+	Check(drawn <= room + EPS, f.name .. " resized from 300 to 160 by one relayout as its name refits: the name draws " .. drawn .. " wide in its " .. room .. "-unit room")
+	local once = view.geometry.powerText
+	b.ns.Frames.Relayout(view.uf)
+	local twice = view.geometry.powerText
+	Check(math.abs(once.x - twice.x) < EPS and math.abs(once.w - twice.w) < EPS, f.name .. " resized from 300 to 160 by one relayout as its name refits: the number's box at "
+		.. once.x .. ", " .. once.w .. " wide, moves to " .. twice.x .. " on the next relayout, not settled by the first")
+end
+
 assert(#faults == 0, #faults .. " places fail:\n  " .. table.concat(faults, "\n  "))
 print("ok unitframes focus power places: the compact column, the full plate's row, the slab's own slot and the detached bar's lane, right and left places")
