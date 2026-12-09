@@ -133,8 +133,8 @@ end
 --     drop it (its alpha through its parents, its colour's alpha), its offsets leave a sector, and its share covers
 --     something: its rect has area and a radial share is above 0. A secret value, range or timer bypasses only the share,
 --     which the secret hides. While it draws, the bar's line holds that paint, never the setters behind it; while it does
---     not, nothing of the fill. Either way the bar's own setter state is cut to what changes how its other regions draw
---     (BACKING_STATE), and those regions, such as a backing, draw by the region rules. A fill a drawn piece hangs from
+--     not, nothing of the fill. Either way the bar's own line keeps only what the renderer reads from a frame
+--     (FRAME_STATE), and its other regions, such as a backing, draw by the region rules. A fill a drawn piece hangs from
 --     keeps its drawn rect on its place line, so a cursor on its edge records the move;
 --   empty regions: a font string whose text colour alpha is 0, a texture sized 0 wide or 0 high where its anchors do
 --     not span that edge pair, and a texture whose file or atlas was cleared with no colour draw nothing (Empty); a
@@ -166,12 +166,37 @@ local DRAWN_TEXT = {}
 for field in pairs(RESOLVED) do DRAWN_TEXT[field] = true end
 for field in pairs(ALPHA_SETTERS) do DRAWN_TEXT[field] = true end
 
--- BACKING_STATE: the only setter state a status bar's line keeps (see Line's dark): what changes how its other regions,
--- such as a backing, draw, which is their stacking, clipping and the parent alpha and scale they take. Every other
--- field shapes only the fill (its value, range, colour, orientation, timer, and any field a stub records later), whose
--- drawn rect and colour the line carries instead while it draws. Its size, place, alpha and animations stay on it.
-local BACKING_STATE = { FrameLevel = true, FrameStrata = true, ClipsChildren = true, IgnoreParentAlpha = true,
-	IgnoreParentScale = true }
+-- FRAME_STATE: the setter state a frame's own line keeps, exactly what Tools/render/scene.lua reads from a frame: its
+-- strata (scene.lua:584), whether it takes its parent's level (594) and whether it clips its children (1319, 1861). The
+-- line also carries its scale (303-305), size and anchors (the rect solver), alpha (466) and animations (384-470), and
+-- the level (597) and parent alpha and scale it ignores (493, 303), which the stub keeps outside the setter state. Some
+-- types draw from more: a cooldown its swipe, edge and numbers (1166, 1182, 1734-1769, 1935), a scroll frame where its
+-- child sits (965-966), and an edit box its own text (1677-1720, 1791-1796). Any other setter state, such as a button's
+-- state, the mouse or an attribute, draws nothing by itself: it counts only through the regions it shows, hides or
+-- changes, which carry their own lines, or through a behaviour check a test adds (an observe line). A status bar's fill
+-- shapes are read from its paint (Fill), so its line keeps FRAME_STATE only.
+local FRAME_STATE = { FrameStrata = true, UsingParentLevel = true, ClipsChildren = true }
+local TYPE_STATE = {
+	Cooldown = { Cooldown = true, CooldownFromDurationObject = true, DrawSwipe = true, Reverse = true, SwipeColor = true,
+		SwipeTexture = true, DrawEdge = true, EdgeColor = true, EdgeScale = true, EdgeTexture = true,
+		HideCountdownNumbers = true, CountdownFormatter = true },
+	ScrollFrame = { ScrollChild = true, HorizontalScroll = true, VerticalScroll = true },
+	EditBox = { Text = true, FormattedText = true, Font = true, FontObject = true, TextColor = true, JustifyH = true,
+		JustifyV = true, ShadowOffset = true, ShadowColor = true, WordWrap = true, Spacing = true, MaxLines = true,
+		TextInsets = true, MultiLine = true },
+}
+local FRAME_KEEP = {}
+
+-- FrameKeep(kind) -> the setter state a frame of this type keeps on its line (FRAME_STATE and its type's).
+local function FrameKeep(kind)
+	if not FRAME_KEEP[kind] then
+		local keep = {}
+		for field in pairs(FRAME_STATE) do keep[field] = true end
+		for field in pairs(TYPE_STATE[kind] or {}) do keep[field] = true end
+		FRAME_KEEP[kind] = keep
+	end
+	return FRAME_KEEP[kind]
+end
 
 local function Anchor(point)
 	if type(point[2]) == "number" then
@@ -215,19 +240,28 @@ local function Numberless(frame, region)
 	return hide ~= nil and hide ~= false and hide[1] == true
 end
 
--- Runs(env, cooldown) -> true while the cooldown runs, as the game decides: a setter started it and nothing cleared it
--- since (the stub's _lastCooldown), and a SetCooldown start has a duration above 0 and has not ended by the env's
--- GetTime, where it has one. A secret start or duration runs: the game draws it, it only hides it from Lua. Any other
--- setter (a duration object, an expiration time) runs until Clear.
-local function Runs(env, cooldown)
+-- Clock(env) -> the env's clock, the one time a snapshot reads everything that changes with time at: the game's GetTime
+-- where the env answers it with a plain number, else the stub's _time, else its clock _now (which time() answers and
+-- animation groups start from), or nil where none is a plain number.
+local function Clock(env)
+	local now = type(env.GetTime) == "function" and env.GetTime() or nil
+	if type(now) ~= "number" or env.issecretvalue(now) then now = rawget(env, "_time") end
+	if type(now) ~= "number" then now = rawget(env, "_now") end
+	return type(now) == "number" and now or nil
+end
+
+-- Runs(env, cooldown, now) -> true while the cooldown runs, as the game decides: a setter started it and nothing cleared
+-- it since (the stub's _lastCooldown), and a SetCooldown start has a duration above 0 and has not ended by now, the
+-- snapshot's clock, where it has one. A secret start or duration runs: the game draws it, it only hides it from Lua. Any
+-- other setter (a duration object, an expiration time) runs until Clear.
+local function Runs(env, cooldown, now)
 	local last = rawget(cooldown, "_lastCooldown")
 	if not last then return false end
 	if last.field ~= "Cooldown" then return true end
 	local start, duration = last.args[1], last.args[2]
 	if env.issecretvalue(start) or env.issecretvalue(duration) then return true end
 	if type(duration) ~= "number" or duration <= 0 then return false end
-	local now = type(env.GetTime) == "function" and env.GetTime()
-	if type(start) ~= "number" or type(now) ~= "number" or env.issecretvalue(now) then return true end
+	if type(start) ~= "number" or type(now) ~= "number" then return true end
 	return start + duration > now
 end
 
@@ -245,11 +279,12 @@ local function Unwritten(env, object)
 	return ok and shown == ""
 end
 
--- Blank(env, frame, region) -> true for a font string that shows no text (Unwritten). A cooldown's countdown font string
--- is blank exactly while the cooldown does not run: the cooldown writes its numbers, not SetText, and only while it runs.
-local function Blank(env, frame, region)
+-- Blank(env, frame, region, now) -> true for a font string that shows no text (Unwritten). A cooldown's countdown font
+-- string is blank exactly while the cooldown does not run at now: the cooldown writes its numbers, not SetText, and only
+-- while it runs.
+local function Blank(env, frame, region, now)
 	if region._type ~= "FontString" then return false end
-	if rawget(frame, "_countdown") == region then return not Runs(env, frame) end
+	if rawget(frame, "_countdown") == region then return not Runs(env, frame, now) end
 	return Unwritten(env, region)
 end
 
@@ -286,9 +321,10 @@ local function Secretly(env, bar)
 	return false
 end
 
--- Line(env, object, labels, place) -> one line that holds everything the player can see of a visible object; with place,
--- only where it sits (see hung above), prefixed "places".
-local function Line(env, object, labels, place, dark, extra)
+-- Line(env, object, labels, place, extra) -> one line that holds everything the player can see of a visible object, a
+-- frame's only what the renderer reads from it (FRAME_STATE); with place, only where it sits (see hung above), prefixed
+-- "places".
+local function Line(env, object, labels, place, extra)
 	local resolved = drawn[env]
 	local points = {}
 	for i, point in ipairs(object._points) do points[i] = Value(env, resolved and Anchor(point) or point, labels, 1) end
@@ -307,10 +343,15 @@ local function Line(env, object, labels, place, dark, extra)
 	local size = "size=" .. Value(env, width, labels, 1) .. "x" .. Value(env, height, labels, 1)
 	local anchors = "points=" .. concat(points, ",")
 	if place then return concat({ "places", label, scale, size, anchors, extra }, " ") end
+	local frame = not REGION_TYPES[object._type]
 	local parts = {
 		label, scale, size, "alpha=" .. Value(env, alpha, labels, 1), anchors,
-		"state=" .. StateText(env, object._state, labels, skip, dark and BACKING_STATE or nil),
+		"state=" .. StateText(env, object._state, labels, skip, frame and FrameKeep(object._type) or nil),
 	}
+	if frame then
+		parts[#parts + 1] = "level=" .. Value(env, rawget(object, "_level"), labels, 1) .. " ignores="
+			.. tostring(rawget(object, "_ignoreParentAlpha") == true) .. "," .. tostring(rawget(object, "_ignoreParentScale") == true)
+	end
 	if text then
 		parts[#parts + 1] = "text=" .. Value(env, rawget(object, "_lastText"), labels, 1)
 		parts[#parts + 1] = "font=" .. Value(env, { n = 3, object:GetFont() }, labels, 1)
@@ -335,7 +376,10 @@ function Effect.Snapshot(env, observe)
 		lines[line] = (lines[line] or 0) + 1
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
-	local children, contains, reader = Children(env), {}, Scene.Reader(env)
+	-- One clock for the whole snapshot: every renderer read that changes with time (the reader's alpha, draw maps and
+	-- clipping, its rect solver, the fill paint) and the cooldowns and countdowns take it.
+	local now = Clock(env)
+	local children, contains, reader = Children(env), {}, Scene.Reader(env, now)
 	local function Visible(object)
 		if REGION_TYPES[object._type] then return object._shown == true and object._parent:IsVisible() end
 		return object:IsVisible()
@@ -358,7 +402,7 @@ function Effect.Snapshot(env, observe)
 	local function Lays(region)
 		if not Seen(region) then return false end
 		local frame = region._parent
-		return not (Blank(env, frame, region) or Numberless(frame, region) or Empty(env, region))
+		return not (Blank(env, frame, region, now) or Numberless(frame, region) or Empty(env, region))
 	end
 	local paints, fills = {}, {}
 	-- Paint(bar) -> what the renderer paints for a status bar's fill (Tools/render/scene.lua Scene.FillPaint): its rect,
@@ -366,7 +410,7 @@ function Effect.Snapshot(env, observe)
 	-- a HIGHLIGHT layer counts as hovered: the game shows it on hover.
 	local function Paint(bar)
 		if not paints[bar] then
-			paints[bar] = Scene.FillPaint(env, reader.solver, bar._barTexture, bar, nil, true)
+			paints[bar] = Scene.FillPaint(env, reader.solver, bar._barTexture, bar, now, true)
 		end
 		return paints[bar]
 	end
@@ -414,7 +458,7 @@ function Effect.Snapshot(env, observe)
 	-- runs, a status bar's fill while Fill reads it, and an edit box's own text. A frame of any other type, named or
 	-- not, draws only through its regions and child frames.
 	local function Paints(frame)
-		if frame._type == "Cooldown" then return Runs(env, frame) end
+		if frame._type == "Cooldown" then return Runs(env, frame, now) end
 		if frame._type == "StatusBar" then return rawget(frame, "_barTexture") ~= nil and Fill(frame) ~= nil end
 		if frame._type == "EditBox" then return not Unwritten(env, frame) end
 		return false
@@ -445,7 +489,7 @@ function Effect.Snapshot(env, observe)
 		lined[object] = true
 		local filled, masks = rawget(object, "_barTexture") ~= nil, rawget(object, "_masks")
 		local extra = filled and Fill(object) or masks and #masks > 0 and "masks=" .. Value(env, reader.masks(object), labels, 1) or nil
-		add(Line(env, object, labels, false, filled, extra))
+		add(Line(env, object, labels, false, extra))
 		Hang(object)
 	end
 	for _, frame in ipairs(env._frames) do
@@ -460,7 +504,7 @@ function Effect.Snapshot(env, observe)
 			if hung[region] and not lined[region] and Visible(region) then
 				local rect = rawget(frame, "_barTexture") == region and Paint(frame).rect
 				local spot = rect and "drawn=" .. Value(env, { n = 4, rect[1], rect[2], rect[3], rect[4] }, labels, 1) or nil
-				add(Line(env, region, labels, true, false, spot))
+				add(Line(env, region, labels, true, spot))
 			end
 		end
 	end

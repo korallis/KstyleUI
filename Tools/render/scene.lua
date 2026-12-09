@@ -1287,8 +1287,9 @@ local function maskPaints(solver, region, place, resolve, unresolved)
 end
 
 -- Reader(env, clock) -> what Scene.Build decides about drawing one object, asked one object at a time, with caches of its
--- own (Scene.Build's are its own), so it reads a load as it stands and writes nothing to the stub objects. Its fields:
---   solver        the rect solver (Scene.RectSolver) it places objects with, which places a status bar's fill as
+-- own (Scene.Build's are its own), so it reads a load as it stands and writes nothing to the stub objects; its
+-- animations and timer fills are at clock, as Scene.Build's at opts.time. Its fields:
+--   solver        the rect solver (Scene.RectSolver at clock) it places objects with, which places a status bar's fill as
 --                 Scene.Build does (Solver:barFill) without the mark the build writes on it;
 --   alpha(o)      the alpha o draws at, as Scene.Build's walk reads it (Scene.Alpha at clock);
 --   rect(o)       o's rect in world units, nil where the solver cannot place it, which Scene.Build then drops;
@@ -1298,7 +1299,7 @@ end
 --                 is its parent's;
 --   masks(r)      the masks a texture draws through (Scene.Build's item.masks), their files left unresolved.
 function Scene.Reader(env, clock)
-	local solver, maps, clips = Scene.RectSolver(env), {}, {}
+	local solver, maps, clips = Scene.RectSolver(env, clock), {}, {}
 	solver.fills = true
 	local reader = { solver = solver }
 	function reader.alpha(object)
@@ -2002,11 +2003,12 @@ function Scene.Font(env, region)
 	return path, size, flags
 end
 
--- RectSolver(env) -> a solver on the owner's screen and UIParent that RectIn resolves objects with. It caches
+-- RectSolver(env, time) -> a solver on the owner's screen and UIParent that RectIn resolves objects with, its
+-- animations and timer bar fills at time (none played without one, as Scene.Build without opts.time). It caches
 -- each rect it resolves, so a caller that reads many rects between layout changes (the stubs' GetLeft and
 -- friends) makes one and keeps it until an anchor, size, scale or text changes.
-function Scene.RectSolver(env)
-	local solver = newSolver(env, {}, function() end)
+function Scene.RectSolver(env, time)
+	local solver = newSolver(env, { time = time }, function() end)
 	solver.natural = true
 	local width, height = env.GetPhysicalScreenSize()
 	local uiParent = env.UIParent

@@ -164,7 +164,7 @@ local function BootOff(saved)
 	saved.version = math.max(saved.version, SAVED_AFTER_51)
 	local env, K = AB.New({ saved = saved, setup = function(e)
 		e.SetCallLog(false)
-		e.GetTime = function() return 100 end
+		e.GetTime = function() return e._now end
 		for i, key in ipairs(BAR1_KEYS) do e._game.bindings["ACTIONBUTTON" .. i] = { key } end
 	end })
 	env.RunTimers()

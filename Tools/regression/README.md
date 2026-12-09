@@ -364,6 +364,10 @@ Each `test-*.lua` file is one test. The other files are shared by the tests:
 
 `settings_effect_lib.lua` judges whether a settings row changes what the player sees (`Effect.Judge`, `Effect.Inert`, `Effect.Exact`). Its rules are in the file's header and are pinned by `test-settings-effect-checker.lua`. Where the renderer (`Tools/render/scene.lua`) decides whether something draws, the checker uses that decision, through `Scene.Reader` and `Scene.FillPaint`, never `Scene.Build`. That covers alpha (a secret revealed, alpha animations), placement, clipping, masks, status bar fills and what a widget draws by itself.
 
+Each snapshot reads at one time, the env's clock (`GetTime()`, else the stub's `_time`, else its `_now`). The reader, its rect solver, the fill paint, animations, cooldowns and countdowns all take that time. A fixture that moves the clock moves it for everything, as `Clocked` in `test-settings-effect-checker.lua` does: it shifts `_now` and the start of every playing animation group together.
+
+A frame's own line keeps only what the renderer reads from a frame: its strata, level, parent level, clipping, the parent alpha and scale it ignores, scale, size, anchors, alpha and animations, plus a cooldown's swipe, edge and numbers, a scroll frame's scroll, and an edit box's text (`FRAME_STATE` and `TYPE_STATE` in the checker, with the `scene.lua` lines they come from). Other setter state, such as a button's state, the mouse or an attribute, counts only through the regions it shows, hides or changes, or through a behaviour check.
+
 Two differences from the renderer are deliberate:
 
 - **A HIGHLIGHT layer counts as drawn.** The renderer draws a HIGHLIGHT region only for a frame the scene says is hovered. The game shows it whenever the pointer is over the frame, so a setting that changes it acts.
