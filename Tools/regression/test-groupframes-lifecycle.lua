@@ -1,7 +1,7 @@
 -- test-groupframes-lifecycle.lua: Group Frames' enable, disable, apply, gamepad switch and roster changes reach every part in one fixed order:
 -- the automatic layout reads the roster first, Medallions subscribes before the frames listen, the readouts follow each apply and
--- switch, a roster change refreshes the reminders before the headers re-sort, and one roster flush feeds the readouts, the
--- role-filtered slots, the automatic layout and the tank list in that order. A combat roster change, a disable and a re-enable under
+-- switch, and one roster flush feeds the readouts, the role-filtered slots, the automatic layout, the tank list and, last, once the
+-- headers have given the frames their units, the missing buff reminders in that order. A combat roster change, a disable and a re-enable under
 -- the gamepad interface keep that order and leave nothing listening once off. The traces were captured on staging before Frames.lua
 -- called these parts itself (PIN_CAPTURE=1 prints them).
 local G = dofile("Tools/regression/group_env.lua")
@@ -244,7 +244,7 @@ local steps = {
 
 local expected = {
 	["enable"] = "frames.enable auto.read +HudStyleChanged@GroupFrames.Medallions +ThemeChanged@GroupFrames.Medallions auras.start +ThemeChanged@GroupFrames:auraInputs +ScaleChanged@GroupFrames:auraInputs settings blizzard headers.build unit.listen headers.show settings headers.party unit.refresh +SettingChanged@GroupFrames +ProfileChanged@GroupFrames +ThemeChanged@GroupFrames +ScaleChanged@GroupFrames +LayoutChanged@GroupFrames readouts +SettingChanged@GroupFrames.AutoLayout +ProfileChanged@GroupFrames.AutoLayout auto.check auto.read",
-	["raid roster"] = "unit.roster reminders headers.resort unit.flush readouts slots.roles auto.check auto.read frames.apply settings headers.party unit.refresh readouts extras.roster",
+	["raid roster"] = "unit.roster headers.resort unit.flush readouts slots.roles auto.check auto.read frames.apply settings headers.party unit.refresh readouts extras.roster reminders",
 	["own setting"] = "settings frames.apply settings headers.party unit.refresh readouts",
 	["layout setting"] = "settings frames.apply settings headers.party unit.refresh readouts auto.check auto.read",
 	["readability preset"] = "frames.apply settings headers.party unit.refresh readouts",
@@ -256,12 +256,12 @@ local expected = {
 	["roles"] = "headers.resort reminders readouts slots.roles auto.check auto.read extras.roster",
 	["gamepad on"] = "frames.transition blizzard headers.build headers.stop unit.listen readouts",
 	["gamepad off"] = "frames.transition blizzard headers.build unit.listen headers.show settings headers.party unit.refresh readouts",
-	["combat roster"] = "reminders unit.roster reminders headers.resort unit.flush readouts slots.roles auto.check extras.roster",
+	["combat roster"] = "reminders unit.roster headers.resort unit.flush readouts slots.roles auto.check extras.roster reminders",
 	["disable in combat"] = "",
 	["combat ends"] = "reminders auto.read frames.apply settings headers.party unit.refresh readouts extras.roster frames.disable -SettingChanged@GroupFrames.AutoLayout -ProfileChanged@GroupFrames.AutoLayout -HudStyleChanged@GroupFrames.Medallions -ThemeChanged@GroupFrames.Medallions blizzard headers.stop unit.listen auras.stop -ThemeChanged@GroupFrames:auraInputs -ScaleChanged@GroupFrames:auraInputs readouts",
 	["gamepad while off"] = "",
 	["enable under gamepad"] = "frames.enable auto.read +HudStyleChanged@GroupFrames.Medallions +ThemeChanged@GroupFrames.Medallions auras.start +ThemeChanged@GroupFrames:auraInputs +ScaleChanged@GroupFrames:auraInputs settings blizzard headers.build headers.stop unit.listen +SettingChanged@GroupFrames +ProfileChanged@GroupFrames +ThemeChanged@GroupFrames +ScaleChanged@GroupFrames +LayoutChanged@GroupFrames readouts +SettingChanged@GroupFrames.AutoLayout +ProfileChanged@GroupFrames.AutoLayout auto.check auto.read",
-	["combat roster under gamepad"] = "reminders unit.roster reminders headers.resort unit.flush readouts slots.roles auto.check extras.roster reminders auto.read frames.apply readouts",
+	["combat roster under gamepad"] = "reminders unit.roster headers.resort unit.flush readouts slots.roles auto.check extras.roster reminders reminders auto.read frames.apply readouts",
 	["keyboard again"] = "frames.transition blizzard headers.build unit.listen headers.show settings headers.party unit.refresh readouts",
 	["disable"] = "frames.disable -SettingChanged@GroupFrames.AutoLayout -ProfileChanged@GroupFrames.AutoLayout -HudStyleChanged@GroupFrames.Medallions -ThemeChanged@GroupFrames.Medallions blizzard headers.stop unit.listen auras.stop -ThemeChanged@GroupFrames:auraInputs -ScaleChanged@GroupFrames:auraInputs readouts",
 	["off"] = "",
