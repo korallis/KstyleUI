@@ -1318,6 +1318,43 @@ local function OldLabelHookMovesLabel(mode)
 	check(not IsSkinFace(old), ctx.label .. "|" .. what .. ": the old label draws in " .. Face(old))
 end
 
+-- With the world map's skin off, another addon replaces the Track label and moves the old one to UIParent while the
+-- quest log's skin is on. As the quest log's skin goes off and reads the old label's font to give it back, the old
+-- label's GetFontObject hook moves it onto an off map button in that button's font. The give-back writes nothing to
+-- it: the label the map button shows keeps the map's font.
+local function OldLabelGetterHookMovesIt(mode)
+	local ctx = Open("worldmap", mode)
+	local track = Find(ctx, TRACK)
+	local target = MapButton(ctx)
+	Switch(ctx, "worldMap", false)
+	local trackFont = Fonts.Font(ctx.env, "GameFontNormal")
+	local stock = Fonts.Font(ctx.env, "GameFontHighlightLarge")
+	local old = track.label
+	track.button:SetFontString(NewLabel(ctx, track.button, "New quest action"))
+	old:SetParent(ctx.env.UIParent)
+	local armed, moved, given = false, false, 0
+	ctx.env.hooksecurefunc(old, "GetFontObject", function()
+		if armed and not moved then
+			moved = true
+			old:SetParent(target)
+			target:SetFontString(old)
+			old:SetFontObject(stock)
+		end
+	end)
+	ctx.env.hooksecurefunc(old, "SetFontObject", function(_, font)
+		if moved and font == trackFont then
+			given = given + 1
+		end
+	end)
+	armed = true
+	Switch(ctx, "questLog", false)
+	armed = false
+	local what = "the old Track label's GetFontObject hook moved it onto an off map button as the give-back read its font"
+	check(moved, ctx.label .. "|" .. what .. ": the hook never ran")
+	check(given == 0 and old:GetFontObject() == stock, ctx.label .. "|" .. what .. ": the give-back wrote Track's font to the map's label " .. given
+		.. " times; it shows " .. tostring(old:GetFontObject() and old:GetFontObject():GetName()))
+end
+
 -- With the world map's skin off and the quest log's on, another addon replaces the Track label and moves the old one to
 -- UIParent. When the quest log opens again, the skin paints the new label and then gives the old one Blizzard's font,
 -- and the old label's SetFontObject hook moves the new label onto an off map button in that button's font. The map's
@@ -2143,6 +2180,7 @@ for _, mode in ipairs(MODES) do
 	AddonFontAfterGiveBack(mode)
 	SlotHookMovesLabel(mode)
 	OldLabelHookMovesLabel(mode)
+	OldLabelGetterHookMovesIt(mode)
 	OldLabelHookMovesLabelWhileOn(mode)
 	LabelGetterHookMovesLabel(mode)
 	LabelSetterHookPutsOldBack(mode)
@@ -2172,4 +2210,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 60 cases, harness mode " .. MODES[1].name)
+print("skins button font owners ok: 61 cases, harness mode " .. MODES[1].name)
