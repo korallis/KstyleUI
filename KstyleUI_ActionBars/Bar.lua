@@ -461,10 +461,7 @@ function Bar:RefreshSlab(force)
 	end
 	local main = self.def.key == "bar1" and self or bars.bar1
 	local second = self.def.key == "bar2" and self or bars.bar2
-	if not (main and second) then
-		return
-	end
-	if ns.Tray.card or K.HudStyle.Current() == "frames" then
+	if main and second and (ns.Tray.card or K.HudStyle.Current() == "frames") then
 		local mainSteady, mainCombat, mainIdle = Steady(main)
 		local secondSteady, secondCombat, secondIdle = Steady(second)
 		ns.Tray.Refresh(main, second, mainSteady and secondSteady and mainCombat == secondCombat and mainIdle == secondIdle, force)

@@ -642,6 +642,14 @@ local CURSOR_POINT = {
 	VERTICAL = { normal = { "BOTTOM", "TOP" }, reverse = { "TOP", "BOTTOM" } },
 }
 
+local function CursorColor(bar)
+	local color = bar.fillCursorColor
+	if color then
+		return color[1], color[2], color[3], color[4]
+	end
+	return Tokens.Color("white")
+end
+
 function Bar:PlaceFillCursor()
 	local cursor = self.fillCursor
 	if not cursor then
@@ -670,7 +678,7 @@ function Bar:PlaceFillCursor()
 	local points = CURSOR_POINT[self.vertical and "VERTICAL" or "HORIZONTAL"][reverse and "reverse" or "normal"]
 	cursor:ClearAllPoints()
 	cursor:SetPoint(points[1], fill, points[2])
-	cursor:SetColorTexture(Tokens.Color("white"))
+	cursor:SetColorTexture(CursorColor(self))
 	Widgets.Tint(cursor, "white")
 	cursor:Show()
 end
@@ -681,11 +689,18 @@ function Bar:SetFillCursor(on)
 		clip:SetAllPoints(self)
 		clip:SetClipsChildren(true)
 		local cursor = Widgets.Crisp(clip:CreateTexture(nil, "OVERLAY", nil, CURSOR_SUBLEVEL))
-		cursor:SetColorTexture(Tokens.Color("white"))
+		cursor:SetColorTexture(CursorColor(self))
 		self.fillCursorClip, self.fillCursor = clip, cursor
 	end
 	self.fillCursorOn = on == true
 	self:PlaceFillCursor()
+end
+
+function Bar:SetFillCursorColor(r, g, b, a)
+	self.fillCursorColor = r and { r, g, b, a or 1 } or nil
+	if self.fillCursor then
+		self.fillCursor:SetColorTexture(CursorColor(self))
+	end
 end
 
 local function SheenDistance(self)

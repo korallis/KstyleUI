@@ -1,4 +1,4 @@
--- Callbacks.lua: the dispatcher for ThemeChanged, ClassChanged, ScaleChanged, ProfileChanged, ProfileDeleted, PlayerRoleChanged, SettingChanged, ReloadNeeded, LayoutChanged, LayoutApplied, ModuleChanged, HudStyleChanged, ReadabilityChanged, EffectsLevelChanged, BundleChanged, BarClockChanged, DockChanged and TrayChanged, and the settle that runs work asked for during a change once, as the outermost dispatch or Change returns, and at once outside one, phase by phase: layout, then state, the window, the preview and the draw.
+-- Callbacks.lua: the dispatcher for ThemeChanged, ClassChanged, ScaleChanged, ProfileChanged, ProfileDeleted, PlayerRoleChanged, SettingChanged, ReloadNeeded, LayoutChanged, LayoutApplied, ModuleChanged, HudStyleChanged, ReadabilityChanged, EffectsLevelChanged, BundleChanged, BarClockChanged, DockChanged, TrayChanged and RowRulesChanged (live state a settings row's shown or greyed rule reads has changed, so the settings window redraws its rows), and the settle that runs work asked for during a change once, as the outermost dispatch or Change returns, and at once outside one, phase by phase: layout, then state, the window, the preview and the draw.
 local _, ns = ...
 
 local Callbacks = {}
@@ -23,6 +23,7 @@ local EVENTS = {
 	BarClockChanged = true,
 	DockChanged = true,
 	TrayChanged = true,
+	RowRulesChanged = true,
 }
 
 local PHASES = { "layout", "state", "window", "preview", "draw" }

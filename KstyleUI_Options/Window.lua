@@ -683,6 +683,7 @@ local function Build()
 	K.Callbacks.Register("ModuleChanged", OWNER, RefreshShown)
 	K.Callbacks.Register("BarClockChanged", OWNER, RefreshShown)
 	K.Callbacks.Register("ScaleChanged", OWNER, Stale)
+	K.Callbacks.Register("RowRulesChanged", OWNER, ns.Changed)
 	K.Callbacks.Register("LayoutApplied", OWNER, function()
 		if win:IsShown() then Preview.Update(preview) end
 	end)

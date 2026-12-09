@@ -216,6 +216,23 @@ do
 	clean(env, K)
 end
 
+-- Leaving list view with its stripes on draws the grid exactly as before: no tile keeps a shaded row's lighter fill.
+do
+	local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+	local env, K, ns = new({ enabled = true }, { bags = { [0] = { size = 4, items = { Item("potion"), Item("sword") } } } })
+	local grid = Effect.Snapshot(env)
+	ns.Slot.SetStripe(slot(ns, 0, 2), true)
+	local _, shaded = Effect.Mismatch(grid, Effect.Snapshot(env))
+	assert(shaded > 0, "the snapshot sees a shaded tile's fill")
+	ns.Slot.SetStripe(slot(ns, 0, 2), false)
+	write(env, K, "listView", true)
+	assert(slot(ns, 0, 2).stripe and slot(ns, 0, 4).stripe, "list view shades every other row")
+	write(env, K, "listView", false)
+	local lines, count = Effect.Mismatch(grid, Effect.Snapshot(env))
+	assert(count == 0, "leaving list view draws the grid as before: " .. table.concat(lines, " || "))
+	clean(env, K)
+end
+
 -- The window: maximum height, nearest corner, bag slots, currencies and the gold list.
 do
 	local env, K, _, win = new({ enabled = true, columns = 4 }, {
@@ -291,7 +308,78 @@ do
 	env.CloseAllBags(env.MerchantFrame)
 	env.RunTimers()
 	assert(Inventory.IsOpen(), "open only leaves the bags open after the merchant")
-	Inventory.Close()
+	env.CloseAllBags()
+	env.RunTimers()
+	assert(not Inventory.IsOpen(), "Escape afterwards closes them: the merchant no longer holds them")
+	-- Forever's MailFrame_Hide hides the mailbox, then calls CloseAllBags with no frame (Blizzard_MailFrame/MailFrame.lua
+	-- at 9dc84f0); a close with no frame while the mailbox still shows is any other close, such as Escape.
+	local mail = env.CreateFrame("Frame", "MailFrame", env.UIParent)
+	mail:Hide()
+	write(env, K, "autoMail", "open")
+	mail:Show()
+	env.OpenAllBags(mail)
+	env.RunTimers()
+	assert(Inventory.IsOpen(), "the mailbox opens the bags")
+	mail:Hide()
+	env.CloseAllBags()
+	env.RunTimers()
+	assert(Inventory.IsOpen(), "open only leaves the bags open after the mailbox closes")
+	env.CloseAllBags()
+	env.RunTimers()
+	assert(not Inventory.IsOpen(), "Escape afterwards closes them")
+	mail:Show()
+	env.OpenAllBags(mail)
+	env.RunTimers()
+	env.CloseAllBags()
+	env.RunTimers()
+	assert(not Inventory.IsOpen(), "a close with no frame while the mailbox still shows closes the bags")
+	mail:Hide()
+	write(env, K, "autoMail", "both")
+	mail:Show()
+	env.OpenAllBags(mail)
+	env.RunTimers()
+	mail:Hide()
+	env.CloseAllBags()
+	env.RunTimers()
+	assert(not Inventory.IsOpen(), "open and close closes the bags with the mailbox")
+	-- Each window, each choice, with the bags opened by the window and by the player: whether they are still open after
+	-- the window closes. A window's close closes only bags it opened, as the row's help says. The merchant and the
+	-- auction house name their frame and Blizzard closes only bags that frame opened (ContainerFrame.lua CloseAllBags at
+	-- 9dc84f0); the mailbox's close names none, so the bags must remember who opened them.
+	local STAYS = { both = { false, true }, open = { true, true }, none = { false, true } }
+	local auction = env.CreateFrame("Frame", "AuctionHouseFrame", env.UIParent)
+	auction:Hide()
+	local WINDOWS = {
+		{ "merchant", "autoMerchant", env.MerchantFrame, true },
+		{ "mailbox", "autoMail", mail, false },
+		{ "auction house", "autoAuction", auction, true },
+	}
+	for _, window in ipairs(WINDOWS) do
+		local name, key, frame, named = window[1], window[2], window[3], window[4]
+		for _, choice in ipairs({ "both", "open", "none" }) do
+			write(env, K, key, choice)
+			for opener, mine in ipairs({ false, true }) do
+				assert(not Inventory.IsOpen(), "each case starts with the bags shut")
+				if mine then
+					env.ToggleAllBags()
+					env.RunTimers()
+					assert(Inventory.IsOpen(), "the player opens the bags")
+				end
+				frame:Show()
+				env.OpenAllBags(frame)
+				env.RunTimers()
+				frame:Hide()
+				env.CloseAllBags(named and frame or nil)
+				env.RunTimers()
+				local who = mine and "the player's bags" or "bags the " .. name .. " opened"
+				local stays = STAYS[choice][opener]
+				assert(Inventory.IsOpen() == stays, name .. " set to " .. choice .. ": " .. who .. " must " .. (stays and "stay open" or "close") .. " when it closes")
+				env.CloseAllBags()
+				env.RunTimers()
+				assert(not Inventory.IsOpen(), "a close with no window behind it closes the bags")
+			end
+		end
+	end
 	write(env, K, "autoTrade", "both")
 	env.FireEvent("TRADE_SHOW")
 	assert(Inventory.IsOpen(), "a trade opens the bags")

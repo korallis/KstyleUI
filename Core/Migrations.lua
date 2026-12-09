@@ -4,7 +4,7 @@ local _, ns = ...
 local Store = ns.Store
 local L = ns.L
 
-Store.DB_VERSION = 52
+Store.DB_VERSION = 54
 Store.migrations = {}
 
 Store.migrations[38] = function(data)
@@ -1199,5 +1199,62 @@ Store.migrations[52] = function(data)
 	end
 	for _, positions in pairs(Table(Table(data.account).namedLayouts)) do
 		RangePlace(positions)
+	end
+end
+
+local COMBAT_TEXT_FRAMES = { size = 18, critScale = 1.6, duration = 1.2, maxPerFrame = 4 }
+local COMBAT_TEXT_FRAMES_TOKENS = { damageColor = "white", critTint = "neutral" }
+
+local function CombatTextFrames()
+	local frames = {}
+	for key, value in pairs(COMBAT_TEXT_FRAMES) do frames[key] = value end
+	for key, token in pairs(COMBAT_TEXT_FRAMES_TOKENS) do
+		local r, g, b = ns.Tokens.Color(token)
+		frames[key] = { r = r, g = g, b = b }
+	end
+	return frames
+end
+
+local function SameValue(a, b)
+	if type(a) == "table" and type(b) == "table" then
+		return a.r == b.r and a.g == b.g and a.b == b.b
+	end
+	return a == b
+end
+
+local function Unstripped(value, default)
+	if type(value) ~= "table" then return value end
+	local full = {}
+	if type(default) == "table" then
+		for field, part in pairs(default) do full[field] = part end
+	end
+	for field, part in pairs(value) do full[field] = part end
+	return full
+end
+
+Store.migrations[53] = function(data)
+	local defaults = CombatTextFrames()
+	for _, profile in pairs(data.profiles) do
+		local text = type(profile) == "table" and profile.CombatText
+		if type(text) == "table" then
+			for key, frames in pairs(defaults) do
+				local value, styled = Unstripped(text[key], frames), key .. "Medallions"
+				if value ~= nil and text[styled] == nil and not SameValue(value, frames) then
+					text[styled] = value
+				end
+			end
+		end
+	end
+end
+
+local GROUP_RANGE_ALPHA = 0.4
+
+Store.migrations[54] = function(data)
+	for _, profile in pairs(data.profiles) do
+		local frames = type(profile) == "table" and profile.GroupFrames
+		local range = type(frames) == "table" and frames.range
+		if type(range) == "table" and type(range.alpha) == "number" and range.alpha ~= GROUP_RANGE_ALPHA and range.alphaReadable == nil then
+			range.alphaReadable = range.alpha
+		end
 	end
 end

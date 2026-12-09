@@ -1,4 +1,5 @@
--- aura_fixture_engine.lua: native aura filtering, sorting, binding (a timer formats with its textFormatter and takes its textColor step curve's colour), dispel edges (aura.dispel, aura.stealable) and flow layout (a group starts its new line groupLineSpacing below the last, 0 unless set, as the engine's defaults) at the test boundary; fixtures stay outside addon Lua.
+-- aura_fixture_engine.lua: native aura filtering, sorting, binding (a timer formats with its textFormatter and takes its textColor step curve's colour), dispel edges (aura.dispel, aura.stealable) and the engine's flow layout of the filled buttons only (aura_flow.lua) at the test boundary; fixtures stay outside addon Lua.
+local Flow = dofile("Tools/regression/aura_flow.lua")
 local Engine = {}
 local GAME = { Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Poison = { 0, 0.6, 0 }, Bleed = { 0.8, 0.1, 0.1 } }
 -- CustomAsset textures stay white unless a custom colour map tints them (Blizzard_CustomAuraButton.lua, ApplyDispelTypeTextureStyle).
@@ -21,8 +22,8 @@ function Engine.Refresh(env)
 	env._restricted = false
 	for _, container in ipairs(env._containers) do
 		local unit = env._units[container._unit]
-		local offset, wide = 0, 0
-		for _, key in ipairs(container._order) do
+		local filled = {}
+		for index, key in ipairs(container._order) do
 			local group, matches = container._groups[key], {}
 			if unit and container._enabled ~= false and group.enabled then
 				local include = group.candidates and group.candidates.includeSpellIDs
@@ -39,23 +40,19 @@ function Engine.Refresh(env)
 				end)
 			end
 			local count = math.min(#matches, group.max)
-			if count > 0 and offset > 0 then offset = offset + (group.layout.groupLineSpacing or 0) end
 			container:_Acquire(key, count)
 			group.assigned = {}
 			local layout = group.layout
-			local w, h, gap = layout.elementWidth, layout.elementHeight, layout.elementSpacing or 0
-			local dx, dy = unpack(container._growth or { 1, -1 })
-			local line, columns, run = container._line or math.huge, 1, w
-			while columns < count and run + gap + w <= line do columns, run = columns + 1, run + gap + w end
+			local elements = {}
+			if group.enabled then filled[#filled + 1] = { elements = elements, layout = layout, index = index } end
 			for i, button in ipairs(group.buttons) do
 				button:SetShown(i <= count)
+				button:ClearAllPoints()
 				if i <= count then
 					local aura = matches[i]
 					group.assigned[i] = aura.id
-					button:ClearAllPoints()
-					button:SetSize(w, h)
-					button:SetPoint(container._anchor or "TOPLEFT", container, container._anchor or "TOPLEFT",
-						dx * ((i - 1) % columns) * (w + gap), dy * (offset + math.floor((i - 1) / columns) * (h + (layout.lineSpacing or 0))))
+					elements[i] = button
+					button:SetSize(layout.elementWidth, layout.elementHeight)
 					local bindings = button._aura
 					if bindings.SetIcon then bindings.SetIcon[1]:SetTexture(env.Secret(aura.icon)) end
 					local timer = bindings.SetDurationText
@@ -77,13 +74,9 @@ function Engine.Refresh(env)
 					end
 				end
 			end
-			if count > 0 then
-				local rows = math.ceil(count / columns)
-				offset = offset + rows * h + (rows - 1) * (layout.lineSpacing or 0)
-				wide = math.max(wide, math.min(count, columns) * (w + gap) - gap)
-			end
 		end
-		container:SetSize(math.max(1, wide), math.max(1, offset))
+		local growth = container._growth or {}
+		Flow.Apply(container, filled, { anchor = container._anchor, horizontal = growth[1], vertical = growth[2], lineSize = container._line })
 		for _, slot in pairs(container._slots or {}) do
 			local aura
 			for _, each in ipairs(unit and container._enabled ~= false and slot.enabled and unit.auras or {}) do

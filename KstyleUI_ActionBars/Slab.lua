@@ -67,6 +67,14 @@ function Slab.CrestOff()
 	return K.HudStyle.Current() == STYLE and ns.Config("crest") == false
 end
 
+function Slab.Flanked(cfg)
+	return not ns.gamepad and K.Setup.Layouts.CrestFlanked(cfg)
+end
+
+function Slab.Builds(cfg)
+	return K.HudStyle.Current() == STYLE and not ns.gamepad and K.Setup.Layouts.CrestBuilt(cfg)
+end
+
 function Slab.CrestLive()
 	return state.crest == true
 end
@@ -85,7 +93,19 @@ end
 
 local function ReadFlat()
 	local look = Layouts().CrestLook
+	local was = state.flat
 	state.flat = look ~= nil and look() == "light"
+	if was ~= nil and was ~= state.flat then K.Callbacks.Fire("RowRulesChanged") end
+end
+
+function Slab.Light()
+	if ns.running then return Slab.Flat() end
+	local look = Layouts().CrestLook
+	return look ~= nil and look() == "light"
+end
+
+function Slab.Pieces(cfg)
+	return Slab.Builds(cfg) and not Slab.Light()
 end
 
 function Slab.Flat()
@@ -130,31 +150,46 @@ function Slab.Spacing(def, cfg)
 	return select(4, Layouts().ActionBarGrid(K.Scale.Aspect(), def.element, cfg))
 end
 
-function Slab.TextSize(key, cfg, size, text)
-	local bar = ns.bars and ns.bars[key]
-	if not (bar and Plain(cfg.size) and cfg.size > 0) then
+function Slab.TextRule(def, cfg, sample)
+	if not (def and Plain(cfg.size) and cfg.size > 0) then
+		return nil
+	end
+	local cell = Grouped(def) and sample and sample.opts.size or cfg.size
+	local fit = cell / cfg.size
+	return {
+		readable = ns.Config("readableCountdown"),
+		scale = K.Theme.FontScale(),
+		cell = cell,
+		fit = Plain(fit) and fit < 1 and fit or nil,
+	}
+end
+
+function Slab.Fixes(text)
+	return text == "hotkey" and K.HudStyle.Current() == STYLE or text == "cooldown" and ns.Config("readableCountdown") == true
+end
+
+function Slab.TextSize(rule, size, text)
+	if not rule then
 		return size
 	end
-	if text == "hotkey" and K.HudStyle.Current() == STYLE then
-		return (ns.Config("readableCountdown") and K.Scale.TEXT_FLOOR or KEYBIND) * K.Theme.FontScale()
+	if Slab.Fixes(text) then
+		if text == "hotkey" then
+			return (rule.readable and K.Scale.TEXT_FLOOR or KEYBIND) * rule.scale
+		end
+		return max(K.Scale.TEXT_FLOOR, rule.cell * 0.42) * rule.scale
 	end
-	local cell = Grouped(bar.def) and bar.buttons[1] and bar.buttons[1].opts.size or cfg.size
-	if text == "cooldown" and ns.Config("readableCountdown") then
-		return max(K.Scale.TEXT_FLOOR, cell * 0.42) * K.Theme.FontScale()
-	end
-	local fit = cell / cfg.size
-	if not (Plain(fit) and fit < 1) then
+	local fit = rule.fit
+	if not fit then
 		return size
 	end
 	if text == "cooldown" then
 		return min(size, max(K.Scale.TEXT_FLOOR, size * fit * fit))
 	end
-	return max(ns.Config("readableCountdown") and K.Scale.TEXT_FLOOR or 9, size * fit)
+	return max(rule.readable and K.Scale.TEXT_FLOOR or 9, size * fit)
 end
 
 function Slab.TextFlags(text, flags)
-	if text == "cooldown" and ns.Config("readableCountdown") then return "OUTLINE" end
-	if text == "hotkey" and K.HudStyle.Current() == STYLE then
+	if Slab.Fixes(text) then
 		return "OUTLINE"
 	end
 	return flags
@@ -519,7 +554,7 @@ end
 
 local function SizeCrest(hub)
 	local texels = K.Scale.Pixel(256 - 1)
-	local canvas = ns.Config("seatedCrest") and 123 or CREST
+	local canvas = (Slab.Flat() or ns.Config("seatedCrest")) and 123 or CREST
 	local crest, bloom = min(canvas, texels / PULSE_SCALE), min(canvas * BLOOM_SHARE, texels)
 	Widgets.Size(hub.crest, crest, crest)
 	Widgets.Size(hub.bloom, bloom, bloom)
@@ -1648,7 +1683,7 @@ function Slab.Refresh()
 		Later()
 	end
 	if not left then
-		if ns.gamepad or not (cfg.bar1.enabled == true or cfg.bar2.enabled == true) then
+		if not Slab.Flanked(cfg) then
 			Hide()
 			if not joined then Slab.PlaceSides(true, cfg) end
 		else

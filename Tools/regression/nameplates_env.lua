@@ -101,7 +101,9 @@ function N.Install(env, opts)
 	env._bases = {}
 	env._targetUnit, env._focusUnit = nil, nil
 	env._role = "DAMAGER"
+	-- WorldFrame is the engine's full-screen root that nameplates hang from; the stand-in covers the screen as UIParent does.
 	env.WorldFrame = env.CreateFrame("Frame", nil, nil)
+	env.WorldFrame:SetAllPoints(env.UIParent)
 
 	local function unit(token)
 		if token == "target" then
@@ -630,16 +632,21 @@ end
 -- selectionHighlight and its SoftTargetFrame, which holds the soft-target icon. opts.scale is the
 -- scale the game gives the base: UIParent's effective scale times the plate's own factor (its
 -- distance and target scaling), which C code changes per frame with no event. The game restricts a base's anchoring,
--- so measuring anything anchored to it raises, as in the game; opts.free gives a base the game would not hand out.
+-- so measuring anything anchored to it raises, as in the game; opts.free gives a base the game would not hand out. The
+-- engine places a base over its unit with no Lua anchor, and Blizzard's code anchors only the unit frame inside it
+-- (Blizzard_NamePlates/Blizzard_NamePlateBase.lua:20 at Gethe/wow-ui-source 9dc84f0: self.UnitFrame:SetAllPoints(self)),
+-- so the stand-in base sits at the middle of WorldFrame and its unit frame covers it.
 function N.Base(env, opts)
 	local base = env.CreateFrame("Frame", nil, env.WorldFrame)
 	base:SetSize(env._plateSize[1], env._plateSize[2])
+	base:SetPoint("CENTER", env.WorldFrame, "CENTER", 0, 0)
 	env._allBases = env._allBases or {}
 	env._allBases[#env._allBases + 1] = base
 	if opts and opts.scale then
 		base:SetScale(opts.scale)
 	end
 	base.UnitFrame = env.CreateFrame("Button", nil, base)
+	base.UnitFrame:SetAllPoints(base)
 	base.UnitFrame.selectionHighlight = base.UnitFrame:CreateTexture(nil, "OVERLAY")
 	base.UnitFrame.selectionHighlight:SetAlpha(0.25)
 	local soft = env.CreateFrame("Frame", nil, base.UnitFrame)
@@ -667,7 +674,11 @@ function N.Add(env, token, data, opts)
 	end
 	env._units[token] = u
 	local base = opts.base or N.Base(env, opts)
-	local unitFrame = base.UnitFrame or env.CreateFrame("Button", nil, base)
+	local unitFrame = base.UnitFrame
+	if not unitFrame then
+		unitFrame = env.CreateFrame("Button", nil, base)
+		unitFrame:SetAllPoints(base)
+	end
 	if opts.lateUnitFrame then
 		base.UnitFrame = nil
 	else

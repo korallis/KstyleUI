@@ -250,21 +250,10 @@ local function PaintIndicators(view, s, sample)
 	ns.Indicators.Glow(view, r, g, b)
 end
 
-local function CastHeight(kind)
-	local key = Settings.CAST_ELEMENTS[kind]
-	if not key then
-		return Settings.Value(kind, "castbarHeight")
-	end
-	local saved = K.Layout and K.Layout.Get and K.Layout.Get(key)
-	if saved and type(saved.height) == "number" then
-		return saved.height
-	end
-	return K.Setup.Layouts.Element(key).height
-end
-
 local function PaintCast(frame, view, kind, height)
 	local cb = frame.casts[kind]
-	if not (Settings.CASTBAR[kind] and Settings.Value(kind, "castbar")) then
+	local slot = Settings.CASTBAR[kind] and ns.CastBars.Slot(kind)
+	if type(slot) ~= "table" then
 		if cb then
 			cb.frame:Hide()
 		end
@@ -275,19 +264,16 @@ local function PaintCast(frame, view, kind, height)
 		frame.casts[kind] = cb
 	end
 	local g = view.geometry
-	local castH = CastHeight(kind)
-	local gap = kind == "target" and TARGET_CAST_GAP or CAST_GAP
-	local x, y, w = g.panel.x, height + gap, g.panel.w
+	local x, y, w = g.panel.x, height + (kind == "target" and TARGET_CAST_GAP or CAST_GAP), slot.width
 	if kind == "pet" then
-		w, y = view.s.castbarWidth > 0 and view.s.castbarWidth or w, math.max(height, g.medal and g.medal.y + g.medal.h or 0) + CAST_GAP
-	elseif g.form == "plate" or g.form == "slab" and (kind == "target" or not Settings.CAST_ELEMENTS[kind]) then
-		w = (view.s.castbarWidth or 0) > 0 and math.min(view.s.castbarWidth, w) or w
-	elseif g.cast then
-		x, y, w, castH = g.cast.x, g.cast.y, g.cast.w, g.cast.h
-	elseif not (kind == "player" and Settings.Value(kind, "castbarGcd")) then
-		cb.frame:Hide()
-		return
+		w, y = view.s.castbarWidth > 0 and view.s.castbarWidth or g.panel.w, math.max(height, g.medal and g.medal.y + g.medal.h or 0) + CAST_GAP
+	elseif slot.attached and g.cast then
+		x, y, w = g.cast.x, g.cast.y, g.cast.w
+	elseif slot.attached then
+		w = (view.s.castbarWidth or 0) > 0 and math.min(view.s.castbarWidth, g.panel.w) or g.panel.w
 	end
+	local castH = slot.height
+	cb.attached, cb.inline, cb.grid = slot.attached, slot.inline, K.Scale.Root()
 	cb.frame:ClearAllPoints()
 	cb.frame:SetPoint("TOPLEFT", frame.holders[kind], "TOPLEFT", x, -y)
 	cb.frame:SetSize(w, castH)
@@ -303,7 +289,9 @@ local function PaintCast(frame, view, kind, height)
 	local merge = player and Settings.Value(kind, "castbarCraftBar")
 	if player and (merge or Settings.Value(kind, "castbarCraft")) then name, cb.batch = name .. " (" .. CAST_CRAFTS .. ")", GetTime() + CAST_LEFT + (CAST_CRAFTS - 1) * CAST_TIME end
 	if merge then cb.bar:SetValue((CAST_TIME - CAST_LEFT) / (CAST_CRAFTS * CAST_TIME)) end
-	ns.CastBars.SetName(cb, name, Settings.Value(kind, "castbarTarget") and SAMPLES.player.name or nil)
+	local caster = ns.CastBars.ReadsCaster(kind)
+	ns.CastBars.Who(cb, caster and SAMPLES.player.name or nil, caster and Theme.Class() or nil)
+	ns.CastBars.SetName(cb, name, Settings.Value(kind, "castbarTarget") and not caster and SAMPLES.player.name or nil)
 	ns.CastBars.Important(cb, nil, true)
 	if cb.lag or cb.batch then
 		ns.CastBars.WriteTimer(cb, CAST_TIME - CAST_LEFT, CAST_TIME, CAST_LEFT)
@@ -314,6 +302,7 @@ local function PaintCast(frame, view, kind, height)
 	local gcd = player and Settings.Value(kind, "castbarGcd")
 	if gcd or not Settings.Value(kind, "castbarHideIdle") then
 		cb.bar:SetValue(gcd and GCD_SHARE or 0)
+		ns.CastBars.Who(cb, nil)
 		ns.CastBars.SetName(cb, "")
 		ns.CastBars.Important(cb)
 		cb.timer:SetText("")
@@ -504,16 +493,7 @@ local function Room(value)
 end
 
 local function Size(frame, kind, s)
-	local key = Settings.ELEMENTS[kind]
-	local element = K.Setup.Layouts.Element(key)
-	local width, height = element.width, element.height
-	local saved = K.Layout and K.Layout.Get and K.Layout.Get(key)
-	if saved and type(saved.width) == "number" and type(saved.height) == "number" then
-		width, height = saved.width, saved.height
-	end
-	if kind == "boss" then
-		height = Geometry.Slots(Geometry.BOSS_COUNT, s.gap, width, height)[1].h
-	end
+	local width, height = ns.Frames.Placed(kind, s)
 	local room = Room(frame:GetWidth())
 	if room then
 		local left, right = Geometry.Reach(s)
@@ -542,11 +522,14 @@ local function PaintResource(frame, view, kind, sample)
 		box.text:SetAllPoints(box)
 		frame.resource = box
 	end
-	local element, bar = K.Setup.Layouts.Element(ns.Resource.KEY), box.bar
-	box:SetSize(element.width, element.height)
+	local key, position, opts, width, height = ns.Resource.Spec()
+	local placed, _, w, h = K.Layout.Resolved(key, position, opts, width, height, ns.CastBars.Owned)
+	local bar = box.bar
+	w, h = w or placed.width, h or placed.height
+	box:SetSize(w, h)
 	box:ClearAllPoints()
 	box:SetPoint("BOTTOM", frame.holders.player, "TOP", 0, CAST_GAP)
-	bar.opts.width, bar.opts.height = element.width, ns.Resource.MANA_MAX
+	bar.opts.width, bar.opts.height = w, ns.Resource.MANA_MAX
 	bar:ClearAllPoints()
 	bar:SetPoint("CENTER", box, "CENTER")
 	bar:Restyle()
@@ -625,8 +608,9 @@ local function Refresh(frame)
 	local view = frame.views[kind]
 	view.s = Settings.Snapshot(kind)
 	local width, height = Size(frame, kind, view.s)
-	if Settings.CASTBAR[kind] and not Settings.CAST_ELEMENTS[kind] and kind ~= "pet" and view.s.castbar and (view.s.form == "plate" or view.s.form == "slab") then
-		height = math.max(0, height - view.s.castbarHeight - CAST_GAP)
+	local room = ns.Frames.CastRoom(kind, view.s, height)
+	if room > 0 then
+		height = height - room - CAST_GAP
 	end
 	holder:SetSize(width, height)
 	holder:Show()

@@ -75,6 +75,7 @@ Settings.PORTRAIT_IMAGE = "Interface\\AddOns\\KstyleUI_Custom\\Portrait.png"
 
 Settings.CASTBAR = { player = true, target = true, focus = true, boss = true, pet = true }
 Settings.CAST_ELEMENTS = { player = "unitframes.castbar.player", target = "unitframes.castbar.target" }
+Settings.CAST_ICON_STEP = 1
 Settings.AURAS = { player = true, target = true, focus = true, boss = true, pet = true }
 
 local function Color(token)
@@ -769,11 +770,15 @@ function Settings.Form(kind)
 	return Settings.FORMS[kind]
 end
 
+function Settings.Range(key)
+	local range = RANGES[key]
+	return range[1], range[2]
+end
+
 function Settings.CastOnFrame(kind)
 	local key = Settings.CAST_ELEMENTS[kind]
 	if not (key and K.HudStyle.Current() == "medallions" and Settings.Module().castbarOnFrame ~= false) or Lined(kind) then return false end
-	local el = K.Layout.Element(key)
-	local s, d = el and el.settings, el and el.default
+	local s, d = ns.CastBars.Placement(kind)
 	return not (s and d and (s.anchor ~= d.anchor or s.x ~= d.x or s.y ~= d.y or s.attachTo ~= d.attachTo or s.shown ~= d.shown or s.link ~= nil))
 end
 
@@ -871,11 +876,11 @@ local function BarRows(schema, kind, bar)
 	}, bar == "power" and unlined or on)
 end
 
-local function Nudges(schema, kind, prefix, label, show, crest)
+local function Nudges(schema, kind, prefix, label, show, crest, disable)
 	for _, axis in ipairs({ { "X", L["Horizontal offset"], L["Moves it left or right."], L["Moves it left or right. Not the Medallions crest."] },
 		{ "Y", L["Vertical offset"], L["Moves it up or down."], L["Moves it up or down. Not the Medallions crest."] } }) do
 		schema[#schema + 1] = Row(kind, { type = "slider", key = prefix .. axis[1], label = label .. ": " .. axis[2], help = crest and axis[4] or axis[3],
-			min = -NUDGE, max = NUDGE, step = 1 }, show)
+			min = -NUDGE, max = NUDGE, step = 1, disableWhen = disable }, type(show) == "table" and show[axis[1]] or show)
 	end
 end
 
@@ -911,6 +916,13 @@ local function TextRows(schema, kind, element)
 	end
 end
 
+local LEADERLESS = { pet = true, boss = true }
+
+function Settings.CanShow(kind, icon)
+	return not (icon == "leader" and LEADERLESS[kind])
+end
+local CanShow = Settings.CanShow
+
 local ICON_ROWS = {
 	{ "raidMarker", L["Raid marker"], L["Shows the raid marker set on the unit."] },
 	{ "leader", L["Leader icon"], L["Shows a crown when the unit leads the group."] },
@@ -938,7 +950,7 @@ IconRows = function(schema, kind)
 			local parent = spec[5]
 			local choice = spec[6] and CHOICES[spec[6]]
 			schema[#schema + 1] = Row(kind, { type = choice and "dropdown" or "toggle", key = spec[1], label = spec[2], help = spec[3], options = choice },
-				parent and function() return Settings.Value(kind, parent) == true end or nil)
+				function() return CanShow(kind, spec[1]) and (not parent or Settings.Value(kind, parent) == true) end)
 		end
 	end
 	schema[#schema + 1] = Row(kind, {
@@ -957,7 +969,7 @@ IconRows = function(schema, kind)
 	end
 	local function add(icon, row, second)
 		schema[#schema + 1] = Row(kind, row, function()
-			return (not icon or Settings.Value(kind, icon) == true) and (not second or Settings.Value(kind, second) == true)
+			return (not icon or CanShow(kind, icon) and Settings.Value(kind, icon) == true) and (not second or Settings.Value(kind, second) == true)
 		end)
 	end
 	local specs = { { "Size", L["Size"], L["0 follows Icon size."], 0, ICON_SIZE_MAX }, { "X", L["Horizontal offset"], L["Moves it left or right."], -NUDGE, NUDGE },
@@ -1014,10 +1026,21 @@ CastRows = function(schema, kind)
 			help = L["Frames: the spell name and timer sit inside the cast bar. Off puts them on their own line."],
 		}, on)
 	end
+	local function greyed()
+		return ns.CastBars.IconRows(kind).unknown == true
+	end
+	local function iconRow(name)
+		return function(s)
+			local rows = ns.CastBars.IconRows(kind)
+			return on(s) == true and (rows.unknown == true and (name == "castbarIcon" or Settings.Value(kind, "castbarIcon") == true) or rows[name] == true)
+		end
+	end
 	schema[#schema + 1] = Row(kind, {
 		type = "toggle", key = "castbarIcon", label = L["Spell icon"],
-		help = L["Shows the spell's icon beside the cast bar."],
-	}, kind == "pet" and function(s) return on(s) and Settings.Form(kind) == "plate" and K.HudStyle.Current() ~= "medallions" end or on)
+		help = L["Shows the spell's icon beside the cast bar."], disableWhen = greyed,
+	}, iconRow("castbarIcon"))
+	schema[#schema + 1] = { type = "note", scope = Scope(kind), showWhen = Shows(kind, function(s) return on(s) == true and greyed() end),
+		label = L["This cast bar matches the size of an element that is switched off, so its spell icon settings are greyed out until that element is on."] }
 	schema[#schema + 1] = Row(kind, {
 		type = "toggle", key = "castbarText", label = L["Spell name"],
 		help = L["Shows the spell's name on the cast bar."],
@@ -1047,28 +1070,26 @@ CastRows = function(schema, kind)
 		help = L["Which way the cast bar fills. A bar taller than it is wide stacks its icon on top."],
 		options = CHOICES.orientation,
 	}, on)
-	local function iconShown(s)
-		local form = Settings.Form(kind)
-		return on(s) and Settings.Value(kind, "castbarIcon") and K.HudStyle.Current() ~= "medallions" and (form == "plate" or form == "column" or form == "bar" and Settings.CAST_ELEMENTS[kind] ~= nil)
-	end
 	schema[#schema + 1] = Row(kind, { type = "toggle", key = "castbarIconRight", label = L["Icon on the right"],
-		help = L["Put the spell icon at the right end of the cast bar."] }, iconShown)
-	schema[#schema + 1] = Row(kind, { type = "slider", key = "castbarIconSize", label = L["Spell icon size"], min = 0, max = 64, step = 1,
-		help = L["The spell icon's size in units, up to the bar's height. 0 matches the bar's height."] }, iconShown)
-	for _, spec in ipairs({ { "castbarIcon", L["Spell icon"] }, { "castbarText", L["Spell name"] }, { "castbarTimer", L["Timer"] } }) do
+		help = L["Put the spell icon at the right end of the cast bar."], disableWhen = greyed }, iconRow("castbarIconRight"))
+	schema[#schema + 1] = Row(kind, { type = "slider", key = "castbarIconSize", label = L["Spell icon size"], min = 0, max = 64, step = Settings.CAST_ICON_STEP,
+		help = L["The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits."], disableWhen = greyed }, iconRow("castbarIconSize"))
+	Nudges(schema, kind, "castbarIcon", L["Spell icon"], { X = iconRow("castbarIconX"), Y = iconRow("castbarIconY") }, nil, greyed)
+	for _, spec in ipairs({ { "castbarText", L["Spell name"] }, { "castbarTimer", L["Timer"] } }) do
 		local part = spec[1]
-		Nudges(schema, kind, part, spec[2], part == "castbarIcon" and iconShown or function(s) return on(s) and s[part] ~= false end)
+		Nudges(schema, kind, part, spec[2], function(s) return on(s) and s[part] ~= false end)
 	end
 	schema[#schema + 1] = Row(kind, { type = "toggle", key = "castbarTarget", label = L["Spell target"],
-		help = L["Adds who the spell is cast on after its name, when the game shows it."] }, named)
-	local function targeted(s) return named(s) and s.castbarTarget == true and not ns.CastBars.Lined(kind) end
+		help = L["Adds who the spell is cast on after its name, when the game shows it."] }, function(s) return named(s) and not ns.CastBars.ReadsCaster(kind) end)
+	local function targeted(s) return named(s) and ns.CastBars.NamesTarget(kind) and not ns.CastBars.Lined(kind) end
 	local function apart(s) return targeted(s) and (s.castbarTargetPlace or "") ~= "" end
+	local function ownText(s) return apart(s) and not ns.CastBars.ReadsCaster(kind) end
 	schema[#schema + 1] = Row(kind, { type = "dropdown", key = "castbarTargetPlace", label = L["Spell target place"], options = CHOICES.targetPlace,
 		help = L["After the spell name, or its own text on one half of the name's line."] }, targeted)
 	schema[#schema + 1] = Row(kind, { type = "slider", key = "castbarTargetSize", label = L["Spell target size"], min = 0, max = FONT_SIZE_MAX, step = 1,
 		help = L["The spell target's text size. 0 matches the spell name."],
-		shown = function(value) return value == 0 and math.floor(Settings.FontSize(kind, "cast") / K.Theme.FontScale() + 0.5) or value end }, apart)
-	schema[#schema + 1] = Row(kind, { type = "color", key = "castbarTargetColor", label = L["Spell target colour"], help = L["The spell target's text colour."] }, apart)
+		shown = function(value) return value == 0 and math.floor(Settings.FontSize(kind, "cast") / K.Theme.FontScale() + 0.5) or value end }, ownText)
+	schema[#schema + 1] = Row(kind, { type = "color", key = "castbarTargetColor", label = L["Spell target colour"], help = L["The spell target's text colour."] }, ownText)
 	Nudges(schema, kind, "castbarTarget", L["Spell target"], apart)
 	if kind ~= "player" then
 		schema[#schema + 1] = Row(kind, { type = "toggle", key = "castbarImportant", label = L["Important cast outline"],

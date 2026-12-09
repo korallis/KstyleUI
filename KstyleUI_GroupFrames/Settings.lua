@@ -18,9 +18,10 @@ end
 local HEAL_ALPHA = 0.5
 local ABSORB_ALPHA = 0.45
 local HEAL_ABSORB_ALPHA = 0.7
-local READABLE_RANGE_ALPHA = 0.7
 local INDICATOR_SLOTS = 6
 Settings.INDICATOR_SLOTS = INDICATOR_SLOTS
+local PIN_SIZES = { min = 8, max = 40 }
+Settings.PIN_SIZES = PIN_SIZES
 
 local THEME_FONT = "theme"
 Settings.THEME_FONT = THEME_FONT
@@ -71,7 +72,7 @@ Settings.defaults = {
 		healthFont = THEME_FONT, healthOutline = "NONE",
 		above = false, aboveName = true, aboveHealth = true, aboveExtra = true,
 	},
-	range = { fade = true, alpha = 0.4 },
+	range = { fade = true, alpha = 0.4, alphaReadable = 0.7 },
 	icons = {
 		role = true, roleShapes = true, statuses = true, afk = true, resurrection = true, summon = true, leader = true, marker = true, readyCheck = true,
 		roleTank = true, roleHealer = true, roleDamager = true, roleInCombat = true, leaderInCombat = true,
@@ -184,6 +185,39 @@ local function TextSlotRows(schema)
 	moreRows(schema)
 end
 
+local Checked
+
+local function SortBy(settings, kind)
+	return Checked(kind .. ".sortBy", settings[kind].sortBy)
+end
+
+local function SideBySide(settings)
+	return SortBy(settings, "raid") == "GROUP" and settings.raid.merge ~= true
+end
+
+local function SortFollowsClassFirst(settings, kind)
+	if kind == "raid" then return SideBySide(settings) end
+	local sortBy = SortBy(settings, kind)
+	return sortBy == "INDEX" or sortBy == "NAME"
+end
+
+local function ClassFirstCannotSort(settings)
+	return not (SortFollowsClassFirst(settings, "party") or SortFollowsClassFirst(settings, "raid"))
+end
+
+local function ScopeSorts(settings, kind)
+	local scope = settings.sort.classFirstIn
+	return (scope == "BOTH" or scope == kind:upper()) and SortFollowsClassFirst(settings, kind)
+end
+
+local function ScopeCannotSort(settings)
+	return not (ScopeSorts(settings, "party") or ScopeSorts(settings, "raid"))
+end
+
+local function ClassFirstSorts(settings, kind)
+	return settings.sort.classFirst == true and ScopeSorts(settings, kind)
+end
+
 function Settings.Schema(includeText)
 	if Settings.schema then
 		if includeText then TextSlotRows(Settings.schema) end
@@ -280,6 +314,13 @@ function Settings.Schema(includeText)
 		return { type = "slider", key = key, label = label, help = help, min = low, max = high, step = step, showWhen = showWhen }
 	end
 
+	local function PinCapped(row)
+		row.disableWhen = function()
+			return not ns.Style.PinSizesVary(row.min, row.max)
+		end
+		return row
+	end
+
 	local function Dropdown(key, label, help, options, extra)
 		local row = { type = "dropdown", key = key, label = label, help = help, options = options }
 		for k, v in pairs(extra or {}) do
@@ -296,8 +337,8 @@ function Settings.Schema(includeText)
 		return row
 	end
 
-	local function Separate(settings)
-		return Is("raid.sortBy", "GROUP")(settings) and not Is("raid.merge", true)(settings)
+	local function RaidByGroup(settings)
+		return SortBy(settings, "raid") == "GROUP"
 	end
 
 	local function Portraits(kind)
@@ -312,6 +353,9 @@ function Settings.Schema(includeText)
 			schema[#schema + 1] = row
 		end
 		local p = kind .. "."
+		local function fits()
+			return kind == "party" and ns.Style.PartyPortraitPlace() ~= nil
+		end
 		add({ type = "header", label = label })
 		add(Slider(p .. "width", L["Frame width"], L["How wide each frame is."], 40, 400, 1))
 		add(Slider(p .. "height", L["Frame height"], L["How tall each frame is."], 16, 120, 1))
@@ -319,6 +363,7 @@ function Settings.Schema(includeText)
 		add(Dropdown(p .. "growth", L["Growth"], L["Which way the next frame goes."], GROWTH))
 		add(Toggle(p .. "card", L["Card"], L["Seats the frames in a card with a title, as the quest tracker is."]))
 		add(Toggle(p .. "roleRing", L["Role rings"], L["A ring in the class colour with the role's letter where the portrait would be."]))
+		schema[#schema].showWhen = fits
 		add(Toggle(p .. "classLine", L["Class and level"], L["A small caption with the member's class and level at the right."]))
 		schema[#schema].showWhen = Portraits(kind)
 		if kind == "party" then
@@ -329,27 +374,25 @@ function Settings.Schema(includeText)
 			add(Toggle(p .. "smallRaid", L["Party frames in small raids"], L["In a raid of under 10 players, shows group 1 as party frames. Not in battlegrounds."]))
 			add(Toggle(p .. "portrait", L["Portraits"], L["Shows each member's portrait beside the bar."]))
 			add(Slider(p .. "portraitZoom", L["Portrait zoom"], L["Crops into each portrait so the face fills more of it."], 0, 0.3, 0.05))
-			schema[#schema].showWhen = Is(p .. "portrait", true)
+			schema[#schema].showWhen = function() return ns.Style.PartyPortraitPlace() == "portrait" end
 			add(Slider(p .. "portraitRingAlpha", L["Ring opacity"], L["How solid the class ring round each portrait or role ring is."], 0, 1, 0.05))
-			schema[#schema].showWhen = function(settings) return Is(p .. "portrait", true)(settings) or Is(p .. "roleRing", true)(settings) or ns.Medallions.Active() end
+			schema[#schema].showWhen = fits
 			add(Toggle(p .. "line", L["Thin-line party frames"], L["Each row shows a medallion disc and the name over a thin health line, like Thin-line frames."]))
-			schema[#schema].showWhen = function(settings)
-				return Is(p .. "portrait", true)(settings) and Is(p .. "textLayout", "ABOVE")(settings) and not Is("health.orientation", "VERTICAL")(settings) and ns.Medallions.Active()
-			end
+			schema[#schema].showWhen = function() return ns.Line.Fits() end
 		else
 			add(Dropdown(p .. "sortBy", L["Sort by"], L["Groups side by side, or everyone in role or class order."], RAID_SORT))
-			add(Toggle(p .. "merge", L["Merge groups"], L["Runs the groups on in one block, in group order, with no gap between them."], { showWhen = Is(p .. "sortBy", "GROUP") }))
+			add(Toggle(p .. "merge", L["Merge groups"], L["Runs the groups on in one block, in group order, with no gap between them."], { showWhen = RaidByGroup }))
 			add(Dropdown(p .. "groupGrowth", L["Group growth"], L["Which way the next group or column goes."], GROWTH))
 			add(Slider(p .. "groupSpacing", L["Group spacing"], L["The gap between groups or columns."], 0, 40, 1))
 			add(Slider(p .. "groupsPerRow", L["Groups per row"], L["How many groups sit side by side before a new row."], 1, 8, 1))
-			schema[#schema].showWhen = Separate
+			schema[#schema].showWhen = SideBySide
 			add(Slider(p .. "unitsPerColumn", L["Frames per column"], L["How many frames fill a column before the next."], 1, 40, 1))
-			schema[#schema].showWhen = function(settings) return not Separate(settings) end
+			schema[#schema].showWhen = function(settings) return not SideBySide(settings) end
 			for g = 1, 8 do
 				add(Toggle("groups.show" .. g, L["Show group %d"]:format(g), L["Shows this raid group's members. The groups shown close up, in order."]))
 			end
 			add(Toggle("groups.mythicBench", L["Groups 5 to 8 in Mythic raids"], L["Off hides groups 5 to 8 in a Mythic raid, where only groups 1 to 4 fight."]))
-			add(Toggle("groups.hideEmpty", L["Close up empty groups"], L["Moves empty raid groups to the end, so the groups with members sit side by side."], { showWhen = Is(p .. "sortBy", "GROUP") }))
+			add(Toggle("groups.hideEmpty", L["Close up empty groups"], L["Moves empty raid groups to the end, so the groups with members sit side by side."], { showWhen = RaidByGroup }))
 		end
 		add(Toggle(p .. "power", L["Power bar"], L["Shows a thin mana, rage or energy bar under the health bar."]))
 		add(Slider(p .. "powerHeight", L["Power bar height"], L["The height of the power bar in interface units."], 1, 12, 1))
@@ -467,11 +510,11 @@ function Settings.Schema(includeText)
 				Toggle(p .. "reverse", L["Reverse fill"], L["The bar fills from the other end."], { showWhen = barred }),
 				Toggle(p .. "over", L["Bar over the debuff icons"], L["Draws the bar over debuff and heal icons. Off, it sits under them, over the health bar."], { showWhen = barred }) })
 		end
-		After(schema, "raid.groupsPerRow", { Toggle("raid.center", L["Centre groups"], L["Centres the raid groups with members along their row, out of combat."], { showWhen = Separate }) })
+		After(schema, "raid.groupsPerRow", { Toggle("raid.center", L["Centre groups"], L["Centres the raid groups with members along their row, out of combat."], { showWhen = SideBySide }) })
 		local reminding = IsNot("reminders.place", "NONE")
 		add({ type = "header", label = L["Missing buffs"] })
 		add(Dropdown("reminders.place", L["Missing buffs"], L["Shows a buff you can cast on members who lack it, except while the game hides auras."], PLACES))
-		add(Slider("reminders.size", L["Missing buff size"], L["The missing buff icon's size."], 8, 40, 1, reminding))
+		add(PinCapped(Slider("reminders.size", L["Missing buff size"], L["The missing buff icon's size."], PIN_SIZES.min, PIN_SIZES.max, 1, reminding)))
 		for _, buff in ipairs({ { "fortitude", L["Fortitude"] }, { "wild", L["Mark of the Wild"] }, { "intellect", L["Arcane Intellect"] },
 			{ "spirit", L["Divine Spirit"] }, { "thorns", L["Thorns"] }, { "salvation", L["Salvation"] } }) do
 			add(Toggle("reminders." .. buff[1], buff[2], L["Reminds you of this buff; only buffs you know show."], { showWhen = reminding }))
@@ -494,7 +537,7 @@ function Settings.Schema(includeText)
 		Nudge("status.", L["Status text offset across"], L["Status text offset up"], IsNot("status.place", "AUTO"))
 		add({ type = "header", label = L["Dispel type"] })
 		add(Dropdown("dispel.icon", L["Dispel type icon"], L["Shows the type icon of a debuff you can dispel on the health bar. Off shows none."], PLACES))
-		add(Slider("dispel.iconSize", L["Dispel type icon size"], L["The dispel type icon's size."], 8, 40, 1, IsNot("dispel.icon", "NONE")))
+		add(PinCapped(Slider("dispel.iconSize", L["Dispel type icon size"], L["The dispel type icon's size."], PIN_SIZES.min, PIN_SIZES.max, 1, IsNot("dispel.icon", "NONE"))))
 		Nudge("dispel.", L["Dispel type icon offset across"], L["Dispel type icon offset up"], IsNot("dispel.icon", "NONE"))
 		add(Toggle("dispel.iconBorder", L["Debuff type border"], L["Outlines each debuff icon in its type's colour. Off keeps the plain border."]))
 		add(Toggle("dispel.custom", L["Own dispel colours"], L["Colours the highlight, the debuff borders and the type icon in the colours below."]))
@@ -560,17 +603,22 @@ function Settings.Schema(includeText)
 			Options({ { "reaction", L["Friendly colour"] }, { "raid", L["Like the raid frames"] } }), { showWhen = boss }))
 		Extra("boss.", boss)
 		add({ type = "header", label = L["Class order"] })
-		add(Toggle("sort.classFirst", L["Sort by class first"], L["Sorts each group's members by the class order below; role order still comes first."]))
-		add(Dropdown("sort.classFirstIn", L["Sort by class first in"], L["Sorts party frames, raid frames or both by class first."], SHOW_ON, { showWhen = Is("sort.classFirst", true) }))
-		local ordered = function(settings) return settings.sort.classFirst or settings.raid.sortBy == "CLASS" end
+		add(Toggle("sort.classFirst", L["Sort by class first"], L["Sorts each group's members by the class order below; role order still comes first."],
+			{ disableWhen = ScopeCannotSort }))
+		add(Dropdown("sort.classFirstIn", L["Sort by class first in"], L["Sorts party frames, raid frames or both by class first."], SHOW_ON, {
+			showWhen = function(settings) return settings.sort.classFirst == true or ScopeCannotSort(settings) and not ClassFirstCannotSort(settings) end,
+			disableWhen = ClassFirstCannotSort }))
+		local ordered = function(settings)
+			return SortBy(settings, "raid") == "CLASS" or ClassFirstSorts(settings, "raid") or (ClassFirstSorts(settings, "party") and settings.sort.partyOwn ~= true)
+		end
 		for i = 1, #classes do
 			add(Dropdown("sort.class" .. i, L["Class %d"]:format(i), L["Which class takes this place; a repeat's place goes to the class the list leaves out."], classes, { showWhen = ordered }))
 		end
-		local partyFirst = function(settings) return settings.sort.classFirst and settings.sort.classFirstIn ~= "RAID" end
+		local partyFirst = function(settings) return ClassFirstSorts(settings, "party") end
 		add(Toggle("sort.partyOwn", L["Own party class order"], L["Party frames follow a class order of their own; off, they follow the list above."], { showWhen = partyFirst }))
 		for i = 1, #classes do
 			add(Dropdown("sort.partyClass" .. i, L["Party class %d"]:format(i), L["The class in this place on party frames; a repeat's place goes to the one left out."], classes,
-				{ showWhen = function(settings) return partyFirst(settings) and settings.sort.partyOwn end }))
+				{ showWhen = function(settings) return partyFirst(settings) and settings.sort.partyOwn == true end }))
 		end
 		After(schema, "prediction.glow", { Toggle("prediction.edge", L["Shield edge"], L["A bright line where a shield meets the health."], { showWhen = Is("prediction.absorbs", true) }) })
 		After(schema, "icons.roleText", { Toggle("icons.roleBehind", L["Role icons under the highlights"], L["Draws role icons under the hover line, the names and the target ring."], { showWhen = placed }) })
@@ -694,7 +742,7 @@ function Settings.Schema(includeText)
 		add(Toggle("icons.combat", L["Combat icon"], L["Shows crossed swords on members who are in combat."]))
 		local combat = Is("icons.combat", true)
 		add(Dropdown("icons.combatPlace", L["Combat icon place"], L["Where on the health bar the combat icon sits."], INDICATOR_POSITION, { showWhen = combat }))
-		add(Slider("icons.combatSize", L["Combat icon size"], L["The size of the combat icon."], 8, 40, 1))
+		add(PinCapped(Slider("icons.combatSize", L["Combat icon size"], L["The size of the combat icon."], PIN_SIZES.min, PIN_SIZES.max, 1)))
 		schema[#schema].showWhen = combat
 		add(Toggle("icons.combatClass", L["Class-coloured combat icon"], L["Tints the combat icon in the member's class colour."], { showWhen = combat }))
 		add(Toggle("threat.enabled", L["Threat border"], L["Draws a border in the threat colour around members with aggro."]))
@@ -730,7 +778,8 @@ function Settings.Schema(includeText)
 		schema[#schema].showWhen = Is("auras.dispelHighlight", true)
 		add({ type = "header", label = L["Debuff priority"] })
 		for i = 1, #PRIORITY do
-			add(Dropdown("auras.priority" .. i, L["Priority"] .. " " .. i, L["Which debuffs take this place in the row; a repeat counts once."], PRIORITY))
+			add(Dropdown("auras.priority" .. i, L["Priority"] .. " " .. i, L["Which debuffs take this place in the row; a repeat counts once."], PRIORITY,
+				{ disableWhen = Is("auras.enabled", false) }))
 		end
 		add(Toggle("auras.glow", L["Glow on boss and important debuffs"], L["A red glow around a member with a boss or important debuff."]))
 		add({ type = "header", label = L["Indicators"] })
@@ -812,8 +861,10 @@ function Settings.Schema(includeText)
 		end
 		add({ type = "header", label = L["Range and highlight"] })
 		add(Toggle("range.fade", L["Fade out of range"], L["Fades members who are too far away to heal."]))
-		add(Slider("range.alpha", L["Out of range opacity"], L["How faint a member out of range looks."], 0.1, 1, 0.05))
-		schema[#schema].showWhen = Is("range.fade", true)
+		for _, readable in ipairs({ false, true }) do
+			add(Slider(readable and "range.alphaReadable" or "range.alpha", L["Out of range opacity"], L["How faint a member out of range looks."], 0.1, 1, 0.05))
+			schema[#schema].showWhen = function(settings) return Is("range.fade", true)(settings) and Is("readable.text", readable)(settings) end
+		end
 		add(Dropdown("accent.source", L["Highlight colour"], L["The colour that marks your target and the frame under the mouse."], ACCENT))
 		add({ type = "color", key = "accent.color", label = L["Custom highlight colour"], help = L["The highlight colour when it uses a custom colour."], showWhen = Is("accent.source", "custom") })
 		add(Toggle("accent.hover", L["Hover highlight"], L["Lights the frame's edge under the mouse."]))
@@ -914,26 +965,30 @@ CHECK.texture = function(_, v)
 	end
 end
 
-function Settings.Get(key)
-	if key:match("%.extra[12]$") then
-		local value = Saved(key)
-		return type(value) == "table" and value or Default(key)
-	end
+function Checked(key, value)
 	if not rows then Settings.Schema() end
-	if key == "blizzard.manager" then return not Settings.Get("blizzard.keepManager") end
 	local row = rows[key]
 	if not row then
 		Settings.Schema(true)
 		row = rows[key]
 	end
 	if not row then
-		error("KstyleUI_GroupFrames: unknown setting " .. tostring(key), 2)
+		error("KstyleUI_GroupFrames: unknown setting " .. tostring(key), 3)
 	end
-	local value = CHECK[row.type](row, Saved(key))
-	if value == nil then
+	local checked = CHECK[row.type](row, value)
+	if checked == nil then
 		return Default(key)
 	end
-	return value
+	return checked
+end
+
+function Settings.Get(key)
+	if key:match("%.extra[12]$") then
+		local value = Saved(key)
+		return type(value) == "table" and value or Default(key)
+	end
+	if key == "blizzard.manager" then return not Settings.Get("blizzard.keepManager") end
+	return Checked(key, Saved(key))
 end
 
 local kinds = { party = {}, raid = {} }
@@ -985,31 +1040,34 @@ function Settings.Refresh()
 			end
 		end
 	end
-	if current.readable.text then current.range.alpha = math.max(current.range.alpha, READABLE_RANGE_ALPHA) end
+	if current.readable.text then current.range.alpha = current.range.alphaReadable end
 	return current
 end
 
 function Settings.ClassFirst(kind)
-	local sort = current.sort
-	return sort.classFirst and (sort.classFirstIn == "BOTH" or sort.classFirstIn == kind:upper())
+	return ClassFirstSorts(current, kind)
 end
 
 function Settings.ClassList(kind)
 	return kind == "party" and current.sort.partyOwn and "partyClass" or "class"
 end
 
-K.Callbacks.Register("SettingChanged", MODULE .. ":classOrder", function(_, module, key, value)
+local ORDERED_LISTS = { ["sort.class"] = true, ["sort.partyClass"] = true, ["auras.priority"] = true }
+
+K.Callbacks.Register("SettingChanged", MODULE .. ":order", function(_, module, key, value)
 	local list, at = nil, nil
-	if module == MODULE and type(key) == "string" then list, at = key:match("^sort%.(%a+)(%d+)$") end
-	at = (list == "class" or list == "partyClass") and tonumber(at)
+	if module == MODULE and type(key) == "string" then list, at = key:match("^(.-)(%d+)$") end
+	at = ORDERED_LISTS[list] and tonumber(at)
 	if not at then return end
+	Settings.Schema()
+	local choices = Settings.rows[key].options
 	local free = {}
-	for _, class in ipairs(Settings.CLASSES) do free[class] = true end
-	for i = 1, #Settings.CLASSES do free[Settings.Get("sort." .. list .. i)] = nil end
-	for i = 1, #Settings.CLASSES do
-		if i ~= at and Settings.Get("sort." .. list .. i) == value then
-			for _, class in ipairs(Settings.CLASSES) do
-				if free[class] then return K.Options.Write(MODULE, "sort." .. list .. i, class) end
+	for _, choice in ipairs(choices) do free[choice.value] = true end
+	for i = 1, #choices do free[Settings.Get(list .. i)] = nil end
+	for i = 1, #choices do
+		if i ~= at and Settings.Get(list .. i) == value then
+			for _, choice in ipairs(choices) do
+				if free[choice.value] then return K.Options.Write(MODULE, list .. i, choice.value) end
 			end
 		end
 	end

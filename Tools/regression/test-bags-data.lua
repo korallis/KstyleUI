@@ -286,7 +286,7 @@ do
 	assert(Data.Category(secret) == "other", "a secret item ID is other")
 end
 
--- Custom categories: named search rules that sort before the built-in categories ---------------
+-- Custom categories: named search rules that sort before the built-in categories, in force only in sections --------
 
 do
 	local _, K, Data = New({
@@ -300,8 +300,13 @@ do
 	local list = Data.Categories()
 	assert(#list == #Data.CATEGORIES and list[1].key == "equipment", "with no custom category the list is the built-in one")
 	assert(K.Options.Write("Bags", "custom1.name", "Travel") ~= false and K.Options.Write("Bags", "custom1.rule", "hearth | potion") ~= false, "custom category rows write")
+	assert(#Data.Categories() == #Data.CATEGORIES and Category(1) == "consumables", "outside sections a custom category is not in force")
+	K.Options.Write("Bags", "compactBags", true)
+	K.Options.Write("Bags", "layout", "grid")
+	assert(#Data.Categories() == #Data.CATEGORIES and Category(1) == "consumables", "nor in compact bags' one grid")
+	K.Options.Write("Bags", "layout", "categories")
 	list = Data.Categories()
-	assert(#list == #Data.CATEGORIES + 1 and list[1].key == "custom1" and list[1].label == "Travel" and list[2].key == "equipment", "a custom category comes first, with its name as the label")
+	assert(#list == #Data.CATEGORIES + 1 and list[1].key == "custom1" and list[1].label == "Travel" and list[2].key == "equipment", "in sections a custom category comes first, with its name as the label")
 	assert(Category(1) == "custom1" and Category(3) == "custom1", "items the rule matches land in the custom category")
 	assert(Category(2) == "equipment" and Category(4) == "empty", "other items keep their built-in category")
 	K.Options.Write("Bags", "custom2.name", "Blades")

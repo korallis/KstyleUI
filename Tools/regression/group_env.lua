@@ -870,8 +870,16 @@ end
 -- Blizzard's group frames and the tooltip, as plain frames, so hiding and restoring them can be seen.
 local function installBlizzard(env)
 	env.PartyFrame = env.CreateFrame("Frame", "PartyFrame", env.UIParent)
+	-- Blizzard's raid manager and container, where its XML and Edit Mode put them (Gethe/wow-ui-source 9dc84f0): the
+	-- manager 222 by 140 at UIParent's top left, 7 right and 140 down
+	-- (Blizzard_CompactRaidFrames/Mainline/Blizzard_CompactRaidFrameManager.xml:112-119), and the container's top left at
+	-- the manager's top right, 5 down (Blizzard_EditMode/Mainline/EditModePresetLayouts.lua:333-339). The container sizes
+	-- itself to the raid frames in it (ResizeLayoutFrame), which the stand-in has none of.
 	env.CompactRaidFrameContainer = env.CreateFrame("Frame", "CompactRaidFrameContainer", env.UIParent)
 	env.CompactRaidFrameManager = env.CreateFrame("Frame", "CompactRaidFrameManager", env.UIParent)
+	env.CompactRaidFrameManager:SetSize(222, 140)
+	env.CompactRaidFrameManager:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 7, -140)
+	env.CompactRaidFrameContainer:SetPoint("TOPLEFT", env.CompactRaidFrameManager, "TOPRIGHT", 0, -5)
 	env.GameTooltip = env.CreateFrame("GameTooltip", "GameTooltip", env.UIParent)
 	env.GameTooltip_SetDefaultAnchor = function(tooltip, owner)
 		tooltip._owner = owner

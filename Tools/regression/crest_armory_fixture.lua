@@ -1,4 +1,5 @@
 -- crest_armory_fixture.lua: the warrior's, paladin's and rogue's crest effect tests' shared stub game (known spells, usable strikes, cooldowns, an on-use trinket, two weapons and the aura slots) and helpers.
+local Duration = dofile("Tools/regression/duration_fixture.lua")
 local F = { AB = dofile("Tools/regression/actionbars_env.lua"), Slots = dofile("Tools/regression/aura_slots.lua") }
 local AB, Slots = F.AB, F.Slots
 
@@ -20,7 +21,7 @@ function F.New(class, known, frames)
 			e.GetShapeshiftFormID = function() return e._form end
 			e.C_Item = { GetItemCount = function() return 1 end, GetItemCooldown = function() return 10, 120, true end, GetItemIconByID = function(id) return 200000 + id end,
 				GetItemSpell = function(id) if id == 4001 then return "Use", 23723 end end }
-			e.C_DurationUtil = { CreateDuration = function() return { SetTimeFromStart = function(d, start, duration) d.start, d.duration = start, duration end } end }
+			e.C_DurationUtil = { CreateDuration = function() return Duration.Create(e) end }
 			e._slotGroups = true
 			Slots.Install(e)
 			e.AuraContainerSortMethod, e.AuraContainerSortDirection = { Default = 0, AuraInstanceIDOnly = 8 }, { Normal = 0, Reverse = 1 }

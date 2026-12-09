@@ -48,7 +48,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Appearance.<key>`.
 | `fontScale` | slider | `1` | 0.8 to 1.3, step 0.05 | Text size | Makes KstyleUI's text larger or smaller without changing anything else. |
 | `roleFontDisplay` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Display font | Large titles, such as window and page titles. |
 | `roleFontHeading` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Heading font | Headings and marks such as the minimap's N. |
-| `roleFontTitle` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Title font | Tooltip and menu titles. |
+| `roleFontTitle` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Title font | Tooltip titles, such as an item's name. |
 | `roleFontCaps` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Capitals font | Small capital labels and section titles. |
 | `roleFontNames` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Names font | Names on plates, chat tabs and the minimap. |
 | `roleFontUnit` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Unit name font | The large unit name on column unit frames. |
@@ -58,7 +58,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Appearance.<key>`.
 | `roleFontNumber` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Number font | Counts, keybinds and values. |
 | `roleFontTime` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Time font | Clocks and other times. |
 | `roleFontTimer` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | Timer font | Aura and cooldown timers. |
-| `roleFontWorld` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | World text font | Text drawn in the game world, such as plate casts. |
+| `roleFontWorld` | font | `""` | one of `""` Interface font, then choice list 2 (end of this file) | World text font | The game's numbers over targets, once Combat Text's KstyleUI font for world numbers is on. |
 | `snapEdges` | toggle | `true` | `true` or `false` | Snap hard edges | Keep window borders and chat tab underlines on whole pixels. Off restores their original placement. |
 | `uiScaleGame` | toggle | `false` | `true` or `false` | Follow the game's UI scale | Grow and shrink KstyleUI with the game's UI Scale, at the same size as the game's own windows. |
 | `uiScaleAuto` | toggle | `true` | `true` or `false` | Interface size: Auto (pixel perfect) | Sizes KstyleUI for your screen so every edge lands on a whole pixel. |
@@ -1106,6 +1106,7 @@ Saved as `KstyleUIDB.profiles[<profile>].CombatText.<key>`.
 | `worldFace` | font | `""` | one of choice list 3 (end of this file) | World number font | Log out to the character screen and back in to apply this font; /reload is not enough. |
 | `calmNumbers` | toggle | `true` | `true` or `false` | Calmer combat numbers | Five lanes, brief fades and combined nearby hits. Secret amounts always stay separate. |
 | `clearLanes` | toggle | `true` | `true` or `false` | Keep combat text clear | In Medallions, places your numbers above the cast bars and target numbers above the debuffs. |
+| `clearLanesFrames` | toggle | `false` | `true` or `false` | Keep combat text clear | Starts numbers on the target frame above it, so they never cover its name, health or cast bar. |
 | `style` | dropdown | `"rise"` | `"rise"` Rise, `"arc"` Arc, `"pop"` Pop | Animation | Numbers rise straight up, arc to one side, or pop in and drift. |
 | `direction` | dropdown | `"up"` | `"up"` Upward, `"down"` Downward | Scroll direction | Move combat text upward or downward. |
 | `damage` | toggle | `true` | `true` or `false` | Damage | Shows the damage you take. |
@@ -1114,19 +1115,25 @@ Saved as `KstyleUIDB.profiles[<profile>].CombatText.<key>`.
 | `power` | toggle | `false` | `true` or `false` | Power gains | Shows the mana, rage, energy and other power you gain, with a plus sign. |
 | `format` | dropdown | `"short"` | `"short"` Short, such as 12.3K, `"full"` Full, such as 12,345 | Number format | Short numbers such as 12.3K, or full numbers such as 12,345. |
 | `duration` | slider | `1.2` | 0.6 to 3, step 0.1 | Duration | How long each number stays on screen, in seconds. |
+| `durationMedallions` | slider | `0.9` | 0.6 to 3, step 0.1 | Duration | How long each number stays on screen, in seconds. |
 | `maxPerFrame` | slider | `4` | 1 to 8, step 1 | Numbers at once | The most numbers one place shows at a time; the oldest makes way. |
+| `maxPerFrameMedallions` | slider | `6` | 1 to 8, step 1 | Numbers at once | The most numbers one place shows at a time; the oldest makes way. |
 | `font` | font | `""` | one of choice list 3 (end of this file) | Font | The typeface of the numbers. |
 | `size` | slider | `18` | 8 to 40, step 1 | Size | The text size of the numbers. |
+| `sizeMedallions` | slider | `20` | 8 to 40, step 1 | Size | The text size of the numbers. |
 | `outline` | dropdown | `"OUTLINE"` | `"NONE"` Soft shadow, `"OUTLINE"` Thin outline, `"THICKOUTLINE"` Thick outline | Outline | A soft shadow, or a thin or thick outline that reads well over the game world. |
 | `shadow` | dropdown | `"style"` | `"style"` Current style, `"show"` Show, `"hide"` Hide | Text shadow | Keep the current outline's shadow, or show or hide it explicitly. |
 | `colorMode` | dropdown | `"single"` | `"school"` By spell school, `"single"` One colour | Damage colour | Colour damage by its spell school, or use one colour for all damage. |
 | `damageColor` | color | `{ r = 1, g = 1, b = 1 }` | a colour { r, g, b }, each 0 to 1 | Damage | The colour of damage when it does not follow the school, or the school is hidden. |
+| `damageColorMedallions` | color | `{ r = 1, g = 0.8235, b = 0.2471 }` | a colour { r, g, b }, each 0 to 1 | Damage | The colour of damage when it does not follow the school, or the school is hidden. |
 | `healColor` | color | `{ r = 0.3843, g = 0.8353, b = 0.5529 }` | a colour { r, g, b }, each 0 to 1 | Heals | The colour of healing numbers. |
 | `missColor` | color | `{ r = 0.7843, g = 0.8196, b = 0.8549 }` | a colour { r, g, b }, each 0 to 1 | Misses | The colour of words such as Dodge and Absorb. |
 | `powerColor` | color | `{ r = 0.3098, g = 0.7647, b = 1 }` | a colour { r, g, b }, each 0 to 1 | Power gains | The colour of power gains. |
 | `critScale` | slider | `1.6` | 1 to 2, step 0.05 | Critical size | How much larger critical hits and heals appear; 1 turns the emphasis off. |
+| `critScaleMedallions` | slider | `1.4` | 1 to 2, step 0.05 | Critical size | How much larger critical hits and heals appear; 1 turns the emphasis off. |
 | `critColor` | toggle | `true` | `true` or `false` | Colour critical hits | Draws critical damage in its own colour. |
 | `critTint` | color | `{ r = 0.9098, g = 0.7569, b = 0.3098 }` | a colour { r, g, b }, each 0 to 1 | Critical colour | The colour of critical damage. |
+| `critTintMedallions` | color | `{ r = 1, g = 0.9451, b = 0.6588 }` | a colour { r, g, b }, each 0 to 1 | Critical colour | The colour of critical damage. |
 | `units.player` | toggle | `true` | `true` or `false` | You | Shows the damage and healing you take. |
 | `playerPlacement` | dropdown | `"field"` | `"field"` Above your character, `"frame"` On your player frame | Your numbers | In their own field above your character, or on your KstyleUI player frame. |
 | `fieldDistance` | slider | `48` | 8 to 120, step 4 | Travel above you | How far your numbers move in their field above your character, up to the field's height. |
@@ -1998,6 +2005,7 @@ Saved as `KstyleUIDB.profiles[<profile>].GroupFrames.<key>`.
 | `prediction.maxLossBacking` | slider | `1` | 0 to 1, step 0.05 | Lost maximum health backing | How solid the fill under patterned lost maximum health is. |
 | `range.fade` | toggle | `true` | `true` or `false` | Fade out of range | Fades members who are too far away to heal. |
 | `range.alpha` | slider | `0.4` | 0.1 to 1, step 0.05 | Out of range opacity | How faint a member out of range looks. |
+| `range.alphaReadable` | slider | `0.7` | 0.1 to 1, step 0.05 | Out of range opacity | How faint a member out of range looks. |
 | `accent.source` | dropdown | `"class"` | `"class"` Class colour, `"custom"` Custom colour | Highlight colour | The colour that marks your target and the frame under the mouse. |
 | `accent.color` | color | `{ r = 0.6667, g = 0.8275, b = 0.4471 }` | a colour { r, g, b }, each 0 to 1 | Custom highlight colour | The highlight colour when it uses a custom colour. |
 | `accent.hover` | toggle | `true` | `true` or `false` | Hover highlight | Lights the frame's edge under the mouse. |
@@ -3160,7 +3168,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `player.castbarCustom` | color | `{ r = 0.3098, g = 0.7647, b = 1 }` | a colour { r, g, b }, each 0 to 1 | Custom bar colour | The bar's colour when its colour source is custom. |
 | `player.castbarOrientation` | dropdown | `"RIGHT"` | `"RIGHT"` Left to right, `"LEFT"` Right to left, `"UP"` Bottom to top, `"DOWN"` Top to bottom | Fill direction | Which way the cast bar fills. A bar taller than it is wide stacks its icon on top. |
 | `player.castbarIconRight` | toggle | `false` | `true` or `false` | Icon on the right | Put the spell icon at the right end of the cast bar. |
-| `player.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size in units, up to the bar's height. 0 matches the bar's height. |
+| `player.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits. |
 | `player.castbarIconX` | slider | `0` | -50 to 50, step 1 | Spell icon: Horizontal offset | Moves it left or right. |
 | `player.castbarIconY` | slider | `0` | -50 to 50, step 1 | Spell icon: Vertical offset | Moves it up or down. |
 | `player.castbarTextX` | slider | `0` | -50 to 50, step 1 | Spell name: Horizontal offset | Moves it left or right. |
@@ -3445,7 +3453,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `target.castbarCustom` | color | `{ r = 0.3098, g = 0.7647, b = 1 }` | a colour { r, g, b }, each 0 to 1 | Custom bar colour | The bar's colour when its colour source is custom. |
 | `target.castbarOrientation` | dropdown | `"RIGHT"` | `"RIGHT"` Left to right, `"LEFT"` Right to left, `"UP"` Bottom to top, `"DOWN"` Top to bottom | Fill direction | Which way the cast bar fills. A bar taller than it is wide stacks its icon on top. |
 | `target.castbarIconRight` | toggle | `false` | `true` or `false` | Icon on the right | Put the spell icon at the right end of the cast bar. |
-| `target.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size in units, up to the bar's height. 0 matches the bar's height. |
+| `target.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits. |
 | `target.castbarIconX` | slider | `0` | -50 to 50, step 1 | Spell icon: Horizontal offset | Moves it left or right. |
 | `target.castbarIconY` | slider | `0` | -50 to 50, step 1 | Spell icon: Vertical offset | Moves it up or down. |
 | `target.castbarTextX` | slider | `0` | -50 to 50, step 1 | Spell name: Horizontal offset | Moves it left or right. |
@@ -3853,7 +3861,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `focus.castbarHeight` | slider | `16` | 6 to 40, step 1 | Bar height | The height of each bar, in interface units. |
 | `focus.castbarOrientation` | dropdown | `"RIGHT"` | `"RIGHT"` Left to right, `"LEFT"` Right to left, `"UP"` Bottom to top, `"DOWN"` Top to bottom | Fill direction | Which way the cast bar fills. A bar taller than it is wide stacks its icon on top. |
 | `focus.castbarIconRight` | toggle | `false` | `true` or `false` | Icon on the right | Put the spell icon at the right end of the cast bar. |
-| `focus.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size in units, up to the bar's height. 0 matches the bar's height. |
+| `focus.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits. |
 | `focus.castbarIconX` | slider | `0` | -50 to 50, step 1 | Spell icon: Horizontal offset | Moves it left or right. |
 | `focus.castbarIconY` | slider | `0` | -50 to 50, step 1 | Spell icon: Vertical offset | Moves it up or down. |
 | `focus.castbarTextX` | slider | `0` | -50 to 50, step 1 | Spell name: Horizontal offset | Moves it left or right. |
@@ -4202,7 +4210,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `pet.castbarHeight` | slider | `12` | 6 to 40, step 1 | Bar height | The height of each bar, in interface units. |
 | `pet.castbarOrientation` | dropdown | `"RIGHT"` | `"RIGHT"` Left to right, `"LEFT"` Right to left, `"UP"` Bottom to top, `"DOWN"` Top to bottom | Fill direction | Which way the cast bar fills. A bar taller than it is wide stacks its icon on top. |
 | `pet.castbarIconRight` | toggle | `false` | `true` or `false` | Icon on the right | Put the spell icon at the right end of the cast bar. |
-| `pet.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size in units, up to the bar's height. 0 matches the bar's height. |
+| `pet.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits. |
 | `pet.castbarIconX` | slider | `0` | -50 to 50, step 1 | Spell icon: Horizontal offset | Moves it left or right. |
 | `pet.castbarIconY` | slider | `0` | -50 to 50, step 1 | Spell icon: Vertical offset | Moves it up or down. |
 | `pet.castbarTextX` | slider | `0` | -50 to 50, step 1 | Spell name: Horizontal offset | Moves it left or right. |
@@ -4421,7 +4429,7 @@ Saved as `KstyleUIDB.profiles[<profile>].UnitFrames.<key>`.
 | `boss.castbarHeight` | slider | `10` | 6 to 40, step 1 | Bar height | The height of each bar, in interface units. |
 | `boss.castbarOrientation` | dropdown | `"RIGHT"` | `"RIGHT"` Left to right, `"LEFT"` Right to left, `"UP"` Bottom to top, `"DOWN"` Top to bottom | Fill direction | Which way the cast bar fills. A bar taller than it is wide stacks its icon on top. |
 | `boss.castbarIconRight` | toggle | `false` | `true` or `false` | Icon on the right | Put the spell icon at the right end of the cast bar. |
-| `boss.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size in units, up to the bar's height. 0 matches the bar's height. |
+| `boss.castbarIconSize` | slider | `0` | 0 to 64, step 1 | Spell icon size | The spell icon's size, up to what the bar fits. 0 is the bar's height, or the largest that fits. |
 | `boss.castbarIconX` | slider | `0` | -50 to 50, step 1 | Spell icon: Horizontal offset | Moves it left or right. |
 | `boss.castbarIconY` | slider | `0` | -50 to 50, step 1 | Spell icon: Vertical offset | Moves it up or down. |
 | `boss.castbarTextX` | slider | `0` | -50 to 50, step 1 | Spell name: Horizontal offset | Moves it left or right. |

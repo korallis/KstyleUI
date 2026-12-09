@@ -3,6 +3,7 @@ local isFrames = ... == "frames"
 local G = dofile("Tools/regression/group_env.lua")
 if isFrames then dofile("Tools/regression/groupframes_frames.lua")(G) end
 local A = dofile("Tools/regression/auras_env.lua")
+local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 
 local MODULE = "GroupFrames"
 
@@ -359,6 +360,9 @@ do
 	env.RunStateDrivers()
 	assert(not mine:IsShown(), "and off hides it again")
 
+	-- The settings checker reads the screen here, as a settings effect test may at any point; a read leaves every stub
+	-- object as it found it, so the secure snippet below still runs (round 12 review).
+	Effect.Snapshot(env)
 	env.SetCombat(true)
 	local function header(unit)
 		env._secure = true

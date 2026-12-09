@@ -103,7 +103,7 @@ function ns.UpdateHotkey(b, family)
 	local unbound = ns.Config("bindingHints") and text == "" and b.kind == "action" and b.hasAction ~= false
 	b.keyHasAction = b.hasAction
 	if glyphs then K.Widgets.SetText(b.hotkey, glyphs) else b:SetHotkey(unbound and "-" or text) end
-	b.hotkey:SetAlpha(unbound and 0.4 or 1)
+	b.hotkey:SetAlpha(unbound and 0.4 or ns.Socket.KeyAlpha(b))
 end
 
 function ns.UpdateHotkeys()

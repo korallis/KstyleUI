@@ -19,8 +19,41 @@ function List.ByRank(a, b)
 	return tostring(a.spec.caption) < tostring(b.spec.caption)
 end
 
+local function EachOffered(win, visit)
+	local groups, used = {}, {}
+	for _, group in pairs(win.listed or {}) do
+		groups[#groups + 1] = group
+		used[group.category or group.key] = true
+	end
+	table.sort(groups, List.ByRank)
+	for _, section in ipairs(win.placed) do
+		if win:Grouped(section) then
+			for _, group in ipairs(groups) do
+				visit(group.key, group.spec.caption, group.total)
+			end
+		elseif section.spec.caption and #section.order > 0 then
+			visit(section.key, section.spec.caption, #section.order)
+		end
+	end
+	if win:ListsEmptyCategories() then
+		for _, category in ipairs(Data.Categories()) do
+			if not used[category.key] then
+				visit(category.key, category.label, 0)
+			end
+		end
+	end
+end
+
+function List.Offers(win, key)
+	local offered = false
+	EachOffered(win, function(value)
+		offered = offered or value == key
+	end)
+	return offered
+end
+
 local function Items(win)
-	local items, only, used = {}, win.only, {}
+	local items, only = {}, win.only
 	local function add(kind, value, label, count, selected)
 		items[#items + 1] = { kind = kind, value = value, label = label, count = count, selected = selected }
 	end
@@ -35,30 +68,10 @@ local function Items(win)
 			add("tab", bag, string.format(L["Tab %d"], i), nil, not only and win.onlyBag == bag)
 		end
 	end
-	local groups, categories = {}, false
-	for _, group in pairs(win.listed or {}) do
-		groups[#groups + 1] = group
-		used[group.category or group.key] = true
-	end
-	table.sort(groups, List.ByRank)
-	for _, section in ipairs(win.placed) do
-		if win:Grouped(section) then
-			categories = win.view ~= "bags"
-			for _, group in ipairs(groups) do
-				add("only", group.key, group.spec.caption, group.total, only == group.key)
-			end
-		elseif section.spec.caption and #section.order > 0 then
-			add("only", section.key, section.spec.caption, #section.order, only == section.key)
-		end
-	end
-	if categories and Settings.Get("sidebarEmpty") then
-		for _, category in ipairs(Data.Categories()) do
-			if not used[category.key] then
-				add("only", category.key, category.label, 0, only == category.key)
-			end
-		end
-	end
-	if Settings.Get("sidebarAdd") then
+	EachOffered(win, function(key, label, count)
+		add("only", key, label, count, only == key)
+	end)
+	if Settings.Get("sidebarAdd") and win:ShowsCategories() then
 		add("add", nil, L["Add category"])
 	end
 	return items
@@ -69,7 +82,7 @@ function List.Pick(win, item)
 		K.Options.Open({ page = "Bags", module = Settings.MODULE, key = Settings.CUSTOM[1] .. ".name" })
 		return
 	elseif item.kind == "view" then
-		win.view, win.only = item.value, nil
+		win:SetView(item.value)
 	elseif item.kind == "tab" then
 		win.onlyBag, win.only = item.value, nil
 	else

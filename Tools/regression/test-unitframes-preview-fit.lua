@@ -159,7 +159,10 @@ if not frames then
 	assert(tcb and tcb.frame:IsShown(), "the target preview shows a cast sample")
 	local gap = -select(5, tcb.frame:GetPoint(1)) - preview.holders.target:GetHeight()
 	assert(math.abs(gap - 2) < 1e-6, "the cast sample hangs 2 units under the slab, as SLAB_CAST_GAP in KstyleUI_UnitFrames/Frames.lua does live: " .. gap)
-	assert(tostring(tcb.text:GetText()):find(K.L["Valerin"], 1, true), "with the spell target: " .. tostring(tcb.text:GetText()))
+	-- The sample names its spell target where the game does: through the who text while Cast targets and interrupts reads
+	-- the target's casts (CastBars.ReadsCaster), else after the spell name or in the spell target's own text.
+	local named = K.Options.Read("UnitFrames", "castCaster") ~= false and tcb.whoText or tcb.targetOn and tcb.targetText or tcb.text
+	assert(named and named:IsShown() and tostring(named:GetText()):find(K.L["Valerin"], 1, true), "with the spell target, where the game names it: " .. tostring(named and named:GetText()))
 	assert(tcb.important and tcb.important:IsShown(), "and the important cast outline")
 	K.Options.Write("UnitFrames", "castbarOnFrame", false)
 	preview:Refresh()

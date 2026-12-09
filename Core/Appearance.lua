@@ -456,7 +456,7 @@ function Appearance.Schema()
 	local ROLE_ROWS = {
 		{ "display", L["Display font"], L["Large titles, such as window and page titles."] },
 		{ "heading", L["Heading font"], L["Headings and marks such as the minimap's N."] },
-		{ "title", L["Title font"], L["Tooltip and menu titles."] },
+		{ "title", L["Title font"], L["Tooltip titles, such as an item's name."] },
 		{ "caps", L["Capitals font"], L["Small capital labels and section titles."] },
 		{ "names", L["Names font"], L["Names on plates, chat tabs and the minimap."] },
 		{ "unit", L["Unit name font"], L["The large unit name on column unit frames."] },
@@ -466,7 +466,7 @@ function Appearance.Schema()
 		{ "number", L["Number font"], L["Counts, keybinds and values."] },
 		{ "time", L["Time font"], L["Clocks and other times."] },
 		{ "timer", L["Timer font"], L["Aura and cooldown timers."] },
-		{ "world", L["World text font"], L["Text drawn in the game world, such as plate casts."] },
+		{ "world", L["World text font"], L["The game's numbers over targets, once Combat Text's KstyleUI font for world numbers is on."] },
 	}
 
 	local classNames = rawget(_G, "LOCALIZED_CLASS_NAMES_MALE")

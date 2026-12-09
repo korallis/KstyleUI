@@ -8,6 +8,17 @@ local Settings, Geometry, Style, Unit = ns.Settings, ns.Geometry, ns.Style, ns.U
 local Preview = {}
 ns.Preview = Preview
 
+function Preview.ForEachSample(fn)
+	local preview = Preview.live
+	if not preview then return end
+	for _, list in ipairs({ preview.partyFrames, preview.raidFrames }) do
+		for _, f in ipairs(list) do fn(f) end
+	end
+	for _, list in pairs(preview.extras) do
+		for _, f in ipairs(list) do fn(f) end
+	end
+end
+
 local build
 function Preview.Build(...)
 	if build then return build(...) end
@@ -177,15 +188,15 @@ function Preview.Build(...)
 		return f
 	end
 
-	local function PlaceRun(frames, holder, s, growth, count, x0, y0, corner, width, spacing)
-		width, spacing = width or s.width, spacing or s.spacing
+	local function PlaceRun(frames, holder, s, growth, count, x0, y0, corner, width, spacing, height)
+		width, spacing, height = width or s.width, spacing or s.spacing, height or s.height
 		local dx, dy = Geometry.Offset(growth, 1)
 		local stepX = Geometry.IsVertical(growth) and 0 or (width + spacing)
-		local stepY = Geometry.IsVertical(growth) and (s.height + spacing) or 0
+		local stepY = Geometry.IsVertical(growth) and (height + spacing) or 0
 		for i = 1, count do
 			local f = frames[i]
 			f:ClearAllPoints()
-			f:SetSize(width, s.height)
+			f:SetSize(width, height)
 			f:SetPoint(corner, holder, corner, x0 + dx * stepX * (i - 1), y0 + dy * stepY * (i - 1))
 		end
 	end
@@ -234,9 +245,10 @@ function Preview.Build(...)
 		local memberSpacing = Geometry.IsVertical(party.growth) and party.spacing or (party.spacing + partyGeo.lane)
 		local x0 = (partyGeo.laneSide == "LEFT" and partyGeo.lane or 0) + (healSide == "LEFT" and heal or 0)
 		local separate = raid.sortBy == "GROUP" and not raid.merge
-		Order(preview.partyFrames, Settings.ClassFirst("party") and party.sortBy ~= "ROLE" and party.sortBy ~= "FRAMESORT", nil, "party", party.showPlayer and party.selfPosition)
-		Order(preview.raidFrames, raid.sortBy == "CLASS" or separate and Settings.ClassFirst("raid"), separate and GROUP_SIZE, "raid")
-		PlaceRun(preview.partyFrames, preview.party, party, party.growth, count, x0, healSide == "TOP" and -heal or 0, partyGeo.corner, partyGeo.memberWidth, memberSpacing)
+		Order(preview.partyFrames, Settings.ClassFirst("party"), nil, "party", party.showPlayer and party.selfPosition)
+		Order(preview.raidFrames, raid.sortBy == "CLASS" or Settings.ClassFirst("raid"), separate and GROUP_SIZE, "raid")
+		local frameWidth, frameHeight = ns.Headers.PartyFrameSize()
+		PlaceRun(preview.partyFrames, preview.party, party, party.growth, count, x0, healSide == "TOP" and -heal or 0, partyGeo.corner, frameWidth, memberSpacing, frameHeight)
 		local total = GROUP_SIZE * RAID_GROUPS_SHOWN
 		local size = raid.sortBy == "GROUP" and raid.merge and math.min(raid.unitsPerColumn, total) or GROUP_SIZE
 		local shownGroups = math.ceil(total / size)
@@ -352,7 +364,7 @@ function Preview.Build(...)
 		preview.raidCanvas:SetPoint("TOPLEFT", preview, "TOPLEFT", 0, -raidTop / raidScale)
 		for i, f in ipairs(preview.partyFrames) do
 			f:SetShown(i <= count)
-			Style.Apply(f, partyGeo.memberWidth, party.height)
+			Style.Apply(f, frameWidth, frameHeight)
 			Paint(f, f.sample)
 		end
 		for i, f in ipairs(preview.raidFrames) do
@@ -401,6 +413,8 @@ function Preview.Build(...)
 		preview.clickCast = ns.ClickCast.Panel(preview)
 		preview.Refresh = Layout
 		Preview.live = preview
+		preview:SetScript("OnShow", Style.LiveRulesMayChange)
+		preview:SetScript("OnHide", Style.LiveRulesMayChange)
 		preview:SetScript("OnSizeChanged", function(self)
 			if not self.refitPending and C_Timer and type(C_Timer.After) == "function" then
 				self.refitPending = true

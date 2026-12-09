@@ -152,6 +152,19 @@ function CT.Hit(env, unit, event, flag, amount, school)
 	env.FireEvent("UNIT_COMBAT", unit, event, flag or "", amount, school or 1)
 end
 
+-- Fresh(env, ns) releases every number and hands the next ones out in the order a fresh pool makes them, the first frame
+-- made first. The pool (KstyleUI_CombatText/Pool.lua) takes the last free number, so which frame a number gets, and
+-- which of two overlapping numbers draws on top, would otherwise follow the pool's history; a look that starts here
+-- shows only what a write changed.
+function CT.Fresh(env, ns)
+	local made = {}
+	for i, frame in ipairs(env._frames) do made[frame] = i end
+	for _, pool in ipairs({ ns.Module.pool, ns.Module.framePool }) do
+		pool:ReleaseAll()
+		table.sort(pool.free, function(a, b) return made[a.frame] > made[b.frame] end)
+	end
+end
+
 -- Shown(ns) -> the numbers on screen: the player's field first, then the frames', each oldest first.
 function CT.Shown(ns)
 	local out = {}
@@ -191,7 +204,12 @@ end
 
 -- UnitHolder(env, K, key, module, units) -> holder, buttons: a Layout element like the ones KstyleUI_UnitFrames
 -- and KstyleUI_GroupFrames build. units lists the unit attribute of each secure button. With group = true the
--- buttons sit in a header inside the holder, as SecureGroupHeaderTemplate makes them.
+-- buttons sit in a header inside the holder, as SecureGroupHeaderTemplate makes them. Each piece sits where its owner
+-- places it, so the frames anchored to it have a rect: a lone button at its holder's top left, as KstyleUI_UnitFrames
+-- places a frame's button (Frames.lua:779); a header at its holder's corner, as KstyleUI_GroupFrames places it
+-- (Headers.lua:384), sized to its column of buttons, as the header sizes itself; and the header's buttons down from its
+-- top, each under the one before, the header's default layout (SecureGroupHeaders.lua:134-138, 202, 211, 243-244 at
+-- Gethe/wow-ui-source 9dc84f0: point TOP, offsets 0).
 function CT.UnitHolder(env, K, key, module, units, group)
 	local root = K.Scale.Root()
 	local holder = env.CreateFrame("Frame", nil, root)
@@ -200,22 +218,34 @@ function CT.UnitHolder(env, K, key, module, units, group)
 	local parent = holder
 	if group then
 		parent = env.CreateFrame("Frame", nil, holder, "SecureGroupHeaderTemplate")
+		parent:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+		parent:SetSize(72, 40 * #units)
 	end
 	local buttons = {}
 	for i, unit in ipairs(units) do
 		local button = env.CreateFrame("Button", nil, parent, "SecureUnitButtonTemplate")
 		button:SetSize(72, 40)
 		button:SetAttribute("unit", unit)
+		if not group then
+			button:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+		elseif i == 1 then
+			button:SetPoint("TOP", parent, "TOP", 0, 0)
+		else
+			button:SetPoint("TOP", buttons[i - 1], "BOTTOM", 0, 0)
+		end
 		buttons[i] = button
 	end
 	K.Layout.Register(holder, key, K.Setup.Layouts.Default(key), { label = element.label, module = module })
 	return holder, buttons
 end
 
--- Plate(env, unit) -> a stand-in for Blizzard's nameplate base frame of a nameplate unit.
+-- Plate(env, unit) -> a stand-in for Blizzard's nameplate base frame of a nameplate unit. The engine places a base over
+-- its unit in the world, with no Lua anchor (Blizzard_NamePlates/Blizzard_NamePlateBase.lua at 9dc84f0 anchors only the
+-- unit frame inside it, :20), so the stand-in sits at the middle of the screen.
 function CT.Plate(env, unit)
 	local plate = env.CreateFrame("Frame", nil, env.UIParent)
 	plate:SetSize(110, 45)
+	plate:SetPoint("CENTER", env.UIParent, "CENTER", 0, 0)
 	env._plates[unit] = plate
 	return plate
 end

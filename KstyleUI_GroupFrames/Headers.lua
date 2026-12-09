@@ -35,8 +35,22 @@ local CONFIG = [[
 
 local kinds = setmetatable({}, { __mode = "k" })
 
+local KEYS = { party = "groupframes.party", raid = "groupframes.raid" }
+Headers.KEYS = KEYS
+
+local function GridScale(kind)
+	local holder = Headers.holders[kind]
+	if holder and ns.Frames.running then
+		return K.Widgets.ScaleFactor(holder)
+	end
+	local layouts = K.Setup and K.Setup.Layouts
+	local base = kind == "party" and layouts and layouts.PartyScale() or 1
+	return K.Layout.SavedScale(KEYS[kind], base)
+end
+
 local function Px(kind, units)
-	return K.Widgets.Snap(Headers.holders[kind], units)
+	local scale = GridScale(kind)
+	return K.Scale.Snap(units * scale) / scale
 end
 
 local function OnGrid(kind, s)
@@ -341,6 +355,18 @@ local function Separate(s)
 	return s.sortBy == "GROUP" and not s.merge
 end
 
+local function PartyGrid(s)
+	s = OnGrid("party", s)
+	local geo = Geometry.Party(s)
+	geo.frameWidth, geo.frameHeight = Px("party", geo.memberWidth), s.height
+	return s, geo
+end
+
+function Headers.PartyFrameSize()
+	local _, geo = PartyGrid(ns.Settings.current.party)
+	return geo.frameWidth, geo.frameHeight
+end
+
 local function Me(place, s, geo, header, x, y)
 	local me, holder = Headers.me, Headers.holders.party
 	if place and not me then
@@ -357,10 +383,10 @@ local function Me(place, s, geo, header, x, y)
 	end
 	if place ~= "FIRST" then header:SetPoint(geo.corner, holder, geo.corner, x, y) end
 	if not place then return end
-	local width, dx, dy = Px("party", geo.memberWidth), Px("party", geo.xOffset), Px("party", geo.yOffset)
-	me:SetSize(width, s.height)
+	local dx, dy = Px("party", geo.xOffset), Px("party", geo.yOffset)
+	me:SetSize(geo.frameWidth, geo.frameHeight)
 	me:SetFrameLevel(header:GetFrameLevel() + 1)
-	Style.Apply(ns.Button.Content(me), width, s.height)
+	Style.Apply(ns.Button.Content(me), geo.frameWidth, geo.frameHeight)
 	if place == "FIRST" then
 		me:SetPoint(geo.corner, holder, geo.corner, x, y)
 		header:SetPoint(geo.point, me, FACING[geo.point], dx, dy)
@@ -370,9 +396,8 @@ local function Me(place, s, geo, header, x, y)
 	Driver(me, place == "FIRST" and s.showSolo and DRIVER_PARTY_SOLO or DRIVER_PARTY)
 end
 
-function Headers.ApplyParty(s)
-	s = OnGrid("party", s)
-	local geo = Geometry.Party(s)
+function Headers.ApplyParty(settings)
+	local s, geo = PartyGrid(settings)
 	local holder, header = Headers.holders.party, Headers.party
 	local card = Headers.cards.party
 	local width, height, left, top = Seat(card, s, geo, "party")
@@ -402,7 +427,7 @@ function Headers.ApplyParty(s)
 	local x, y = Offset(geo, card, left, top, (geo.laneSide == side and geo.lane or 0) + (geo.healSide == side and geo.heal or 0), "party")
 	if geo.healSide == "TOP" then y = y - Px("party", geo.heal) end
 	Me(place, s, geo, header, x + card.shiftX, y + card.shiftY)
-	Resize(header, Px("party", geo.memberWidth), s.height)
+	Resize(header, geo.frameWidth, geo.frameHeight)
 	Precreate(header, PARTY_BUTTONS)
 	Driver(header, small and DRIVER_SMALL_RAID or s.showSolo and DRIVER_PARTY_SOLO or DRIVER_PARTY)
 	return geo

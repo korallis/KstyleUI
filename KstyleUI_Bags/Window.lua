@@ -36,6 +36,10 @@ local function Plain(value)
 	return Data.Plain(value, "number")
 end
 
+local function RowRulesChanged()
+	K.Callbacks.Fire("RowRulesChanged")
+end
+
 local function NewCap(section, parent)
 	section.cap = Widgets.SectionCap(parent, { text = section.spec.caption })
 	local restyle = section.cap.Restyle
@@ -83,15 +87,34 @@ end
 
 function Window:Grouped(section)
 	local view = self.view
-	return section.groups ~= nil and view ~= "grid" and (view == "bags" or Settings.Sections())
+	return section.groups ~= nil and (view == "bags" or Settings.CategoryView(view))
+end
+
+function Window:ShowsCategories()
+	return self.sections[1].groups ~= nil and Settings.CategoryView(self.view)
+end
+
+function Window:ListsEmptyCategories()
+	return self:ShowsCategories() and Settings.Get("sidebarEmpty")
+end
+
+function Window.CategoriesListed(settings)
+	if Settings.CategoryView(settings.openTo, settings) then
+		return true
+	end
+	for _, win in ipairs(windows) do
+		if win.open and win.remoteData == nil and win:ShowsCategories() then
+			return true
+		end
+	end
+	return false
 end
 
 function Window:PinState()
-	local main = self.sections[1]
 	if not (self.pinSpec and Settings.Get("pins")) or self.remoteData then
 		return false, false, false
 	end
-	local categories = self:Grouped(main) and self.view ~= "bags"
+	local categories = self:ShowsCategories()
 	local shown = categories or Settings.Get("pinsInGrid")
 	return shown, categories and Settings.Get("pinsOnly"), shown and not categories and Settings.Get("pinsDim")
 end
@@ -417,12 +440,9 @@ function Window:Panels()
 			list[#list + 1] = section
 		end
 	end
-	if only and not listed[only] and not Settings.Get("sidebarEmpty") then
-		local plain = self.sections[tonumber(only:match("^section(%d+)$") or 0)]
-		if not (plain and #plain.order > 0) then
-			self.only = nil
-			return self:Panels()
-		end
+	if only and not ns.List.Offers(self, only) then
+		self.only = nil
+		return self:Panels()
 	end
 	return list
 end
@@ -568,7 +588,7 @@ function Window:PlaceSlots(section)
 		return
 	end
 	local size, spacing, growth, height = geometry.size, geometry.spacing, geometry.growth, geometry.height
-	local list, stripes = geometry.list, geometry.stripes
+	local stripes = geometry.stripes
 	local step = height + spacing
 	local cols, rows = section.cols, section.rows
 	section.grid:ClearAllPoints()
@@ -584,9 +604,7 @@ function Window:PlaceSlots(section)
 			button:SetPoint("TOPLEFT", section.grid, "TOPLEFT", x, y)
 			button:SetShown(row >= first and row <= last)
 		end
-		if list then
-			Slot.SetStripe(slot, stripes and i % 2 == 0)
-		end
+		Slot.SetStripe(slot, stripes and i % 2 == 0)
 	end
 end
 
@@ -1112,6 +1130,9 @@ function Window:Refresh(force)
 	if not list then
 		self.only, self.view = nil, self.spec.views and Settings.Get("openTo") or nil
 	end
+	if self.remoteData then
+		self.remoteData = ns.Alts.View(self.remoteData.key)
+	end
 	if not self.pinSection and self:PinState() then
 		local section = NewSection(self, self.pinSpec)
 		section.key, section.clones = "section" .. #self.sections + 1, {}
@@ -1190,6 +1211,7 @@ function Window:Browse(key)
 	if self.open then
 		self:Refresh()
 	end
+	RowRulesChanged()
 	return true
 end
 
@@ -1208,6 +1230,12 @@ function Window:Open()
 	end
 	self.panel:Open()
 	self:Refresh()
+	RowRulesChanged()
+end
+
+function Window:SetView(view)
+	self.view, self.only = view, nil
+	RowRulesChanged()
 end
 
 function Window:Close()
@@ -1231,6 +1259,7 @@ function Window:Closed()
 	if self.spec.onClosed then
 		K.Call(self.spec.onClosed, self)
 	end
+	RowRulesChanged()
 end
 
 function Window:ClearNew()

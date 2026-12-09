@@ -18,7 +18,8 @@ B.QUALITY = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary 
 B.CLASS = { Consumable = 0, Container = 1, Weapon = 2, Gem = 3, Armor = 4, Reagent = 5, Tradegoods = 7, Quest = 12, Key = 13, Miscellaneous = 15 }
 B.BANK = { Character = 0, Guild = 1, Account = 2 }
 
--- Items the tests put in bags, by name. Each call returns a fresh copy.
+-- Items the tests put in bags, by name. Each call returns a fresh copy. GetItemInfoInstant also answers for every one
+-- of them, held or not, as the game's item data does for any item, such as one a saved character carried.
 local ITEMS = {
 	potion = { itemID = 118, name = "Minor Healing Potion", icon = 134829, count = 5, quality = 1, classID = 0, type = "Consumable", subtype = "Potion" },
 	sword = { itemID = 1000, name = "Worn Shortsword", icon = 135274, count = 1, quality = 2, classID = 2, type = "Weapon", subtype = "One-Handed Swords", ilvl = 12 },
@@ -29,6 +30,7 @@ local ITEMS = {
 	greyNoValue = { itemID = 2001, name = "Torn Note", icon = 134937, count = 1, quality = 0, classID = 15, type = "Miscellaneous", subtype = "Junk", noValue = true },
 	key = { itemID = 3000, name = "Scarlet Key", icon = 134237, count = 1, quality = 1, classID = 13, type = "Key", subtype = "Key" },
 	cloth = { itemID = 4306, name = "Silk Cloth", icon = 132905, count = 20, quality = 1, classID = 7, type = "Trade Goods", subtype = "Cloth" },
+	bandage = { itemID = 6949, name = "Linen Bandage", icon = 134414, count = 12, quality = 1, classID = 0, type = "Consumable", subtype = "Bandage" },
 }
 
 function B.Item(name, fields)
@@ -409,7 +411,10 @@ function B.Game(env, opts)
 			env.FireEvent("BANKFRAME_CLOSED")
 		end
 	end
+	-- Hidden until shown, as Forever's GameTooltip is (SharedTooltipTemplate is hidden="true",
+	-- Blizzard_SharedXML/SharedTooltipTemplates.xml:95 at 9dc84f0).
 	env.GameTooltip = env.CreateFrame("GameTooltip", "GameTooltip", env.UIParent)
+	env.GameTooltip:Hide()
 	rawset(env.GameTooltip, "SetOwner", function(_, owner)
 		record(env, "GameTooltip:SetOwner", owner)
 	end)

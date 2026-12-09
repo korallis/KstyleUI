@@ -115,6 +115,10 @@ function Trackers.Register(class, rows, hooks)
 	end
 end
 
+function Trackers.Row()
+	return state.form ~= nil and state.form == state.forms.row
+end
+
 function Trackers.Has(key)
 	for _, row in ipairs(CLASSES[ns.class] or {}) do
 		if row.key == key then

@@ -575,11 +575,14 @@ function Object:GetAlpha()
 	return self._alpha
 end
 
+-- A texture shows whichever of a flat colour (SetColorTexture) and a file or atlas (SetTexture, SetAtlas) came last, as
+-- the game does; _colourLast records which, whether or not the call log is on (Tools/render/scene.lua colourWins).
 for _, field in ipairs({ "VertexColor", "ColorTexture" }) do
 	Object["Set" .. field] = function(self, ...)
 		local a = select(4, ...)
 		if field == "ColorTexture" then
 			self._state.Atlas = nil
+			self._colourLast = true
 		end
 		self._state[field] = pack(...)
 		self._alpha = a == nil and 1 or a
@@ -707,7 +710,6 @@ function Object:SetAllPoints(relative)
 	end
 	local target = anchorTarget(self, relative)
 	self._points = { pack("TOPLEFT", target, "TOPLEFT", 0, 0), pack("BOTTOMRIGHT", target, "BOTTOMRIGHT", 0, 0) }
-	self._state.AllPoints = pack(relative)
 	if spanChanged(self) then
 		notifySpanners(self, {})
 	end
@@ -1230,6 +1232,24 @@ function Object:GetCountdownFontString()
 	return self._countdown
 end
 
+-- A Cooldown keeps, as _lastCooldown, the arguments of the setter that last started it (each setter also keeps its own
+-- state, as any setter does), and Clear sets it to false: the cooldown runs again only once a setter starts it. The
+-- renderer reads false as cleared whether or not the call log is on (Tools/render/scene.lua Scene.CooldownFraction).
+local COOLDOWN_SETTERS = { "SetCooldown", "SetCooldownDuration", "SetCooldownFromDurationObject",
+	"SetCooldownFromExpirationTime", "SetCooldownUNIX" }
+for _, method in ipairs(COOLDOWN_SETTERS) do
+	local field = method:sub(4)
+	Object[method] = function(self, ...)
+		self._state[field] = pack(...)
+		self._lastCooldown = { field = field, args = self._state[field] }
+	end
+end
+function Object:Clear()
+	if self._type == "Cooldown" then
+		self._lastCooldown = false
+	end
+end
+
 -- A FontString has a font once it inherits a template or SetFont or SetFontObject gives it one.
 -- Until then SetText and SetFormattedText raise the game's "Font not set" error.
 local function needFont(self, method)
@@ -1346,11 +1366,13 @@ function Object:GetMaskTexture(i) return self._masks and self._masks[i] end
 function Object:SetTexture(...)
 	self._state.Atlas = nil
 	self._state.Texture = pack(...)
+	self._colourLast = false
 end
 
 function Object:SetAtlas(...)
 	self._state.Texture = nil
 	self._state.Atlas = pack(...)
+	self._colourLast = false
 end
 
 -- The file ID a texture shows: the number SetTexture last got, as the game reports it. A secret
@@ -1676,12 +1698,21 @@ local function checkLook(self, method, ...)
 		end
 	end
 end
+-- copiesUnsetLook(self, ...) -> true for the one nil a loose environment's look getter answers for a look nothing set,
+-- passed on as Set(source:Get()) does; the client's getter answers numbers there, so its setter never refuses that copy.
+local function copiesUnsetLook(self, ...)
+	return not inStrictEnv(self) and select("#", ...) == 1 and (...) == nil
+end
 for _, field in ipairs(FONT_LOOK) do
 	local method = "Set" .. field
 	local store = quietSetter(field)
 	local numbers = LOOK_NUMBERS[method]
 	Object[method] = function(self, ...)
 		if numbers and CHECKS_LOOK[self._type] then
+			if copiesUnsetLook(self, ...) then
+				self._state[field] = nil
+				return
+			end
 			checkLook(self, method, ...)
 		end
 		store(self, ...)
@@ -1775,12 +1806,14 @@ local setTexture = quietSetter("Texture")
 function Quiet:SetTexture(...)
 	self._state.Atlas = nil
 	setTexture(self, ...)
+	self._colourLast = false
 end
 
 local setAtlas = quietSetter("Atlas")
 function Quiet:SetAtlas(...)
 	self._state.Texture = nil
 	setAtlas(self, ...)
+	self._colourLast = false
 end
 
 local setAlpha, setBooleanAlpha = quietSetter("Alpha"), quietSetter("AlphaFromBoolean")
@@ -1789,6 +1822,7 @@ for _, field in ipairs({ "VertexColor", "ColorTexture" }) do
 	Quiet["Set" .. field] = function(self, ...)
 		if field == "ColorTexture" then
 			self._state.Atlas = nil
+			self._colourLast = true
 		end
 		set(self, ...)
 		local a = select(4, ...)
@@ -1838,6 +1872,20 @@ function Quiet:ClearAllPoints()
 	for i = #points, 1, -1 do
 		spare[#spare + 1] = points[i]
 		points[i] = nil
+	end
+end
+
+for _, method in ipairs(COOLDOWN_SETTERS) do
+	local field = method:sub(4)
+	local set = quietSetter(field)
+	Quiet[method] = function(self, ...)
+		set(self, ...)
+		local last = self._lastCooldown
+		if last then
+			last.field, last.args = field, self._state[field]
+		else
+			self._lastCooldown = { field = field, args = self._state[field] }
+		end
 	end
 end
 

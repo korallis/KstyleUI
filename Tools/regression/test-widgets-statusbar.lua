@@ -423,4 +423,28 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- A fill cursor keeps the colour its owner gives it through every later placement, as a restyle makes; without one,
+-- and once the owner gives it back, it is white.
+do
+	local env, K = W.New({ setup = withEnum })
+	local bar = K.Widgets.StatusBar(K.Scale.Root(), { width = 200, height = 18 })
+	bar:SetFillCursor(true)
+	local cursor = bar.fillCursor
+	assert(cursor and cursor:IsShown(), "positive control: the cursor shows, so each placement paints it")
+	local function Painted(r, g, b)
+		local call = W.LastCall(cursor, "SetColorTexture")
+		return math.abs(call[1] - r) < 1e-6 and math.abs(call[2] - g) < 1e-6 and math.abs(call[3] - b) < 1e-6
+	end
+	local white = { K.Tokens.Color("white") }
+	assert(Painted(white[1], white[2], white[3]), "white by default")
+	bar:SetFillCursorColor(0.2, 0.4, 0.6, 1)
+	assert(Painted(0.2, 0.4, 0.6), "the owner's colour at once")
+	bar:SetFillCursor(true)
+	bar:PlaceFillCursor()
+	assert(Painted(0.2, 0.4, 0.6), "a later placement keeps the owner's colour")
+	bar:SetFillCursorColor(nil)
+	assert(Painted(white[1], white[2], white[3]), "white again once the owner gives its colour back")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 print("widgets status bar ok")
