@@ -493,11 +493,7 @@ local function Room(value)
 end
 
 local function Size(frame, kind, s)
-	local placed = K.Layout.Resolved(ns.Frames.Spec(kind))
-	local width, height = placed.width, placed.height
-	if kind == "boss" then
-		height = Geometry.Slots(Geometry.BOSS_COUNT, s.gap, width, height)[1].h
-	end
+	local width, height = ns.Frames.Placed(kind, s)
 	local room = Room(frame:GetWidth())
 	if room then
 		local left, right = Geometry.Reach(s)
@@ -526,11 +522,14 @@ local function PaintResource(frame, view, kind, sample)
 		box.text:SetAllPoints(box)
 		frame.resource = box
 	end
-	local element, bar = K.Setup.Layouts.Element(ns.Resource.KEY), box.bar
-	box:SetSize(element.width, element.height)
+	local key, position, opts, width, height = ns.Resource.Spec()
+	local placed, _, w, h = K.Layout.Resolved(key, position, opts, width, height, ns.CastBars.Owned)
+	local bar = box.bar
+	w, h = w or placed.width, h or placed.height
+	box:SetSize(w, h)
 	box:ClearAllPoints()
 	box:SetPoint("BOTTOM", frame.holders.player, "TOP", 0, CAST_GAP)
-	bar.opts.width, bar.opts.height = element.width, ns.Resource.MANA_MAX
+	bar.opts.width, bar.opts.height = w, ns.Resource.MANA_MAX
 	bar:ClearAllPoints()
 	bar:SetPoint("CENTER", box, "CENTER")
 	bar:Restyle()

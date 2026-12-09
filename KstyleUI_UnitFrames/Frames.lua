@@ -745,17 +745,22 @@ local function CastSlot(kind, s, g, slotH, frameH, room, gap, grid)
 	end
 end
 
+function Frames.Placed(kind, s)
+	local key, position, opts, width, height = Frames.Spec(kind)
+	local placed, _, w, h, unresolved = K.Layout.Resolved(key, position, opts, width, height, ns.CastBars.Owned)
+	local slot = Slots(kind, s, w or placed.width, h or placed.height)[1]
+	return slot.w, slot.h, unresolved
+end
+
 function Frames.CastSlot(kind)
 	local s = Settings.Snapshot(kind)
-	local key, position, opts, width, height = Frames.Spec(kind)
-	local _, _, w, h, unresolved = K.Layout.Resolved(key, position, opts, width, height, ns.CastBars.Owned)
+	local w, h, unresolved = Frames.Placed(kind, s)
 	if unresolved then
 		return "unknown", unresolved
 	end
-	local slot = Slots(kind, s, w, h)[1]
-	local room, gap = Frames.CastRoom(kind, s, slot.h)
-	local frameH = room > 0 and slot.h - room - gap or slot.h
-	local _, _, cw, ch = CastSlot(kind, s, Style.Geometry(kind, s, slot.w, frameH), slot.h, frameH, room, gap, K.Scale.Root())
+	local room, gap = Frames.CastRoom(kind, s, h)
+	local frameH = room > 0 and h - room - gap or h
+	local _, _, cw, ch = CastSlot(kind, s, Style.Geometry(kind, s, w, frameH), h, frameH, room, gap, K.Scale.Root())
 	if not cw then
 		return false
 	end
