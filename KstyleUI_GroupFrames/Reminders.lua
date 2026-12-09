@@ -31,8 +31,15 @@ local frozen, watching = false, false
 local readable, forgetting = {}, false
 local OnRestriction
 
+local function AurasReadable()
+	local secrets = C_Secrets
+	if not (secrets and type(secrets.ShouldAurasBeSecret) == "function") then return false end
+	local ok, secret = pcall(secrets.ShouldAurasBeSecret)
+	return ok and Plain(secret, "boolean") == false
+end
+
 local function Frozen()
-	frozen = frozen or Auras.AurasSecret()
+	frozen = frozen or not AurasReadable()
 	return frozen
 end
 
@@ -164,8 +171,13 @@ local function Show(f)
 end
 Unit.extra[#Unit.extra + 1] = Show
 Unit.OnStatus = Show
+local function Unchanged(info)
+	if issecretvalue(info) or type(info) ~= "table" then return false end
+	return Plain(info.isFullUpdate, "boolean") == false and type(info.addedAuras) == "nil" and type(info.removedAuraInstanceIDs) == "nil"
+end
+
 Unit.HANDLERS.UNIT_AURA = function(f, _, info)
-	if not Frozen() and type(info) == "table" and info.isFullUpdate == false and not info.addedAuras and not info.removedAuraInstanceIDs then return end
+	if not Frozen() and Unchanged(info) then return end
 	Show(f)
 end
 
@@ -247,7 +259,7 @@ end
 Reminders.Refresh = All
 
 local function Thaw()
-	frozen = Auras.AurasSecret()
+	frozen = not AurasReadable()
 	All()
 end
 
