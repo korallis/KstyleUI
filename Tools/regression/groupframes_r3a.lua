@@ -13,6 +13,7 @@ function H.setup(env)
 	env.C_Spell.GetSpellName = function(id) return NAMES[id] end
 	env.C_Spell.GetSpellTexture = function(id) return 100000 + id end
 	env.C_Secrets.ShouldSpellAuraBeSecret = function() return env._aurasSecret == true end
+	env.Enum.AddOnRestrictionState = H.RESTRICTION
 	env.C_UnitAuras = env.C_UnitAuras or {}
 	env.C_UnitAuras.GetAuraDataBySpellName = function(unit, name, filter)
 		assert(filter == "HELPFUL", "missing buffs read helpful auras")

@@ -86,7 +86,6 @@ local function ApplyFrames()
 end
 
 function Frames.Apply()
-	ns.Reminders.Watch()
 	ApplyFrames()
 	ns.Readouts.Refresh()
 end
@@ -113,11 +112,13 @@ local function OnSetting(_, module, key)
 		Blizzard.Apply(Frames.Active())
 		return
 	end
+	ns.Reminders.Sync(type(key) == "string" and key:match("^reminders%.") ~= nil)
 	Frames.Apply()
 end
 
 local function OnProfile()
 	Settings.Refresh()
+	ns.Reminders.Sync(true)
 	Blizzard.Apply(Frames.Active())
 	Frames.Apply()
 end
@@ -134,16 +135,19 @@ local function FlushRoster()
 	ns.Slots.RolesChanged()
 	ns.AutoLayout.Check(sizes)
 	ns.Extras.RosterChanged()
-	ns.Reminders.Refresh()
 end
 
 local function Listen()
 	local Events, Callbacks = K.Events, K.Callbacks
 	Events.Register(MODULE, "GROUP_ROSTER_UPDATE", function()
 		Unit.RosterChanged(FlushRoster)
+		ns.Reminders.Refresh()
 		Headers.Resort()
 	end)
-	Events.Register(MODULE, "PLAYER_ENTERING_WORLD", Unit.RefreshAll)
+	Events.Register(MODULE, "PLAYER_ENTERING_WORLD", function()
+		Unit.RefreshAll()
+		ns.Reminders.Refresh()
+	end)
 	Events.Register(MODULE, "PLAYER_TARGET_CHANGED", Unit.TargetAll)
 	Events.Register(MODULE, "ADDON_LOADED", function(_, addon)
 		if addon == BLIZZARD_ADDON then
@@ -195,6 +199,7 @@ local function FollowUnits(on)
 			changed[i](f)
 		end
 	end)
+	ns.Reminders.Sync()
 end
 
 local function Settle()
@@ -231,7 +236,7 @@ local function FollowGamepad()
 		return
 	end
 	Frames.gamepad = gamepad
-	ns.Reminders.Watch()
+	ns.Reminders.Sync()
 	if gamepad then
 		Log("the gamepad interface is on: Blizzard's party and raid frames return for gamepad group targeting and KstyleUI's group frames hide")
 	else
@@ -252,7 +257,6 @@ function Frames.Enable()
 	ns.Auras.Start()
 	Frames.gamepad = Blizzard.GamepadStyle()
 	Settings.Refresh()
-	ns.Reminders.Watch()
 	if InCombatLockdown() then
 		Log("enabled in combat; the frames are built when combat ends")
 	end
@@ -270,7 +274,7 @@ function Frames.Disable()
 	ns.AutoLayout.Stop()
 	ns.Medallions.Stop()
 	Frames.running = false
-	ns.Reminders.Watch()
+	ns.Reminders.Sync()
 	Follow()
 	ns.Auras.Stop()
 	ns.Readouts.Refresh()
