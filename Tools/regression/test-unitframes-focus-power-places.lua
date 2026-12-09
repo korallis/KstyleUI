@@ -138,6 +138,33 @@ local carried = Place(card, 200, 90, { ["focus.powerDetachWidth"] = 600, ["focus
 Check(carried.powerText.x + carried.powerText.w > 200 + EPS and carried.powerText.x + carried.powerText.w <= carried.power.x + carried.power.w + EPS,
 	card.name .. ", bar 600 wide, format both: the number's box ends at " .. carried.powerText.x + carried.powerText.w
 	.. ", not on the bar past the 200-unit frame (the bar ends at " .. carried.power.x + carried.power.w .. ")")
+do
+	local g = Place(FORMS[1], 120, 30, { ["focus.fonts.name.size"] = 32, ["focus.name"] = false, ["focus.level"] = false, ["focus.healthText"] = "none", ["focus.castbar"] = false })
+	Check(g.health.y >= -EPS and g.power.y >= -EPS, FORMS[1].name .. " 120 by 30, name off at font 32: the bars start at " .. g.health.y .. " and " .. g.power.y .. ", above the frame, for a name row nothing draws")
+end
+do
+	local f = FORMS[7]
+	local b = L.Build(f)
+	for key, value in pairs({ ["focus.castbar"] = false, ["focus.portrait"] = false, ["focus.healthText"] = "none", ["focus.fonts.name.size"] = 24, ["focus.fonts.power.size"] = 20 }) do
+		b.K.Options.Write("UnitFrames", key, value)
+	end
+	b.env._units.focus.marker = 5
+	b.K.Layout.Set("unitframes.focus", "width", 161)
+	b.K.Layout.Set("unitframes.focus", "width", 160)
+	b.K.Layout.Set("unitframes.focus", "height", 30)
+	b.env.RunTimers()
+	b.env.SetCallLog(true)
+	b.env.FireEvent("RAID_TARGET_UPDATE")
+	b.env.FireEvent("UNIT_POWER_UPDATE", "focus", "MANA")
+	b.env.RunTimers()
+	local wide = U.Shown(b.env, b.view.powerText)
+	b.K.Layout.Set("unitframes.focus", "width", 120)
+	b.env.RunTimers()
+	local narrow, g = U.Shown(b.env, b.view.powerText), b.view.geometry
+	Check(g.markedLanes and g.markedBare and not g.powerBare, f.name .. " 120 by 30 with a raid marker: the marked row drops the sign and the unmarked keeps it")
+	Check(wide == "66%" and narrow == "66", f.name .. " with a raid marker, narrowed from 160 to 120 with no power event: the number reads " .. tostring(wide)
+		.. " then " .. tostring(narrow) .. ", not 66% then 66 as the marked row drops its sign")
+end
 
 assert(#faults == 0, #faults .. " places fail:\n  " .. table.concat(faults, "\n  "))
 print("ok unitframes focus power places: the compact column, the full plate's row, the slab's own slot and the detached bar's lane, right and left places")

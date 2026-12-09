@@ -408,6 +408,14 @@ local CASES = {
 	{ id = "M6-3", form = 7, w = 120, h = 34, setup = Sized(1, 1.15), font = "CinzelSemiBold", unit = { name = "Al", marker = 5 }, marked = true,
 		what = "a 42-unit raid marker, health text off, name font 16, power font 20",
 		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.markerSize", 42 }, { "focus.fonts.name.size", 16 }, { "focus.healthText", "none" }, { "focus.fonts.power.size", 20 } } },
+	{ id = "M6-4", form = 7, w = 120, h = 30, setup = Fixed, unit = { name = "Willowbrook", marker = 5 }, marked = true,
+		what = "the default raid marker, health text off, name font 24, power font 20: the marked row drops the sign, the unmarked keeps it",
+		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.healthText", "none" }, { "focus.fonts.name.size", 24 }, { "focus.fonts.power.size", 20 } } },
+	{ id = "M6-4b", form = 7, w = 120, h = 30, setup = Fixed, unit = { name = "Willowbrook" }, marker = 5, marked = true,
+		what = "as M6-4, the marker set once the number is drawn: the number drops its sign with it",
+		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.healthText", "none" }, { "focus.fonts.name.size", 24 }, { "focus.fonts.power.size", 20 } } },
+	{ id = "R6-1b", form = 1, w = 120, h = 30, setup = Sized(1, 1.3), what = "name, level, health text and cast bar off, name font 32, Automatic: the number's row below the frame",
+		writes = { { "focus.fonts.name.size", 32 }, { "focus.name", false }, { "focus.level", false }, { "focus.healthText", "none" }, { "focus.castbar", false } } },
 	{ id = "A2-8b", form = 6, w = 120, h = 55, clear = true, what = "interface size 0.6, the focus casting Frostbolt: clear of the card's cast line",
 		setup = function(b) local undo, stop = Sized(0.6, 1)(b), Cast(b); return function() stop(); undo() end end },
 	{ id = "A2-8", form = 6, w = 180, h = 55, what = "power font 32, the focus casting Frostbolt",
@@ -466,6 +474,11 @@ local function Check(b, c, h)
 	local nameOff = Shows(Run(env, b.view.name, b.view.button))
 	Write(b, "focus.power", true)
 	Lay(b, c.w, h)
+	if c.marker then
+		env._units.focus.marker = c.marker
+		env.FireEvent("RAID_TARGET_UPDATE")
+		env.RunTimers()
+	end
 	for _, pool in ipairs(c.pools or { false }) do
 		if pool then Refill(b, pool) end
 		for _, fault in ipairs(Judge(b, nameOff, c.whole, c.clear, c.marked)) do
