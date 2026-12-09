@@ -134,7 +134,6 @@ function Indicators.Fit(view)
 				ns.Style.PlaceHealth(view, g.healthText)
 				ns.Style.PlacePower(view, g.powerText)
 			end
-			ns.Unit.PowerSign(view)
 		end
 		ns.Unit.Refit(view)
 	end

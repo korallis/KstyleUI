@@ -855,9 +855,10 @@ local function MeasureNumber(view, s)
 	return { size = size, signed = signed, bare = bare, first = first, least = least }
 end
 
-local function DrawnSizes(view)
+local function DrawnSizes(view, s)
 	local drawn = {}
-	for element, text in pairs({ name = view.name, health = view.healthText, sub = view.healthSub, level = view.slabLevel or view.levelText, caption = view.caption }) do
+	local level = s.form == "slab" and view.slabLevel or view.levelText
+	for element, text in pairs({ name = view.name, health = view.healthText, sub = view.healthSub, level = level, caption = view.caption }) do
 		local _, size = text:GetFont()
 		if type(size) == "number" then drawn[element] = size end
 	end
@@ -873,7 +874,7 @@ function Style.Layout(view, s, width, height)
 	if s.power and ns.Format.Widest(s.powerText) then
 		s.textFloor = Widgets.FontSize(view.powerText, 0)
 		s.number = MeasureNumber(view, s)
-		s.drawn, s.pixel = DrawnSizes(view), Widgets.Border(view.parent)
+		s.drawn, s.pixel = DrawnSizes(view, s), Widgets.Border(view.parent)
 	end
 	local g = Geometry.Frame(s, width, bodyH, K.Theme.FontScale())
 	view.barRect = nil
