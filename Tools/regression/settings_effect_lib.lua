@@ -448,6 +448,12 @@ end
 --   combat   true for rows that move secure frames: the first value is written in combat lockdown, must raise
 --            nothing, and must reach the out-of-combat result once combat ends
 --   reload   false to skip the fresh-load comparison (a family whose show is not repeatable)
+-- EFFECT_MUTATE (a one-off campaign, never run in checks): "list" prints one line per judged row, and "freeze" judges
+-- each row other than the control with its key frozen at its old value: every write stores the old value, so the
+-- module's reads of the key, the SettingChanged argument included, return what they did before. A row still judged live
+-- under the freeze is a survivor: something other than its own reader made the change.
+local MUTATE = os.getenv("EFFECT_MUTATE")
+
 function Effect.Judge(spec)
 	local Boot = spec.boot
 	local env, K = Boot(Effect.FreshSaved(spec.profile))
@@ -471,9 +477,15 @@ function Effect.Judge(spec)
 	end
 	local function problem(text) result.problems[#result.problems + 1] = spec.label .. ": " .. text end
 
-	local function TryValue(entry, value, base)
+	-- Write(key, value, original) writes value, or original for a frozen row (see EFFECT_MUTATE).
+	local function Write(key, value, original)
+		local frozen = MUTATE == "freeze" and key ~= spec.control
+		K.Options.Write(spec.module, key, frozen and original or value)
+	end
+
+	local function TryValue(entry, value, base, original)
 		local key = entry.row.key
-		K.Options.Write(spec.module, key, value)
+		Write(key, value, original)
 		Settle(env, K, spec)
 		local after = Look(env, spec)
 		local changes, count = Effect.Mismatch(base, after, 4, { "before:", "after:" })
@@ -485,7 +497,7 @@ function Effect.Judge(spec)
 		K.Options.Write(spec.module, key, original)
 		Settle(env, K, spec)
 		env.SetCombat(true)
-		K.Options.Write(spec.module, key, value)
+		Write(key, value, original)
 		Settle(env, K, spec)
 		env.SetCombat(false)
 		Settle(env, K, spec)
@@ -545,7 +557,7 @@ function Effect.Judge(spec)
 		if #values == 0 then problem(key .. " offers no value other than its current one to try") end
 		local changed = false
 		for i, value in ipairs(values) do
-			local after, changes, count = TryValue(entry, value, base)
+			local after, changes, count = TryValue(entry, value, base, original)
 			verdict.values[#verdict.values + 1] = { value = ValueText(value), changed = count, sample = changes[1] }
 			if count == 0 and (strict or i > regular) then
 				verdict.dead = verdict.dead or ValueText(value)
@@ -558,6 +570,11 @@ function Effect.Judge(spec)
 		end
 		if not changed and #values > 0 then verdict.dead = verdict.dead or ValueText(values[1]) end
 		verdict.acts = changed and not verdict.dead
+		if MUTATE and key ~= spec.control then
+			local sample
+			for _, tried in ipairs(verdict.values) do sample = sample or tried.sample end
+			io.stderr:write(concat({ "MUTATE", MUTATE, spec.label, key, tostring(verdict.acts and true or false), sample or "" }, "\t"):gsub("\n", " ") .. "\n")
+		end
 		return verdict
 	end
 
