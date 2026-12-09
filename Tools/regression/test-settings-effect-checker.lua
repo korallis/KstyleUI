@@ -429,6 +429,49 @@ do
 	table.sort(names)
 	if names[1] then problems[#problems + 1] = "a snapshot wrote on stub objects: " .. table.concat(names, ", ") end
 end
+-- A snapshot reads and never runs the addon's code or marks its data: a countdown formatter is not called (two tests
+-- count its calls), a font string's formatted arguments are not marked, an atlas size a render left stays after a later
+-- file, and two snapshots with no write between them match.
+do
+	local env, K = W.New({ setup = function(e) e.SetCallLog(false) end })
+	local box = env.CreateFrame("Frame", nil, K.Scale.Root())
+	box:SetSize(100, 100)
+	box:SetPoint("CENTER")
+	local timer = env.CreateFrame("Cooldown", nil, box)
+	timer:SetAllPoints(box)
+	local formatter = { calls = 0 }
+	function formatter.Format(self, seconds) self.calls = self.calls + 1 return ("%d [%d]"):format(seconds, self.calls) end
+	formatter.FormatNumber = formatter.Format
+	timer:SetCountdownFormatter(formatter)
+	timer:SetCooldown(env._now, 30)
+	local label = box:CreateFontString(nil, "OVERLAY")
+	label:SetPoint("TOPLEFT")
+	label:SetFont("Fonts\\FRIZQT__.TTF", 16, "")
+	label:SetFormattedText("Sample %d", 17)
+	local tile = box:CreateTexture(nil, "ARTWORK")
+	tile:SetPoint("CENTER")
+	tile:SetAtlas("sample-sized", true)
+	local Scene = dofile("Tools/render/scene.lua")
+	local atlases = Scene.ATLAS
+	Scene.ATLAS = { ["sample-sized"] = { file = "/nonexistent/sample.png", fileID = 1, left = 0, right = 1, top = 0, bottom = 1, width = 64, height = 32 } }
+	Scene.Build(env, { time = env._now })
+	Scene.ATLAS = atlases
+	tile:SetTexture("Interface\\Buttons\\WHITE8X8")
+	env.RunTimers()
+	-- SetAlpha moves the stub's layout generation on, so GetLeft and GetRight measure afresh rather than from its cache.
+	local function Placed()
+		tile:SetAlpha(1)
+		local left, right = tile:GetLeft(), tile:GetRight()
+		return left and right and right - left
+	end
+	local width = Placed()
+	local first = Effect.Snapshot(env)
+	local _, again = Effect.Mismatch(first, Effect.Snapshot(env))
+	if formatter.calls > 0 then problems[#problems + 1] = "a snapshot called the countdown formatter " .. formatter.calls .. " times" end
+	if label._state.FormattedText.format ~= nil then problems[#problems + 1] = "a snapshot marked a font string's formatted arguments" end
+	if Placed() ~= width then problems[#problems + 1] = "a snapshot dropped an atlas size: placed width " .. tostring(width) .. " became " .. tostring(Placed()) end
+	if again > 0 then problems[#problems + 1] = "two snapshots with no write between them differ in " .. again .. " lines" end
+end
 for _, pair in ipairs(PAIRS) do
 	local label, one, other, differs = pair[1], pair[2], pair[3], pair[4]
 	local lines, count = Effect.Mismatch(Drawn(one), Drawn(other))
@@ -870,6 +913,88 @@ local function Swap(pair)
 	pair[1]:SetColorTexture(0, 0, 1, 1)
 	pair[2]:SetColorTexture(1, 0, 0, 1)
 end
+-- Words(alpha, flags, text, shadow) -> a font string over the box in white at colour alpha, with font flags, a shadow when
+-- asked, holding text: an outline, a shadow or an inline glyph draws under a colour with no alpha.
+local function Words(alpha, flags, text, shadow, sized)
+	return function(_, box)
+		local words = box:CreateFontString(nil, "OVERLAY")
+		words:SetPoint("CENTER", box, "CENTER")
+		if sized then words:SetSize(80, 20) end
+		words:SetFont("Fonts\\FRIZQT__.TTF", 16, flags or "")
+		words:SetTextColor(1, 1, 1, alpha)
+		if shadow then
+			words:SetShadowColor(0, 1, 0, 1)
+			words:SetShadowOffset(3, -3)
+		end
+		words:SetText(text)
+		return words
+	end
+end
+local function Bigger(words) words:SetFont("Fonts\\FRIZQT__.TTF", 24, select(3, words:GetFont())) end
+local function Retext(text) return function(words) words:SetText(text) end end
+-- Swiping(reverse, r, a) -> a cooldown running from the stub's clock that draws its swipe in colour (r, 0, 0, a) only,
+-- reversed or not: a reversed swipe at full time sweeps nothing, and a swipe with no colour alpha draws nothing.
+local function Swiping(reverse, r, a)
+	return function(env, box)
+		local timer = env.CreateFrame("Cooldown", nil, box)
+		timer:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2)
+		timer:SetSize(40, 20)
+		timer:SetHideCountdownNumbers(true)
+		timer:SetDrawEdge(false)
+		timer:SetReverse(reverse)
+		timer:SetSwipeColor(r, 0, 0, a)
+		timer:SetCooldown(env._now, 30)
+		return timer
+	end
+end
+-- Clipping(env, box) -> a narrow window that clips a swipe running in it; widening the window shows more of the swipe.
+local function Clipping(env, box)
+	local window = env.CreateFrame("Frame", nil, box)
+	window:SetPoint("TOPLEFT", box, "TOPLEFT")
+	window:SetSize(12, 40)
+	window:SetClipsChildren(true)
+	Swiping(false, 1, 0.8)(env, window)
+	return window
+end
+-- Zoomed(env, box) -> a cooldown's countdown numbers under a Scale animation a second into its two-second growth; the
+-- write restarts the animation and resizes the cooldown, so the numbers draw at another zoom.
+local function Zoomed(env, box)
+	local timer = env.CreateFrame("Cooldown", nil, box)
+	timer:SetPoint("CENTER", box, "CENTER")
+	timer:SetSize(48, 24)
+	timer:SetDrawSwipe(false)
+	timer:SetDrawEdge(false)
+	timer:SetHideCountdownNumbers(false)
+	timer:SetCooldown(env._now, 30)
+	local group = timer:CreateAnimationGroup()
+	local grow = group:CreateAnimation("Scale")
+	grow:SetScaleFrom(1, 1)
+	grow:SetScaleTo(3, 3)
+	grow:SetDuration(2)
+	env._now = env._now - 1
+	group:Play()
+	env._now = env._now + 1
+	return { timer = timer, group = group }
+end
+local function Rezoom(zoomed)
+	zoomed.group:Stop()
+	zoomed.group:Play()
+	zoomed.timer:SetSize(96, 48)
+end
+-- Flat(env, box) -> a flat red fill over the box; Pictured one showing a file: a flat fill reads no texture coordinates
+-- or rotation, a file does.
+local function Flat(_, box)
+	local tile = Patch(box)
+	tile:SetColorTexture(0.4999, 0, 0, 1)
+	return tile
+end
+local function Pictured(_, box)
+	local tile = Patch(box)
+	tile:SetTexture("Media/Logo/Logo64.png")
+	return tile
+end
+local function Rotate(tile) tile:SetRotation(0.8) end
+local function Crop(tile) tile:SetTexCoord(0, 0.5, 0, 0.5) end
 -- Pressed(art) -> a button that draws a texture; with art its pushed state shows another texture in its place, as the
 -- engine shows a button's pushed art while it is pushed. The write pushes it (PushTo).
 local function Pressed(art)
@@ -926,6 +1051,22 @@ local FOLDS = {
 	{ "a flat colour, cleared with SetTexture(nil), resized", Recleared, Resize, false },
 	{ "a flat colour, then a file, resized", Refiled, Resize, true },
 	{ "two overlapping textures on one layer, their colours swapped", Stacked, Swap, true },
+	{ "text in a colour with no alpha, outlined, in a larger font", Words(0, "OUTLINE", "Rail seat"), Bigger, true },
+	{ "text in a colour with no alpha, with a shadow, rewritten", Words(0, nil, "Rail seat", true), Retext("Rail seat two"), true },
+	{ "text in a colour with no alpha, one inline glyph made larger", Words(0, nil, "|A:sample-paint:16:16|a"), Retext("|A:sample-paint:32:32|a"), true },
+	{ "opaque outlined text, in a larger font", Words(1, "OUTLINE", "Rail seat"), Bigger, true },
+	{ "text of spaces only, more spaces", Words(1, nil, " "), Retext("   "), false },
+	{ "sized text of colour codes only, another colour", Words(1, nil, "|cffff0000|r", nil, true), Retext("|cff00ff00|r"), false },
+	{ "a swipe with no colour alpha, reversed", Swiping(false, 1, 0), function(timer) timer:SetReverse(true) end, false },
+	{ "a swipe with no colour alpha, recoloured", Swiping(false, 1, 0), function(timer) timer:SetSwipeColor(0, 1, 1, 0) end, false },
+	{ "a reversed swipe at full time, recoloured", Swiping(true, 1, 0.8), function(timer) timer:SetSwipeColor(1, 0, 1, 0.9) end, false },
+	{ "a swipe at full time, recoloured", Swiping(false, 1, 0.8), function(timer) timer:SetSwipeColor(1, 0, 1, 0.9) end, true },
+	{ "a swipe in a clipping window, the window widened", Clipping, function(window) window:SetWidth(36) end, true },
+	{ "countdown numbers under a Scale animation, restarted and resized", Zoomed, Rezoom, true },
+	{ "a flat fill, rotated", Flat, Rotate, false },
+	{ "a flat fill, its texture coordinates cropped", Flat, Crop, false },
+	{ "a file, rotated", Pictured, Rotate, true },
+	{ "a flat fill, its red from 0.4999 to 0.5001, a step of the page's colour", Flat, function(tile) tile:SetColorTexture(0.5001, 0, 0, 1) end, true },
 	{ "a texture a playing animation carries outside its clipping parent, recoloured", Carried(100), Retint, false },
 	{ "a texture a playing animation keeps inside its clipping parent, recoloured", Carried(0), Retint, true },
 	{ "a button with an unchanged texture and no pushed art, NORMAL to PUSHED", Pressed(false), PushTo, false },
