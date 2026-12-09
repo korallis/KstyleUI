@@ -453,6 +453,19 @@ local function GiveBackLabel(text, font)
 	end
 end
 
+local function GiveBackShownLabel(held, text)
+	local button = held.button
+	local font = SettledFont(held, ShownState(text, held))
+	if type(font) == "table" and not ShowsFont(text, font) then
+		if button:GetFontString() ~= text then
+			return false
+		end
+		text:SetFontObject(font)
+	end
+	painted[text] = false
+	return button:GetFontString() == text
+end
+
 local function ButtonOf(text)
 	local parent = type(text.GetParent) == "function" and text:GetParent()
 	if type(parent) ~= "table" or Forbidden(parent) or type(parent.GetFontString) ~= "function" then
@@ -487,7 +500,6 @@ local function MoveLabel(held, text)
 	held.text, held.source = text, nil
 	stateFonts[text], stateFonts[old] = held, nil
 	held.stale[old] = true
-	SettleStale(held)
 end
 
 local function GiveBackStateFonts(held)
@@ -502,15 +514,13 @@ local function GiveBackStateFonts(held)
 		end
 	end
 	local text = button:GetFontString()
-	if type(text) == "table" and text ~= held.text then
+	if type(text) ~= "table" then
+		return done
+	end
+	if text ~= held.text then
 		MoveLabel(held, text)
 	end
-	done = SettleStale(held) and done
-	if type(text) == "table" then
-		painted[text] = false
-		GiveBackLabel(text, SettledFont(held, ShownState(text, held)))
-	end
-	return done
+	return GiveBackShownLabel(held, text) and done
 end
 
 local function HoldButtonFont(text, button, owner, stock)
@@ -599,6 +609,7 @@ local function FitButtonFontNow(text)
 			MoveLabel(held, text)
 		end
 		MatchStateFonts(text, held)
+		SettleStale(held)
 		return
 	end
 	if not button or not TakesStateFonts(button) then
@@ -656,6 +667,7 @@ function Style.KeepButtonFont(button, root, stock)
 	elseif held.text ~= text then
 		MoveLabel(held, text)
 		Style.Text(text)
+		SettleStale(held)
 	elseif not HasStateFonts(held) then
 		Style.Text(text)
 	end
@@ -1076,11 +1088,11 @@ local function Repaint(text)
 end
 
 local function GiveBackOnce(held)
-	if givenBack[held] then
-		return
+	if not givenBack[held] then
+		local ok, done = K.Call(GiveBackStateFonts, held)
+		givenBack[held] = ok and done or nil
 	end
-	local ok, done = K.Call(GiveBackStateFonts, held)
-	givenBack[held] = ok and done or nil
+	SettleStale(held)
 end
 
 local function SyncHeld(held)
