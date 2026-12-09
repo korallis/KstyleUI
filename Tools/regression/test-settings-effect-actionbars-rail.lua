@@ -27,7 +27,7 @@ end
 -- Core's event frame on first use, unnamed and unanchored. Neither draws anything; a fresh load makes neither.
 local function Judge(label, profile, control, combat)
 	return Effect.Judge({
-		module = MODULE, resolved = true, label = "Rail seats under " .. label, boot = Boot,
+		module = MODULE, label = "Rail seats under " .. label, boot = Boot,
 		profile = profile, control = control, keys = SEATS, combat = combat,
 	})
 end

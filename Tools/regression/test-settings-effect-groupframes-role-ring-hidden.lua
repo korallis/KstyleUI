@@ -54,7 +54,6 @@ local function PortraitRoom(style)
 	local profile = E.Profile(style, { party = Party(NARROW, false) })
 	if style == "frames" then profile.HudStyle.look = { ["GroupFrames.party.portrait"] = true } end
 	local env, K, ns = E.Boot("party", E.Party())(Effect.FreshSaved(profile))
-	Effect.Resolve(env)
 	local rows = {}
 	for _, entry in ipairs(Effect.Rows(K, E.MODULE)) do rows[entry.row.key] = entry end
 	local function Write(key, value)

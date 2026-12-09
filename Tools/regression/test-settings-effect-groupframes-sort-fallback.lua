@@ -17,7 +17,7 @@ for _, list in ipairs({ SIDE_BY_SIDE, ONE_BLOCK }) do
 	for _, key in ipairs(list) do keys[#keys + 1] = key end
 end
 local results = Effect.Exact({
-	module = E.MODULE, resolved = true, label = "raid of 6 in groups 1 and 3, Sort by saved as FrameSort without FrameSort, under frames",
+	module = E.MODULE, label = "raid of 6 in groups 1 and 3, Sort by saved as FrameSort without FrameSort, under frames",
 	boot = E.Boot("raid", RAID), profile = E.Profile("frames", { raid = { sortBy = "FRAMESORT" } }),
 	control = "raid.spacing", keys = keys, combat = true, observe = E.Order,
 })

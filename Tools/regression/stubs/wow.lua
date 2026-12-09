@@ -1230,7 +1230,8 @@ function Object:GetCountdownFontString()
 end
 
 -- A Cooldown keeps, as _lastCooldown, the arguments of the setter that last started it (each setter also keeps its own
--- state, as any setter does), and Clear drops them: the cooldown runs again only once a setter starts it.
+-- state, as any setter does), and Clear sets it to false: the cooldown runs again only once a setter starts it. The
+-- renderer reads false as cleared whether or not the call log is on (Tools/render/scene.lua Scene.CooldownFraction).
 local COOLDOWN_SETTERS = { "SetCooldown", "SetCooldownDuration", "SetCooldownFromDurationObject",
 	"SetCooldownFromExpirationTime", "SetCooldownUNIX" }
 for _, method in ipairs(COOLDOWN_SETTERS) do
@@ -1242,7 +1243,7 @@ for _, method in ipairs(COOLDOWN_SETTERS) do
 end
 function Object:Clear()
 	if self._type == "Cooldown" then
-		self._lastCooldown = nil
+		self._lastCooldown = false
 	end
 end
 

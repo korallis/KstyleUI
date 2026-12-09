@@ -383,16 +383,16 @@ Each `test-*.lua` file is one test. The other files are shared by the tests:
 
 ## The settings checker
 
-`settings_effect_lib.lua` judges whether a settings row changes what the player sees (`Effect.Judge`, `Effect.Inert`, `Effect.Exact`). Its rules are in the file's header and are pinned by `test-settings-effect-checker.lua`. Where the renderer (`Tools/render/scene.lua`) decides whether something draws, the checker uses that decision, through `Scene.Reader` and `Scene.FillPaint`, never `Scene.Build`. That covers alpha (a secret revealed, alpha animations), placement, clipping, masks, status bar fills and what a widget draws by itself.
+`settings_effect_lib.lua` judges whether a settings row changes what the player sees (`Effect.Judge`, `Effect.Inert`, `Effect.Exact`). Its rules are in the file's header and are pinned by `test-settings-effect-checker.lua`.
 
-Each snapshot reads at one time, the env's clock (`GetTime()`, else the stub's `_time`, else its `_now`). The reader, its rect solver, the fill paint, animations, cooldowns and countdowns all take that time. A fixture that moves the clock moves it for everything, as `Clocked` in `test-settings-effect-checker.lua` does: it shifts `_now` and the start of every playing animation group together.
+A snapshot is the renderer's own item list: `Scene.Build` with `read = true`, which skips the two render aids that run addon code (ornament restyle and material painting). The checker puts back the caches the build writes on the stub objects. Each item reads as the page draws it: a swipe by `Scene.SwipeParts`, and an item the page draws nothing of (`Scene.Blank`) left out. A line also carries the item's place in the draw order (`Scene.DrawOrder`) and the animations playing on its object and parents. So a field is in a snapshot only because the renderer draws it. A button's state, the mouse, an attribute, a cooldown with nothing on, or an alpha an animation overrides counts only through what the renderer then draws, or through a behaviour check (`observe`).
 
-A frame's own line keeps only what the renderer reads from a frame: its strata, level, parent level, clipping, the parent alpha and scale it ignores, scale, size, anchors, alpha and animations, plus a cooldown's swipe, edge and numbers, a scroll frame's scroll, and an edit box's text (`FRAME_STATE` and `TYPE_STATE` in the checker, with the `scene.lua` lines they come from). Other setter state, such as a button's state, the mouse or an attribute, counts only through the regions it shows, hides or changes, or through a behaviour check.
+Each snapshot reads at one time, the env's clock (`GetTime()`, else the stub's `_time`, else its `_now`). A fixture that moves the clock moves it for everything, as `Clocked` in `test-settings-effect-checker.lua` does: it shifts `_now` and the start of every playing animation group together. The renderer reveals a secret value the stub holds and draws it as that value, as the game draws a secret it hides from Lua.
 
 Two differences from the renderer are deliberate:
 
 - **A HIGHLIGHT layer counts as drawn.** The renderer draws a HIGHLIGHT region only for a frame the scene says is hovered. The game shows it whenever the pointer is over the frame, so a setting that changes it acts.
-- **A cleared texture or a missing file counts as nothing drawn.** The game draws nothing there. The renderer's grey box is only an aid that shows where art is missing from a render.
+- **A cleared texture counts as nothing drawn.** A texture whose file or atlas was last set to nothing, with no colour, draws nothing in the game. The renderer's grey box there is only an aid that shows where art is missing from a render. A path the renderer has no local copy of still counts by its path, since the game has the file.
 
 Some effects have no art for the checker to read in the stub. A family's `observe` line then judges them, and a behaviour test proves that the line is what the player sees:
 

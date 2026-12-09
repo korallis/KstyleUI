@@ -106,7 +106,7 @@ end
 -- Judge(spec) judges one family in one context, reading alpha and points as the game resolves them: the headers' pooled
 -- buttons swap units whenever the roster or the order changes.
 local function Judge(spec)
-	spec.module, spec.resolved = E.MODULE, true
+	spec.module = E.MODULE
 	return Effect.Judge(spec)
 end
 
@@ -291,7 +291,7 @@ end
 local function PrioritySpec(style, kind, own)
 	local raid = kind == "raid"
 	return {
-		module = E.MODULE, resolved = true,
+		module = E.MODULE,
 		label = (raid and "raid of 10" or "party") .. ", debuffs of every kind, under " .. style,
 		boot = raid and E.Boot("raid", E.Raid(10)) or E.Boot("party", E.Party()),
 		profile = E.Profile(style, own), show = Debuffed, observe = RowOrder,

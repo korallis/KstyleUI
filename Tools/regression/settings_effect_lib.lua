@@ -13,8 +13,8 @@
 --
 -- Judge boots once, applies the context and the show, then for each row of the family that shows and is enabled:
 -- writes each test value through K.Options.Write (the player's own path, no reload), runs the timers, replays the
--- show, and compares the resolved state of every visible frame and region (shown, scale, size, alpha, points, the
--- stored state of its setters, its resolved font and its animations) with the state before the write. It never
+-- show, and compares what the renderer draws (Snapshot below: every item Tools/render/scene.lua draws, as the page
+-- draws it, and the animations playing on it) with what it drew before the write. It never
 -- counts calls: modules re-apply unchanged values. A write that changes nothing is dead in that context. Writing
 -- the original value back must give the original state (it switches back live). One value per row is also saved,
 -- loaded fresh and shown: that state must match the live one, or the row only works after a reload.
@@ -77,168 +77,25 @@ local function Value(env, value, labels, depth)
 	return "{" .. concat(parts, ",") .. "}"
 end
 
--- The stub keeps each setter's last arguments, so a pooled font string that showed formatted text and then plain text
--- holds both. The game shows only the last, so a line reads the resolved text and font instead of these fields.
-local RESOLVED = { Text = true, FormattedText = true, Font = true, FontObject = true }
-
-local function StateText(env, state, labels, skip, keep)
-	local fields = {}
-	for field in pairs(state) do
-		if not (skip and skip[field]) and (not keep or keep[field]) then fields[#fields + 1] = field end
-	end
-	sort(fields)
-	local parts = {}
-	for i, field in ipairs(fields) do parts[i] = field .. "=" .. Value(env, state[field], labels, 1) end
-	return concat(parts, ";")
-end
-
-local function Animations(env, object, labels)
-	local groups = rawget(object, "_groups")
-	if not groups then return "" end
-	local parts = {}
-	for _, group in ipairs(groups) do
-		local anims = {}
-		for i, anim in ipairs(rawget(group, "_anims") or {}) do
-			anims[i] = tostring(rawget(anim, "_type")) .. "[" .. StateText(env, anim._state, labels) .. "]"
-		end
-		parts[#parts + 1] = "group[" .. StateText(env, group._state, labels) .. "|" .. concat(anims, "|") .. "]"
-	end
-	return concat(parts, ";")
-end
-
--- Every read keeps only what the game draws, so a write that changes only something that draws nothing is dead. One
--- predicate decides every credit (Snapshot's Seen, Shows, Paints and Draws), and where the renderer decides the same
--- question it is the renderer's own decision (Tools/render/scene.lua Scene.Reader and Scene.FillPaint, with caches of
--- their own, never Scene.Build): a region draws when it is seen and not blank, numberless or empty; a frame gets a line
--- when it is seen and it paints, one of its regions draws, or a shown child frame draws. Seen means:
---   shown through its parents;
---   placed: the renderer's rect solver places it, so a frame or region with no anchor, and whatever is anchored only to
---     one, draws nothing, as the game gives it no rect. A cooldown's countdown string is placed where its cooldown is,
---     since the cooldown writes its text;
---   seen: its alpha through its parents is above 0 as the renderer reads it (a secret alpha revealed, alpha animations
---     applied, colour and vertex alpha included), so a fully transparent texture does not make its holder drawn;
---   not clipped: no ancestor that clips its children (SetClipsChildren) cuts it off wholly, as the renderer drops it.
--- And beyond seen:
---   blank: a font string that holds no text (none given, or nil or "" last, plainly or once formatted), whatever its
---     font, size or place, reads as the nothing it draws; a cooldown's countdown is blank while the cooldown does not run
---     (never set, cleared, set to duration 0 or ended), since the cooldown fills it only while it runs;
---   empty: a frame that paints nothing itself, with no region that draws and no shown child frame that draws, is left
---     out, whatever it holds besides: a box kept only to size a backdrop that is now hidden or transparent, a holder a
---     layout keeps shown and emptied for its next use (its ID, stacking and clipping kept), a frame that only takes the
---     mouse or only holds an animation, a button whose only change is its state. A frame paints itself only where the
---     renderer draws it: a cooldown's swipe while it runs, a status bar's fill, an edit box's own text;
---   bars: a status bar's fill reads as the renderer paints it (Scene.FillPaint): its drawn rect, its share (value over
---     range, or a timer at the stub's clock), its colour with the bar's applied, and its radial sector or texture
---     coordinates. The fill draws, in the renderer's order, while it lays by the region rules, Scene.FillPaint does not
---     drop it (its alpha through its parents, its colour's alpha), its offsets leave a sector, and its share covers
---     something: its rect has area and a radial share is above 0. A secret value, range or timer bypasses only the share,
---     which the secret hides. While it draws, the bar's line holds that paint, never the setters behind it; while it does
---     not, nothing of the fill. Either way the bar's own line keeps only what the renderer reads from a frame
---     (FRAME_STATE), and its other regions, such as a backing, draw by the region rules. A fill a drawn piece hangs from
---     keeps its drawn rect on its place line, so a cursor on its edge records the move;
---   empty regions: a font string whose text colour alpha is 0, a texture sized 0 wide or 0 high where its anchors do
---     not span that edge pair, and a texture whose file or atlas was cleared with no colour draw nothing (Empty); a
---     secret alpha, size or file reads as drawn;
---   masks: a mask texture gets no line of its own; a texture it masks carries the renderer's mask list (each mask's
---     drawn rect, file path and clamp), so a mask counts only through what it cuts from a texture that draws;
---   numbers: a cooldown's countdown font string (GetCountdownFontString) is left out while the cooldown hides its
---     numbers (SetHideCountdownNumbers(true)): the game draws no numbers then, whatever their font;
---   hung: lines name an anchor by its path, not its place, so any piece left out above that something drawn hangs
---     from, directly or through other anchors, keeps a line of where it sits (its scale, size and anchors) and nothing
---     else: moving it moves what hangs from it, while its colour, font or alpha draws nothing.
--- Two differences from the renderer are deliberate (Tools/regression/README.md, The settings checker): a HIGHLIGHT
--- layer counts as drawn, and a cleared texture or a missing file counts as nothing drawn.
--- A load booted for a spec with resolved = true also reads two loads that the game draws alike as alike, where the
--- stub keeps more than the game shows:
---   anchors: an omitted offset is 0 and an omitted relative point is the point itself, so SetPoint("TOP", f, "TOP")
---     and the same anchor replayed from the stub's GetPoint as SetPoint("TOP", f, "TOP", nil, nil) read alike;
---   alpha: a pooled frame keeps the last arguments of each alpha setter from the unit it showed before (a range fade's
---     SetAlphaFromBoolean beside a later SetAlpha), so the line reads the alpha the frame ends with, revealed where it
---     is secret: the game draws the alpha a secret check picks, it only hides it from Lua;
---   defaults: an alpha never set is the 1 the game starts every frame and region at, and a font string's width set to
---     0 is the unset width that lets its text size itself, so a piece a write set back to them reads as one never set;
---   size: where a region's anchors pin both side edges, or both top and bottom, the game takes that width or height
---     from the anchors, so an explicit size along it reads as unset: a ring texture sized for one layout and pinned
---     corner to corner in the next draws the same as one never sized.
-local drawn = setmetatable({}, { __mode = "k" })
-local ALPHA_SETTERS = { Alpha = true, AlphaFromBoolean = true }
-local DRAWN_TEXT = {}
-for field in pairs(RESOLVED) do DRAWN_TEXT[field] = true end
-for field in pairs(ALPHA_SETTERS) do DRAWN_TEXT[field] = true end
-
--- FRAME_STATE: the setter state a frame's own line keeps, exactly what Tools/render/scene.lua reads from a frame: its
--- strata (scene.lua:584), whether it takes its parent's level (594) and whether it clips its children (1319, 1861). The
--- line also carries its scale (303-305), size and anchors (the rect solver), alpha (466) and animations (384-470), and
--- the level (597) and parent alpha and scale it ignores (493, 303), which the stub keeps outside the setter state. Some
--- types draw from more: a cooldown its swipe, edge and numbers (1166, 1182, 1734-1769, 1935), a scroll frame where its
--- child sits (965-966), and an edit box its own text (1677-1720, 1791-1796). Any other setter state, such as a button's
--- state, the mouse or an attribute, draws nothing by itself: it counts only through the regions it shows, hides or
--- changes, which carry their own lines, or through a behaviour check a test adds (an observe line). A status bar's fill
--- shapes are read from its paint (Fill), so its line keeps FRAME_STATE only.
-local FRAME_STATE = { FrameStrata = true, UsingParentLevel = true, ClipsChildren = true }
-local TYPE_STATE = {
-	Cooldown = { Cooldown = true, CooldownFromDurationObject = true, DrawSwipe = true, Reverse = true, SwipeColor = true,
-		SwipeTexture = true, DrawEdge = true, EdgeColor = true, EdgeScale = true, EdgeTexture = true,
-		HideCountdownNumbers = true, CountdownFormatter = true },
-	ScrollFrame = { ScrollChild = true, HorizontalScroll = true, VerticalScroll = true },
-	EditBox = { Text = true, FormattedText = true, Font = true, FontObject = true, TextColor = true, JustifyH = true,
-		JustifyV = true, ShadowOffset = true, ShadowColor = true, WordWrap = true, Spacing = true, MaxLines = true,
-		TextInsets = true, MultiLine = true },
-}
-local FRAME_KEEP = {}
-
--- FrameKeep(kind) -> the setter state a frame of this type keeps on its line (FRAME_STATE and its type's).
-local function FrameKeep(kind)
-	if not FRAME_KEEP[kind] then
-		local keep = {}
-		for field in pairs(FRAME_STATE) do keep[field] = true end
-		for field in pairs(TYPE_STATE[kind] or {}) do keep[field] = true end
-		FRAME_KEEP[kind] = keep
-	end
-	return FRAME_KEEP[kind]
-end
-
-local function Anchor(point)
-	if type(point[2]) == "number" then
-		local n = point.n or #point
-		while n > 0 and point[n] == nil do n = n - 1 end
-		local out = { n = n }
-		for i = 1, n do out[i] = point[i] end
-		return out
-	end
-	return { n = 5, point[1], point[2], point[3] or point[1], point[4] or 0, point[5] or 0 }
-end
-
-local EDGES = { "LEFT", "RIGHT", "TOP", "BOTTOM" }
-
--- Spans(points) -> wide, tall: whether the anchors pin both side edges and both top and bottom (see size above).
-local function Spans(points)
-	local pinned = {}
-	for _, point in ipairs(points) do
-		for _, edge in ipairs(EDGES) do
-			if type(point[1]) == "string" and point[1]:find(edge, 1, true) then pinned[edge] = true end
-		end
-	end
-	return pinned.LEFT and pinned.RIGHT, pinned.TOP and pinned.BOTTOM
-end
-
--- Children(env) -> each frame's shown child frames (see empty above).
-local function Children(env)
-	local children = {}
-	for _, frame in ipairs(env._frames) do
-		local parent = frame._parent
-		if parent and frame._shown then
-			children[parent] = children[parent] or {}
-			children[parent][#children[parent] + 1] = frame
-		end
-	end
-	return children
-end
-
-local function Numberless(frame, region)
-	local hide = rawget(frame, "_countdown") == region and frame._state.HideCountdownNumbers
-	return hide ~= nil and hide ~= false and hide[1] == true
-end
+-- A snapshot is what the renderer draws (Tools/render/scene.lua Scene.Build, opts.read): its item list, each item as the
+-- page draws it, at one time, the env's clock. So a write that changes only something the renderer draws nothing of is
+-- dead by construction: an object it cannot place, one at alpha 0 through its parents or its animations, one a clipping
+-- ancestor cuts off, a frame's own setter state (a button's state, the mouse, an attribute), a cooldown with its swipe,
+-- edge and numbers all off, a fill with no share. Each item line holds:
+--   its object's label (Label), the item kind and where the renderer put it in the draw order (Scene.DrawOrder, not the
+--     order the objects were made in, which two loads may not share);
+--   every field of the item, as Scene.Build gives it: its rect in screen units, alpha (its parents' and its animations'
+--     at the clock), colour, vertex colour, file path, texture coordinates, masks, clipping, fill share, text, font,
+--     justification and shadow; a swipe only the parts the page draws of it (Scene.SwipeParts); never the local file a
+--     path resolves to, nor the marks and missing-art flags that only help a person read a render;
+--   motion: the animation groups playing on the object or its parents, with the fields the renderer samples them by
+--     (scene.lua animationState), so a write that changes how something moves acts though the frame at the clock does
+--     not show it. A group that is not playing draws nothing.
+-- Two differences from the renderer are deliberate (Tools/regression/README.md, The settings checker): a HIGHLIGHT layer
+-- counts as drawn (the build hovers every frame), and a texture whose file or atlas was cleared, with no colour, counts
+-- as nothing drawn. An item the page draws nothing of (Scene.Blank) counts as nothing too.
+-- The build writes caches on the stub objects; Read puts back each that a later read of the stub would see, so a read
+-- changes nothing the addon or a later read sees.
 
 -- Clock(env) -> the env's clock, the one time a snapshot reads everything that changes with time at: the game's GetTime
 -- where the env answers it with a plain number, else the stub's _time, else its clock _now (which time() answers and
@@ -250,263 +107,127 @@ local function Clock(env)
 	return type(now) == "number" and now or nil
 end
 
--- Runs(env, cooldown, now) -> true while the cooldown runs, as the game decides: a setter started it and nothing cleared
--- it since (the stub's _lastCooldown), and a SetCooldown start has a duration above 0 and has not ended by now, the
--- snapshot's clock, where it has one. A secret start or duration runs: the game draws it, it only hides it from Lua. Any
--- other setter (a duration object, an expiration time) runs until Clear.
-local function Runs(env, cooldown, now)
-	local last = rawget(cooldown, "_lastCooldown")
-	if not last then return false end
-	if last.field ~= "Cooldown" then return true end
-	local start, duration = last.args[1], last.args[2]
-	if env.issecretvalue(start) or env.issecretvalue(duration) then return true end
-	if type(duration) ~= "number" or duration <= 0 then return false end
-	if type(start) ~= "number" or type(now) ~= "number" then return true end
-	return start + duration > now
-end
+local HOVERED = setmetatable({}, { __index = function() return true end })
 
--- Unwritten(env, object) -> true for a font string or edit box that shows no text: never given any, or last given nil or
--- "", plainly or once formatted. Text that holds a secret is drawn: the game shows it, it only hides it from Lua.
-local function Unwritten(env, object)
-	local text = rawget(object, "_lastText")
-	if not text then return true end
-	for i = 1, text.n do
-		if env.issecretvalue(text[i]) then return false end
+-- Read(env, now) -> the items Scene.Build draws at now with every frame hovered. The build writes three caches that
+-- outlive it and that later reads of the stub would see: a countdown's text (_renderText), a fill's owner (_barOwner,
+-- which the rect solver reads) and an atlas size (_atlasSize); Read puts each back as it was. The caches it writes on a
+-- font string or a line (natural size, wrapping, angle) are worked out afresh at every solve, by a build and by the
+-- stub's own measuring alike, so they hold nothing of an earlier read.
+local function Read(env, now)
+	local saved, n = {}, 0
+	local function keep(object, field)
+		n = n + 3
+		saved[n - 2], saved[n - 1], saved[n] = object, field, rawget(object, field)
 	end
-	if text[1] == nil then return true end
-	if text ~= object._state.FormattedText then return tostring(text[1]) == "" end
-	local ok, shown = pcall(format, unpack(text, 1, text.n))
-	return ok and shown == ""
-end
-
--- Blank(env, frame, region, now) -> true for a font string that shows no text (Unwritten). A cooldown's countdown font
--- string is blank exactly while the cooldown does not run at now: the cooldown writes its numbers, not SetText, and only
--- while it runs.
-local function Blank(env, frame, region, now)
-	if region._type ~= "FontString" then return false end
-	if rawget(frame, "_countdown") == region then return not Runs(env, frame, now) end
-	return Unwritten(env, region)
-end
-
-local REGION_TYPES = { Texture = true, FontString = true, MaskTexture = true, Line = true }
-
-local function Zero(env, value)
-	return type(value) == "number" and not env.issecretvalue(value) and value == 0
-end
-
--- Empty(env, region) -> true for a region the game draws nothing of whatever its alpha and place: a font string whose
--- text colour alpha is 0, a texture its width or height sets to 0 where its anchors do not span that edge pair, and a
--- texture whose file or atlas was last set to nothing and that holds no colour. A texture never given a file stays
--- drawn: the engine fills such textures with no Lua call the stubs see (SetPortraitTexture, an aura button's icon).
-local function Empty(env, region)
-	local state = region._state
-	if region._type == "FontString" then return state.TextColor ~= nil and Zero(env, state.TextColor[4]) end
-	if region._type ~= "Texture" then return false end
-	local wide, tall = Spans(region._points)
-	if (not wide and Zero(env, rawget(region, "_width"))) or (not tall and Zero(env, rawget(region, "_height"))) then return true end
-	if state.ColorTexture then return false end
-	local file, atlas = state.Texture, state.Atlas
-	local cleared = (file and (file[1] == nil or file[1] == "")) or (atlas and (atlas[1] == nil or atlas[1] == ""))
-	return cleared and true or false
-end
-
--- Secretly(env, bar) -> true when a status bar's value, range or timer is secret: the game draws it, so its fill
--- reads as drawn.
-local function Secretly(env, bar)
-	for _, field in ipairs({ "Value", "MinMaxValues", "TimerDuration" }) do
-		for _, value in ipairs(bar._state[field] or {}) do
-			if env.issecretvalue(value) then return true end
+	for _, frame in ipairs(env._frames) do
+		local countdown, fill = rawget(frame, "_countdown"), rawget(frame, "_barTexture")
+		if countdown then keep(countdown, "_renderText") end
+		if fill then keep(fill, "_barOwner") end
+		for _, region in ipairs(frame._regions) do
+			if region._type == "Texture" and region._state.Atlas then keep(region, "_atlasSize") end
 		end
 	end
-	return false
+	local scene = Scene.Build(env, { time = now, hover = HOVERED, read = true })
+	for i = 1, n, 3 do rawset(saved[i], saved[i + 1], saved[i + 2]) end
+	return scene.items
 end
 
--- Line(env, object, labels, place, extra) -> one line that holds everything the player can see of a visible object, a
--- frame's only what the renderer reads from it (FRAME_STATE); with place, only where it sits (see hung above), prefixed
--- "places".
-local function Line(env, object, labels, place, extra)
-	local resolved = drawn[env]
-	local points = {}
-	for i, point in ipairs(object._points) do points[i] = Value(env, resolved and Anchor(point) or point, labels, 1) end
-	local text = object._type == "FontString"
-	local skip = text and (resolved and DRAWN_TEXT or RESOLVED) or resolved and ALPHA_SETTERS or nil
-	local alpha = rawget(object, "_alpha")
-	if resolved and env.issecretvalue(alpha) then alpha = env.Look(alpha) end
-	if resolved and alpha == nil then alpha = 1 end
-	local width, height = rawget(object, "_width"), rawget(object, "_height")
-	if resolved then
-		local wide, tall = Spans(object._points)
-		if wide or (text and width == 0) then width = nil end
-		if tall then height = nil end
+-- Cleared(object) -> true for a texture whose file or atlas was last set to nothing and that holds no colour. A texture
+-- never given a file stays drawn: the engine fills such textures with no Lua call the stubs see (SetPortraitTexture, an
+-- aura button's icon).
+local function Cleared(object)
+	local state = object._state
+	if state.ColorTexture then return false end
+	local file, atlas = state.Texture, state.Atlas
+	return (file and (file[1] == nil or file[1] == "")) or (atlas and (atlas[1] == nil or atlas[1] == "")) or false
+end
+
+-- Nothing(item) -> true for an item that draws nothing: the page draws nothing of it (Scene.Blank), or it is a cleared
+-- texture, the deliberate difference above.
+local function Nothing(item)
+	if Scene.Blank(item) then return true end
+	local object = item.object
+	return item.kind == "texture" and object ~= nil and rawget(object, "_state") ~= nil and Cleared(object)
+end
+
+local LEFT_OUT = { object = true, mark = true, missing = true }
+local MOTION = { "Duration", "StartDelay", "EndDelay", "Order", "Smoothing", "FromAlpha", "ToAlpha", "Offset", "ScaleFrom",
+	"ScaleTo", "Degrees", "Radians", "FlipBookColumns", "FlipBookRows", "FlipBookFrames", "Target" }
+
+-- Motion(env, object, labels, motions) -> the playing animation groups on the object and its parents, each with its
+-- looping and each animation's type and the fields the renderer samples it by, or "" when none plays.
+local function Motion(env, object, labels, motions)
+	if object == nil then return "" end
+	local known = motions[object]
+	if known then return known end
+	local parts = {}
+	for _, group in ipairs(rawget(object, "_groups") or {}) do
+		if type(rawget(group, "_playedAt")) == "number" then
+			local anims = {}
+			for i, anim in ipairs(rawget(group, "_anims") or {}) do
+				local fields = {}
+				for _, field in ipairs(MOTION) do
+					local stored = anim._state[field]
+					if stored then fields[#fields + 1] = field .. "=" .. Value(env, stored, labels, 1) end
+				end
+				anims[i] = tostring(rawget(anim, "_type")) .. "[" .. concat(fields, ";") .. "]"
+			end
+			parts[#parts + 1] = "group[" .. Value(env, group._state.Looping, labels, 1) .. "|" .. concat(anims, "|") .. "]"
+		end
 	end
-	local label, scale = Label(object, labels), "scale=" .. Number(object._scale)
-	local size = "size=" .. Value(env, width, labels, 1) .. "x" .. Value(env, height, labels, 1)
-	local anchors = "points=" .. concat(points, ",")
-	if place then return concat({ "places", label, scale, size, anchors, extra }, " ") end
-	local frame = not REGION_TYPES[object._type]
-	local parts = {
-		label, scale, size, "alpha=" .. Value(env, alpha, labels, 1), anchors,
-		"state=" .. StateText(env, object._state, labels, skip, frame and FrameKeep(object._type) or nil),
-	}
-	if frame then
-		parts[#parts + 1] = "level=" .. Value(env, rawget(object, "_level"), labels, 1) .. " ignores="
-			.. tostring(rawget(object, "_ignoreParentAlpha") == true) .. "," .. tostring(rawget(object, "_ignoreParentScale") == true)
+	local parent = rawget(object, "_parent")
+	local text = concat(parts, ";") .. (parent and Motion(env, parent, labels, motions) ~= "" and "<" .. Motion(env, parent, labels, motions) or "")
+	motions[object] = text
+	return text
+end
+
+-- Encode(env, value, labels) -> a field of an item as text: a number to three places, a list of plain values in order,
+-- any other table by sorted keys (Value), an object by its label.
+local function Encode(env, value, labels)
+	local kind = type(value)
+	if kind == "number" then return Number(value) end
+	if kind ~= "table" or rawget(value, "_type") or env.issecretvalue(value) then return Value(env, value, labels, 1) end
+	local n = #value
+	if n == 0 or next(value, n) ~= nil then return Value(env, value, labels, 1) end
+	local parts = {}
+	for i = 1, n do
+		local each = value[i]
+		parts[i] = type(each) == "number" and Number(each) or Encode(env, each, labels)
 	end
-	if text then
-		parts[#parts + 1] = "text=" .. Value(env, rawget(object, "_lastText"), labels, 1)
-		parts[#parts + 1] = "font=" .. Value(env, { n = 3, object:GetFont() }, labels, 1)
+	return "(" .. concat(parts, ",") .. ")"
+end
+
+-- ItemLine(env, item, labels, motions) -> one line that holds everything the renderer draws of one item (see above).
+local function ItemLine(env, item, labels, motions)
+	local object = item.object
+	local drawn = item.kind == "swipe" and Scene.SwipeParts(item) or item
+	local fields = {}
+	for key in pairs(drawn) do
+		local resolvedFile = key == "file" and (drawn.path or drawn.fileID or drawn.atlas)
+		if not LEFT_OUT[key] and not resolvedFile then fields[#fields + 1] = key end
 	end
-	parts[#parts + 1] = Animations(env, object, labels)
-	parts[#parts + 1] = extra
+	sort(fields)
+	local strata, level, layer, sublevel = Scene.DrawOrder(item)
+	local parts = { object and Label(object, labels) or "?", "z=" .. concat({ strata, level, layer, sublevel }, ",") }
+	for _, key in ipairs(fields) do parts[#parts + 1] = key .. "=" .. Encode(env, drawn[key], labels) end
+	local motion = Motion(env, object, labels, motions)
+	if motion ~= "" then parts[#parts + 1] = "motion=" .. motion end
 	return concat(parts, " ")
 end
 
 local kept = setmetatable({}, { __mode = "k" })
 
--- Resolve(env) reads every later snapshot of this load as the game draws it (see drawn above).
-function Effect.Resolve(env)
-	drawn[env] = true
-end
-
--- Snapshot(env, observe) -> { lines = { [line] = count } } over every visible frame and region, plus the CVars a stub
--- keeps in env._cvars, the lines observe(env) returns for effects no frame shows, and the rounds Keep kept.
+-- Snapshot(env, observe) -> { lines = { [line] = count } }: one line per item the renderer draws (see above), plus the
+-- CVars a stub keeps in env._cvars, the lines observe(env) returns for effects no frame shows, and the rounds Keep kept.
 function Effect.Snapshot(env, observe)
-	local lines, labels = {}, {}
+	local lines, labels, motions = {}, {}, {}
 	local function add(line)
 		lines[line] = (lines[line] or 0) + 1
 	end
 	for _, line in ipairs(kept[env] or {}) do add(line) end
-	-- One clock for the whole snapshot: every renderer read that changes with time (the reader's alpha, draw maps and
-	-- clipping, its rect solver, the fill paint) and the cooldowns and countdowns take it.
-	local now = Clock(env)
-	local children, contains, reader = Children(env), {}, Scene.Reader(env, now)
-	local function Visible(object)
-		if REGION_TYPES[object._type] then return object._shown == true and object._parent:IsVisible() end
-		return object:IsVisible()
-	end
-	-- Seen(object) -> the renderer draws the object at all (Tools/render/scene.lua Scene.Reader): it is shown through
-	-- its parents, the renderer places it, its alpha through its parents is above 0 (a secret revealed, alpha
-	-- animations applied), and no clipping ancestor cuts it off.
-	-- A cooldown's countdown font string is placed where its cooldown is: the cooldown writes its numbers, so the
-	-- renderer sizes the string from text Scene.Build writes there first, which a reader must not write; whether the
-	-- numbers draw stays with Blank and Numberless.
-	local function Placed(object)
-		local owner = object._parent
-		if owner and rawget(owner, "_countdown") == object then return reader.rect(owner) ~= nil end
-		return reader.rect(object) ~= nil
-	end
-	local function Seen(object)
-		return Visible(object) and Placed(object) and reader.alpha(object) > 0 and not reader.cut(object)
-	end
-	-- Lays(region) -> the region is seen and draws by the region rules: not blank, numberless or empty.
-	local function Lays(region)
-		if not Seen(region) then return false end
-		local frame = region._parent
-		return not (Blank(env, frame, region, now) or Numberless(frame, region) or Empty(env, region))
-	end
-	local paints, fills = {}, {}
-	-- Paint(bar) -> what the renderer paints for a status bar's fill (Tools/render/scene.lua Scene.FillPaint): its rect,
-	-- share, colour with the bar's, and its radial sector or texture coordinates, worked out once per snapshot. A fill on
-	-- a HIGHLIGHT layer counts as hovered: the game shows it on hover.
-	local function Paint(bar)
-		if not paints[bar] then
-			paints[bar] = Scene.FillPaint(env, reader.solver, bar._barTexture, bar, now, true)
-		end
-		return paints[bar]
-	end
-	-- Open(paint) -> a radial fill's offsets leave it a sector to sweep, as they do a linear fill always: known
-	-- without the share, so a secret share never opens a sector the offsets close.
-	local function Open(paint)
-		local radial = paint.radial
-		return not radial or 1 - radial.start - radial.finish > 0
-	end
-	-- Covers(paint) -> the share covers something: the fill's rect has area (where the bar's rect does not resolve, its
-	-- share is above 0) and a radial fill's share sweeps some of its sector.
-	local function Covers(paint)
-		local rect, radial = paint.rect, paint.radial
-		local area = rect and rect[3] > rect[1] and rect[4] > rect[2] or not rect and paint.fraction > 0
-		return area and (not radial or radial.fraction > 0)
-	end
-	-- Fill(bar) -> what a status bar's fill texture draws, as one text for the bar's line, or nil while it draws
-	-- nothing, decided in the renderer's order: it lays by the region rules (shown, placed, not blank or empty);
-	-- Scene.FillPaint does not drop it (its layer, its alpha through its parents and its colour's alpha, as
-	-- Scene.Build drops a fill); its offsets leave a sector open; and its share covers something. A secret value,
-	-- range or timer bypasses only that last step, the one a secret hides. The text is the renderer's whole paint for
-	-- the fill, never the value, range or timer behind it, so equal fills read alike however they were set.
-	local function Fill(bar)
-		if fills[bar] == nil then
-			fills[bar] = false
-			local fill = rawget(bar, "_barTexture")
-			if fill and Lays(fill) then
-				local paint = Paint(bar)
-				if not paint.dropped and Open(paint) and (Secretly(env, bar) or Covers(paint)) then
-					fills[bar] = "fill=" .. Value(env, paint, labels, 1)
-				end
-			end
-		end
-		return fills[bar] or nil
-	end
-	-- Shows(region) -> the region draws: a status bar's fill while Fill reads it, a mask only through a texture it
-	-- masks that draws, and any other region while it lays.
-	local function Shows(region)
-		if region._type == "MaskTexture" then return false end
-		local frame = region._parent
-		if rawget(frame, "_barTexture") == region then return Fill(frame) ~= nil end
-		return Lays(region)
-	end
-	-- Paints(frame) -> the frame draws from its own state, as only these do in the renderer: a cooldown's swipe while it
-	-- runs, a status bar's fill while Fill reads it, and an edit box's own text. A frame of any other type, named or
-	-- not, draws only through its regions and child frames.
-	local function Paints(frame)
-		if frame._type == "Cooldown" then return Runs(env, frame, now) end
-		if frame._type == "StatusBar" then return rawget(frame, "_barTexture") ~= nil and Fill(frame) ~= nil end
-		if frame._type == "EditBox" then return not Unwritten(env, frame) end
-		return false
-	end
-	-- Draws(frame) -> something in the frame draws: the frame itself, seen, paints, or one of its regions shows, or a
-	-- shown child frame draws.
-	local function Draws(frame)
-		if contains[frame] == nil then
-			contains[frame] = false
-			local found = Seen(frame) and Paints(frame)
-			for _, region in ipairs(frame._regions) do found = found or Shows(region) end
-			for _, child in ipairs(children[frame] or {}) do found = found or Draws(child) end
-			contains[frame] = found
-		end
-		return contains[frame]
-	end
-	local lined, hung = {}, {}
-	local function Hang(object)
-		for _, point in ipairs(object._points) do
-			local to = point[2]
-			if type(to) == "table" and rawget(to, "_type") and not hung[to] then
-				hung[to] = true
-				Hang(to)
-			end
-		end
-	end
-	local function Lined(object)
-		lined[object] = true
-		local filled, masks = rawget(object, "_barTexture") ~= nil, rawget(object, "_masks")
-		local extra = filled and Fill(object) or masks and #masks > 0 and "masks=" .. Value(env, reader.masks(object), labels, 1) or nil
-		add(Line(env, object, labels, false, extra))
-		Hang(object)
-	end
-	for _, frame in ipairs(env._frames) do
-		if Seen(frame) and Draws(frame) then Lined(frame) end
-		for _, region in ipairs(frame._regions) do
-			if Shows(region) then Lined(region) end
-		end
-	end
-	for _, frame in ipairs(env._frames) do
-		if hung[frame] and not lined[frame] and Visible(frame) then add(Line(env, frame, labels, true)) end
-		for _, region in ipairs(frame._regions) do
-			if hung[region] and not lined[region] and Visible(region) then
-				local rect = rawget(frame, "_barTexture") == region and Paint(frame).rect
-				local spot = rect and "drawn=" .. Value(env, { n = 4, rect[1], rect[2], rect[3], rect[4] }, labels, 1) or nil
-				add(Line(env, region, labels, true, spot))
-			end
-		end
+	for _, item in ipairs(Read(env, Clock(env))) do
+		if not Nothing(item) then add(ItemLine(env, item, labels, motions)) end
 	end
 	local cvars = rawget(env, "_cvars")
 	if type(cvars) == "table" then
@@ -700,16 +421,8 @@ end
 --   combat   true for rows that move secure frames: the first value is written in combat lockdown, must raise
 --            nothing, and must reach the out-of-combat result once combat ends
 --   reload   false to skip the fresh-load comparison (a family whose show is not repeatable)
---   resolved true to read every snapshot of this spec's loads, rounds Keep keeps included, as the game draws it:
---            anchors with the game's defaults, the alpha a frame ends with, sizes its anchors set and a text width of
---            0 as unset (see drawn above). Use it where the stub keeps more than the game shows, and say which rule in
---            the test. Every read leaves out what the game draws nothing of, resolved or not.
 function Effect.Judge(spec)
-	local function Boot(saved)
-		local booted, kit = spec.boot(saved)
-		if spec.resolved then Effect.Resolve(booted) end
-		return booted, kit
-	end
+	local Boot = spec.boot
 	local env, K = Boot(Effect.FreshSaved(spec.profile))
 	if spec.context then spec.context(env, K) end
 	Settle(env, K, spec)

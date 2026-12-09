@@ -18,7 +18,7 @@ for _, kind in ipairs(KINDS) do
 	for _, context in ipairs(U.Contexts(kind)) do
 		for _, saved in ipairs({ { "in the row" }, { "in a corner", leaderPlace = "BOTTOMRIGHT" }, { "at its own size", leaderSize = 32 } }) do
 			local own = { leader = true, combat = true, leaderPlace = saved.leaderPlace, leaderSize = saved.leaderSize }
-			local result = Effect.Inert({ boot = U.EffectBoot, resolved = true, module = "UnitFrames",
+			local result = Effect.Inert({ boot = U.EffectBoot, module = "UnitFrames",
 				label = context.label .. ", saved crown " .. saved[1], profile = context.profile(own),
 				show = U.EffectShow(kind, IN_COMBAT[kind]), control = kind .. ".combatX", keys = keys })
 			result.env, result.K = nil, nil

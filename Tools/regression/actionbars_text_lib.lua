@@ -109,7 +109,7 @@ function Text.Judge(style, readable)
 	local results = {}
 	for _, consumables in ipairs(CONSUMABLES) do
 		for _, result in ipairs(Effect.Exact({
-			module = MODULE, resolved = true, boot = Boot, show = Show, control = "text.count.font", keys = KEYS, values = Values,
+			module = MODULE, boot = Boot, show = Show, control = "text.count.font", keys = KEYS, values = Values,
 			label = "Bar text under " .. style .. ", Readable countdowns " .. (readable and "on" or "off") .. ", consumables " .. consumables[1],
 			profile = { HudStyle = { style = style }, ActionBars = { readableCountdown = readable, consumables = consumables[2] } },
 		})) do results[#results + 1] = result end
@@ -146,7 +146,7 @@ end
 -- Medallions with Readable countdowns on.
 function Text.Preview()
 	return Effect.Exact({
-		module = MODULE, resolved = true, boot = Boot, show = ShowWithPreview, control = "editBar", keys = KEYS, values = Values,
+		module = MODULE, boot = Boot, show = ShowWithPreview, control = "editBar", keys = KEYS, values = Values,
 		label = "Bar text in the settings preview of the consumables bar, off, under medallions, Readable countdowns on",
 		profile = { HudStyle = { style = "medallions" }, ActionBars = { readableCountdown = true, editBar = "consumables",
 			consumables = { enabled = false, cooldown = true, hotkey = true, size = 38 } } },
@@ -187,7 +187,7 @@ end
 -- Medallions with Readable countdowns on and the consumables bar off.
 function Text.PreviewOff()
 	return Effect.Exact({
-		module = MODULE, resolved = true, boot = BootOff, show = ShowOff, control = "editBar", keys = KEYS, values = Values,
+		module = MODULE, boot = BootOff, show = ShowOff, control = "editBar", keys = KEYS, values = Values,
 		label = "Bar text in the settings preview of bar 1 with Action Bars off, under medallions, Readable countdowns on",
 		profile = { HudStyle = { style = "medallions" }, ActionBars = { enabled = false, readableCountdown = true, editBar = "bar1",
 			consumables = { enabled = false } } },

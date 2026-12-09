@@ -120,13 +120,13 @@ for _, style in ipairs({ "medallions", "frames" }) do
 		local bags = { enabled = true }
 		for key, value in pairs(layout[2]) do bags[key] = value end
 		results[#results + 1] = Effect.Judge({
-			module = MODULE, resolved = true, label = "Bags under " .. style .. ", " .. layout[1], boot = Boot, show = OpenBags,
+			module = MODULE, label = "Bags under " .. style .. ", " .. layout[1], boot = Boot, show = OpenBags,
 			profile = { HudStyle = { style = style }, Bags = bags },
 			control = "reagentMark", keys = { layout[3] },
 		})
 	end
 	results[#results + 1] = Effect.Judge({
-		module = MODULE, resolved = true, label = "Bags under " .. style .. " at each window", boot = Boot, show = Visits,
+		module = MODULE, label = "Bags under " .. style .. " at each window", boot = Boot, show = Visits,
 		profile = { HudStyle = { style = style }, Bags = { enabled = true } },
 		control = "slotSize", match = function(key) return AUTO[key] end,
 		values = AutoValues, extra = AutoChoices,

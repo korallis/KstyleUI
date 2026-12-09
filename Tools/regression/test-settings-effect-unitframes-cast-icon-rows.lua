@@ -87,7 +87,7 @@ if KINDS[1] == "player" then
 			"castbarIcon shown, castbarIconSize shown, castbarIconRight shown, castbarIconX shown, castbarIconY shown")
 		collectgarbage()
 	end
-	for _, result in ipairs(Effect.Exact({ boot = Narrow(20), resolved = true, module = "UnitFrames",
+	for _, result in ipairs(Effect.Exact({ boot = Narrow(20), module = "UnitFrames",
 		label = "player, frames column cast bar 20 x 40, size 0, Spell icon on", profile = NarrowProfile({ castbarIcon = true, castbarIconSize = 0 }), show = U.EffectCast("player"),
 		control = "player.castbarCaps", keys = ICON_KEYS,
 		values = function(row, current, key) return key == "player.castbarIconSize" and { 8 } or Effect.Values(row, current) end })) do
@@ -103,13 +103,13 @@ if KINDS[1] == "player" then
 			"castbarIcon shown, castbarIconSize hidden, castbarIconRight shown, castbarIconX shown, castbarIconY shown")
 		collectgarbage()
 	end
-	for _, result in ipairs(Effect.Exact({ boot = Narrow(11), resolved = true, module = "UnitFrames",
+	for _, result in ipairs(Effect.Exact({ boot = Narrow(11), module = "UnitFrames",
 		label = "player, frames column cast bar 11 x 40, size 0, Spell icon on", profile = NarrowProfile({ castbarIcon = true, castbarIconSize = 0 }), show = U.EffectCast("player"),
 		control = "player.castbarCaps", keys = { "player.castbarIcon", "player.castbarIconSize", "player.castbarIconRight" },
 		values = function(row, current, key) return key == "player.castbarIconSize" and { 8, 64 } or Effect.Values(row, current) end })) do
 		results[#results + 1] = result
 	end
-	local result = Effect.Inert({ boot = Narrow(6), resolved = true, module = "UnitFrames",
+	local result = Effect.Inert({ boot = Narrow(6), module = "UnitFrames",
 		label = "player, frames column cast bar 6 x 40, size 0, Spell icon on", profile = NarrowProfile({ castbarIcon = true, castbarIconSize = 0 }),
 		show = U.EffectCast("player"), control = "player.castbarCaps", keys = ICON_KEYS })
 	result.env, result.K = nil, nil

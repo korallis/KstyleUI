@@ -10,7 +10,7 @@ local KEYS = { "quietCooldown", "readableCountdown" }
 local results = {}
 for _, style in ipairs({ "medallions", "frames" }) do
 	results[#results + 1] = Effect.Judge({
-		module = MODULE, resolved = true, label = "Bar text under " .. style, boot = Text.Boot, show = Text.Show,
+		module = MODULE, label = "Bar text under " .. style, boot = Text.Boot, show = Text.Show,
 		profile = { HudStyle = { style = style } }, control = "text.count.font", keys = KEYS,
 	})
 end

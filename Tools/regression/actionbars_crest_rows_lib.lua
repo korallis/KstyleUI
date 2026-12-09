@@ -120,7 +120,7 @@ function Rows.Judge(shows)
 		if (c.shows == true) == shows then
 			local function Want(key) return (c.shows or c.acting and c.acting[key]) and "shown" or "hidden" end
 			for _, result in ipairs(Effect.Exact({
-				module = MODULE, resolved = true, label = c.label, boot = c.boot or Boot, profile = c.profile, control = c.control, observe = Clicks,
+				module = MODULE, label = c.label, boot = c.boot or Boot, profile = c.profile, control = c.control, observe = Clicks,
 					show = function(env, K) Expire(env); if c.shows and K.Store.Module(MODULE).crestEmber ~= false then Lit(env) end end,
 				keys = Without(c.shows and ACTING or HIDDEN, c.skip),
 			})) do

@@ -50,16 +50,16 @@ end
 
 local PART = ... or "live"
 if PART == "live" then
-	Add(Effect.Exact({ boot = Boot(PLAYER, Matched(6, 0)), resolved = true, module = "UnitFrames",
+	Add(Effect.Exact({ boot = Boot(PLAYER, Matched(6, 0)), module = "UnitFrames",
 		label = "player, frames column cast bar saved 6 x 40, matching the player frame's width", profile = Profile("player", "column"),
 		show = U.EffectCast("player"), control = "player.castbarCaps", keys = Keys("player"), values = SizeValues(8) }))
-	Add(Effect.Inert({ boot = Boot(PLAYER, Matched(200, -485)), resolved = true, module = "UnitFrames",
+	Add(Effect.Inert({ boot = Boot(PLAYER, Matched(200, -485)), module = "UnitFrames",
 		label = "player, frames column cast bar saved 200 x 40, matched down to 6 with Extra width", profile = Profile("player", "column"),
 		show = U.EffectCast("player"), control = "player.castbarCaps", keys = Keys("player") }))
-	Add(Effect.Inert({ boot = Boot(PLAYER, { width = 8.3, height = 40 }), resolved = true, module = "UnitFrames",
+	Add(Effect.Inert({ boot = Boot(PLAYER, { width = 8.3, height = 40 }), module = "UnitFrames",
 		label = "player, frames column cast bar saved 8.3 x 40, snapped to 8", profile = Profile("player", "column"),
 		show = U.EffectCast("player"), control = "player.castbarCaps", keys = Keys("player") }))
-	Add(Effect.Exact({ boot = Boot(TARGET, { width = 6, height = 40 }), resolved = true, module = "UnitFrames",
+	Add(Effect.Exact({ boot = Boot(TARGET, { width = 6, height = 40 }), module = "UnitFrames",
 		label = "target, frames plate cast bar set to 6 x 40", profile = Profile("target", "plate"),
 		show = U.EffectCast("target"), control = "target.castbarCaps", keys = Keys("target"), values = SizeValues(5) }))
 

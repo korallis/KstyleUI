@@ -926,8 +926,8 @@ function U.PreviewBoot(saved)
 end
 
 -- Faded(object) -> true when object is at alpha 0, or under a frame at alpha 0 with nothing between that ignores its
--- parent's alpha, so the game draws none of it: the rule the settings effect checker's resolved reading applies to
--- frames (settings_effect_lib.lua), here for the aura containers ObserveAuras reads.
+-- parent's alpha, so the game draws none of it, as the renderer the settings effect checker reads drops it
+-- (settings_effect_lib.lua), here for the aura containers ObserveAuras reads.
 local function Faded(object)
 	while object do
 		if rawget(object, "_alpha") == 0 then return true end
@@ -967,19 +967,17 @@ function U.ObserveAuras(env)
 	return lines
 end
 
--- EffectJudge(Effect, results, spec) judges spec with EffectBoot, read as the game draws it (the checker's resolved
--- reading: anchors with the game's defaults, the alpha a frame ends with, nothing at alpha 0, sizes its anchors fix and
--- empty frames left out), adds a problem for an anchoring call the game blocks in lockdown, and keeps only the verdicts
+-- EffectJudge(Effect, results, spec) judges spec with EffectBoot, adds a problem for an anchoring call the game blocks in lockdown, and keeps only the verdicts
 -- in results, so a long sweep holds one load in memory at a time. With spec.exact it judges through Effect.Exact, so
 -- each row the context hides must also change nothing on screen, and each of spec.hidden, judged among spec.keys, must
 -- hide there.
 function U.EffectJudge(Effect, results, spec)
 	local boot, main = spec.boot or U.EffectBoot, nil
-	spec.boot, spec.resolved = function(saved)
+	spec.boot = function(saved)
 		local env, K = boot(saved)
 		main = main or env
 		return env, K
-	end, true
+	end
 	local judged = spec.exact and Effect.Exact(spec) or { Effect.Judge(spec) }
 	local problems = judged[1].problems
 	local first = main._blockedAnchors[1]

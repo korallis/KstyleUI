@@ -183,7 +183,7 @@ for _, style in ipairs({ "medallions", "frames" }) do
 			keys[key] = true
 		end
 		results[#results + 1] = Effect.Judge({
-			module = MODULE, resolved = true, label = "Fonts by role under " .. style .. ", " .. scene[1], boot = scene[3], show = scene[4],
+			module = MODULE, label = "Fonts by role under " .. style .. ", " .. scene[1], boot = scene[3], show = scene[4],
 			profile = { HudStyle = { style = style } }, control = scene.control or "fontScale", observe = scene.observe,
 			match = function(key) return family[key] end, values = Pick,
 		})

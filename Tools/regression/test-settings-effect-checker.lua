@@ -1,12 +1,11 @@
--- test-settings-effect-checker.lua: the settings checker, reading a load as the game draws it, reads an emptied holder (its ID, anchors, stacking, clipping and flags kept) and a chain of them as the nothing the game draws, and still sees a holder that shows a texture, or has a child that draws, by a texture or by its own state as a cooldown does; a cooldown's countdown reads as unseen while the cooldown hides its numbers; its report keeps the state at the end of a long line; an alpha set back to 1 and a text width set back to 0 read as never set, while other values still read; and Judge, in both reads, calls a row dead when it changes only a font string that holds no text a holder that draws nothing, the countdown of a cooldown that does not run or hides its numbers, a piece at alpha 0 itself or through its frame, a frame or texture with no anchor or what is placed on it, a piece a clipping ancestor cuts off, a piece at secret alpha 0, a mask on its own, a button whose only change is its state, a mask over a hidden or transparent texture, a holder whose only texture is transparent, an idle cooldown's own state, an empty named frame, an empty frame that only holds an animation, a texture or text whose colour, vertex or text alpha is 0, a texture sized 0 x 0, a texture whose file was cleared, a status bar the addon made with no bar texture or at its minimum, or any fill state of a bar whose fill does not draw (its timer included); a status bar reads as the renderer draws it (its fill's share, drawn rect, radial sector and colour, and a piece hung on the fill's edge); and certifies the same rows once they draw.
+-- test-settings-effect-checker.lua: the settings checker reads a load as the renderer draws it (Tools/render/scene.lua), so it sees a texture, text, fill, swipe, edit box text or mask only where the renderer draws it, at the env's one clock, with secrets revealed: an emptied holder, an unplaced or clipped piece, a piece at alpha 0 through its parents or an animation that holds it there, an alpha an animation overrides, a cooldown that is idle or has its swipe, edge and numbers off, hidden countdown numbers, a fill with no share or a closed radial sector, a cleared or zero-sized texture, text with no colour alpha and a button's state alone change nothing it reads, and Judge calls a row dead that changes only those; while anything that draws (a texture, its alpha, a moved piece, a running fill, a visible swipe, a pushed texture) reads as changed, and Judge certifies those rows.
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local W = dofile("Tools/regression/widget_env.lua")
 
--- Drawn(dress) -> the resolved snapshot of a load with one box on screen and, when dress is given, an unnamed holder
+-- Drawn(dress) -> the snapshot of a load with one box on screen and, when dress is given, an unnamed holder
 -- over it that dress(env, holder) fills.
 local function Drawn(dress)
 	local env, K = W.New({ setup = function(e) e.SetCallLog(false) end })
-	Effect.Resolve(env)
 	local box = env.CreateFrame("Frame", nil, K.Scale.Root())
 	box:SetSize(100, 100)
 	box:SetPoint("CENTER")
@@ -70,14 +69,14 @@ for _, case in ipairs(CASES) do
 		problems[#problems + 1] = label .. (draws and ": reads as nothing" or ": reads as drawn: " .. table.concat(lines, "; "))
 	end
 end
--- A report names what a line draws even when its anchors make it long: the cooldown's state ends its line.
+-- A report names what a line draws even when its fields make it long: the item's kind stays in the clipped line.
 local cooldown
 for _, case in ipairs(CASES) do
 	if case[1]:find("cooldown", 1, true) then cooldown = case end
 end
 assert(cooldown, "the cooldown case is gone")
 local report = table.concat((Effect.Mismatch(Drawn(cooldown[3]), bare, 99)), "\n")
-if not report:find("Cooldown=(", 1, true) then
+if not report:find('kind="swipe"', 1, true) then
 	problems[#problems + 1] = "a long line's report leaves out the state that draws: " .. report
 end
 
@@ -219,7 +218,8 @@ local function Masked(shown, path)
 	end
 end
 -- Inked(alpha, size) dresses a holder with a text in a font of size whose text colour alpha is alpha; Sized(width) one
--- with a white texture width wide; Unfilled(size) one with a texture given no file, size wide, which the engine may
+-- with a white texture width wide; "secret <n>" for either gives a secret n, which the renderer reveals and draws as n,
+-- as the game draws a secret it hides from Lua; Unfilled(size) one with a texture given no file, size wide, which the engine may
 -- fill with no Lua call (a portrait, an aura icon), and Cleared(size) one whose file was cleared.
 local function Inked(alpha, size)
 	return function(env, holder)
@@ -227,14 +227,14 @@ local function Inked(alpha, size)
 		text:SetPoint("CENTER", holder, "CENTER")
 		text:SetFont("Fonts\\FRIZQT__.TTF", size, "")
 		text:SetText("Ink")
-		text:SetTextColor(1, 1, 1, alpha == "secret" and env.Secret(0) or alpha)
+		text:SetTextColor(1, 1, 1, type(alpha) == "string" and env.Secret(tonumber(alpha:match("%d+"))) or alpha)
 	end
 end
 local function Sized(width)
 	return function(env, holder)
 		local texture = holder:CreateTexture(nil, "ARTWORK")
 		texture:SetPoint("CENTER", holder, "CENTER")
-		texture:SetSize(width == "secret" and env.Secret(10) or width, 10)
+		texture:SetSize(type(width) == "string" and env.Secret(tonumber(width:match("%d+"))) or width, 10)
 		texture:SetColorTexture(1, 1, 1, 1)
 	end
 end
@@ -254,7 +254,7 @@ local function Cleared(size)
 	end
 end
 -- Bar(value, width) dresses a holder with a status bar the addon made, with a bar texture, a range of 0 to 1 and value
--- ("secret" for a secret 0), width wide: its fill draws while the value is above the minimum.
+-- ("secret <n>" for a secret n, drawn as n), width wide: its fill draws while the value is above the minimum.
 local function Bar(value, width)
 	return function(env, holder)
 		local bar = env.CreateFrame("StatusBar", nil, holder)
@@ -262,7 +262,7 @@ local function Bar(value, width)
 		bar:SetSize(width, 6)
 		bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
 		bar:SetMinMaxValues(0, 1)
-		bar:SetValue(value == "secret" and env.Secret(0) or value)
+		bar:SetValue(type(value) == "string" and env.Secret(tonumber(value:match("[%d.]+"))) or value)
 	end
 end
 -- Faded(value, alpha, width, backed) dresses a holder with a status bar the addon made, width wide, holding value of 0
@@ -325,11 +325,14 @@ local PAIRS = {
 	{ "a half-full bar with an opaque fill, resized", Faded(0.5, 1, 40), Faded(0.5, 1, 20), true },
 	{ "a status bar at its minimum, resized", Bar(0, 40), Bar(0, 20), false },
 	{ "a status bar above its minimum, resized", Bar(0.5, 40), Bar(0.5, 20), true },
-	{ "a status bar of secret value, resized", Bar("secret", 40), Bar("secret", 20), true },
-	{ "a text whose colour alpha is secret, in a larger font", Inked("secret", 20), Inked("secret", 12), true },
+	{ "a status bar of secret value 0.5, resized", Bar("secret 0.5", 40), Bar("secret 0.5", 20), true },
+	{ "a status bar of secret value 0, resized", Bar("secret 0", 40), Bar("secret 0", 20), false },
+	{ "a text whose colour alpha is a secret 1, in a larger font", Inked("secret 1", 20), Inked("secret 1", 12), true },
+	{ "a text whose colour alpha is a secret 0, in a larger font", Inked("secret 0", 20), Inked("secret 0", 12), false },
 	{ "a text whose colour alpha is 0, in a larger font", Inked(0, 20), Inked(0, 12), false },
 	{ "a 0-wide texture against one 10 wide", Sized(0), Sized(10), true },
-	{ "a texture of secret width, its height alone changed", Sized("secret"), Sized(10), true },
+	{ "a texture of secret width 10 against one 10 wide", Sized("secret 10"), Sized(10), false },
+	{ "a texture of secret width 20 against one 10 wide", Sized("secret 20"), Sized(10), true },
 	{ "a texture never given a file, resized", Unfilled(20), Unfilled(10), true },
 	{ "a texture whose file was cleared, resized", Cleared(20), Cleared(10), false },
 	{ "a texture with no anchor, recoloured", Stray(0.5), Stray(1), false },
@@ -360,7 +363,7 @@ for _, pair in ipairs(PAIRS) do
 		problems[#problems + 1] = label .. (differs and ": reads as never set" or ": reads unlike one never set: " .. table.concat(lines, "; "))
 	end
 end
--- Judge, in both reads, must call a row dead when all it changes is a font string that holds no text or a holder that
+-- Judge must call a row dead when all it changes is a font string that holds no text or a holder that
 -- draws nothing, and certify the same rows once the label holds text and the holder shows a texture. The tint control
 -- recolours a box the player sees, so each judgement reaches the screen.
 local PROBE = "EffectProbe"
@@ -545,11 +548,10 @@ local PROBE_KEYS = { "blankSize", "holderOffset", "countdownSize", "fadedSize", 
 	"looseText", "strayTint", "quietSize", "glassOffset", "veilMask", "swipeTint", "plaqueOffset", "pulseOffset", "clearTint",
 	"vertexTint", "inkSize", "flatTint", "bareSize", "barlessSize", "drainedSize" }
 local judged = 0
-for _, resolved in ipairs({ false, true }) do
+do
 	for _, filled in ipairs({ false, true }) do
-		local label = (filled and "filled" or "empty") .. " probe, resolved=" .. tostring(resolved)
-		local result = Effect.Judge({ module = PROBE, label = label, boot = Probe(filled), resolved = resolved or nil,
-			control = "tint", keys = PROBE_KEYS })
+		local label = (filled and "filled" or "empty") .. " probe"
+		local result = Effect.Judge({ module = PROBE, label = label, boot = Probe(filled), control = "tint", keys = PROBE_KEYS })
 		judged = judged + 1
 		if not (result.control and result.control.acts) then
 			problems[#problems + 1] = label .. ": the visible tint control does not act"
@@ -623,7 +625,7 @@ local function SecretValue(alpha)
 end
 local function SecretRadial(env, bar)
 	Radial(1, 0.05)(env, bar)
-	bar:SetValue(env.Secret(0))
+	bar:SetValue(env.Secret(0.25))
 end
 local function Rgb(alpha) return function(bar) bar:SetStatusBarColor(0.5, 1, 1, alpha) end end
 local BARS = {
@@ -647,12 +649,11 @@ local BARS = {
 	{ "a bar whose fill a playing alpha animation holds at 0, its value changed", 10, HeldFill(0), Longer, false },
 	{ "a bar whose fill a playing alpha animation holds at 1, its value changed", 10, HeldFill(1), Longer, true },
 }
-for _, resolved in ipairs({ false, true }) do
+do
 	for _, case in ipairs(BARS) do
 		local label, clock, dress, write, differs = case[1], case[2], case[3], case[4], case[5]
 		local env = W.New({ setup = function(e) e.SetCallLog(false) end })
 		Clocked(env, clock)
-		if resolved then Effect.Resolve(env) end
 		local bar = env.CreateFrame("StatusBar", nil, env.UIParent)
 		bar:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 20, -20)
 		bar:SetSize(100, 8)
@@ -665,7 +666,7 @@ for _, resolved in ipairs({ false, true }) do
 		local lines, count = Effect.Mismatch(before, Effect.Snapshot(env))
 		if count > 0 then seen = seen + 1 end
 		if (count > 0) ~= differs then
-			problems[#problems + 1] = label .. ", resolved=" .. tostring(resolved)
+			problems[#problems + 1] = label
 				.. (differs and ": reads as unchanged" or ": reads as changed: " .. table.concat(lines, "; "))
 		end
 	end
@@ -827,11 +828,10 @@ local FOLDS = {
 	{ "a button with no pushed art, its texture recoloured", Pressed(false), function(button) Retint(button.normal) end, true },
 	{ "a button whose pushed art is another texture, NORMAL to PUSHED", Pressed(true), PushTo, true },
 }
-for _, resolved in ipairs({ false, true }) do
+do
 	for _, case in ipairs(FOLDS) do
 		local label, build, write, differs = case[1], case[2], case[3], case[4]
 		local env, K = W.New({ setup = function(e) e.SetCallLog(false) end })
-		if resolved then Effect.Resolve(env) end
 		local box = env.CreateFrame("Frame", nil, K.Scale.Root())
 		box:SetSize(100, 100)
 		box:SetPoint("CENTER")
@@ -845,7 +845,7 @@ for _, resolved in ipairs({ false, true }) do
 		local lines, count = Effect.Mismatch(before, Effect.Snapshot(env))
 		if count > 0 then seen = seen + 1 end
 		if (count > 0) ~= differs then
-			problems[#problems + 1] = label .. ", resolved=" .. tostring(resolved)
+			problems[#problems + 1] = label
 				.. (differs and ": reads as unchanged" or ": reads as changed: " .. table.concat(lines, "; "))
 		end
 	end

@@ -421,7 +421,7 @@ local function Fill(label, style, bags, spec)
 	for key, value in pairs(bags) do settings[key] = value end
 	spec.module, spec.label, spec.show = MODULE, "Bags under " .. style .. ", " .. label, spec.show or Open
 	spec.boot = spec.visits and VisitBoot or Boot
-	spec.profile, spec.values, spec.resolved = { HudStyle = { style = style }, Bags = settings }, Values, true
+	spec.profile, spec.values = { HudStyle = { style = style }, Bags = settings }, Values
 	spec.control = spec.control or "slotSize"
 	return spec
 end

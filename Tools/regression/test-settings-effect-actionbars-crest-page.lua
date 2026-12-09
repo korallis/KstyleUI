@@ -46,7 +46,7 @@ end
 -- and 2 in the slab stays listed: the layout still places the XP strip by it (test-layout-crest-unflanked.lua). The Crest page has no
 -- row that acts here, so each of its rows is written on that same load, as Inert writes its own module's rows.
 local off = Effect.Inert({
-	module = "ActionBars", resolved = true, label = "Medallions, bars 1 and 2 off", boot = Boot, control = "quietSockets",
+	module = "ActionBars", label = "Medallions, bars 1 and 2 off", boot = Boot, control = "quietSockets",
 	profile = Medallions({ editBar = "bar1", bar1 = { enabled = false }, bar2 = { enabled = false }, bar4 = { showEmpty = true } }),
 	keys = { "crest" },
 })
@@ -91,7 +91,7 @@ off.env, off.K = nil, nil
 -- Show the crest and Centrepiece size are not judged here: both already draw differently after a reload than live,
 -- joined or apart, which this page's rule does not change.
 local alone = Effect.Judge({
-	module = "Crest", resolved = true, label = "Medallions, bar 1 alone", boot = Boot, control = "rail",
+	module = "Crest", label = "Medallions, bar 1 alone", boot = Boot, control = "rail",
 	profile = Medallions({ editBar = "bar1", bar2 = { enabled = false } }), keys = {},
 })
 local aloneK = alone.K
@@ -132,7 +132,6 @@ local function Open(style, page)
 		env.RunTimers()
 	end
 	Settle()
-	Effect.Resolve(env)
 	local view = { K = K, env = env, Settle = Settle }
 	function view.Drawn(module, key)
 		for _, item in ipairs(window.State().items) do

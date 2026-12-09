@@ -8,7 +8,7 @@ local KEYS = { "slab", "extraBarsLayout", "bar1.placement.count.anchor", "bar1.p
 local results = {}
 for _, style in ipairs({ "medallions", "frames" }) do
 	results[#results + 1] = Effect.Judge({
-		module = MODULE, resolved = true, label = "Bar layout under " .. style, boot = Text.Boot, show = Text.Show,
+		module = MODULE, label = "Bar layout under " .. style, boot = Text.Boot, show = Text.Show,
 		profile = { HudStyle = { style = style } }, control = "text.count.font", keys = KEYS,
 	})
 end

@@ -14,6 +14,8 @@
 --   time       the clock for timer bars and cooldowns (default env._time or env.GetTime())
 --   paths      a function(path) -> local file path, for textures and fonts (default Scene.ResolvePath)
 --   iconDirs   folders searched for <fileID>.png, in order
+--   read       true for a read of the load as it stands, such as the settings checker's: no ornament restyle and no
+--              material painting, the two render aids that run addon code
 
 local Scene = {}
 
@@ -1153,6 +1155,10 @@ end
 -- remaining and total, are understood.
 function Scene.CooldownFraction(env, cooldown, now)
 	now = now or env._time or (type(env.GetTime) == "function" and env.GetTime()) or 0
+	-- The stub marks a cooldown cleared since it last started (_lastCooldown false), call log or not.
+	if rawget(cooldown, "_lastCooldown") == false then
+		return nil
+	end
 	-- The stub keeps every setter's last arguments; the latest call decides, and Clear wins when it came last.
 	local calls = cooldown._calls or {}
 	for i = #calls, 1, -1 do
@@ -1194,6 +1200,48 @@ end
 -- Walk ------------------------------------------------------------------------------------------------
 
 local DRAW = setmetatable({}, { __mode = "k" })
+
+-- Blank(item) -> true for an item Scene.Build returns that the page (Tools/render/render.js) draws nothing of: a rect
+-- with no area, a radial fill whose offsets and share sweep no turn (drawItem, the radial sweep), and text in a colour
+-- with no alpha.
+function Scene.Blank(item)
+	local rect = item.rect
+	if rect and (rect[3] <= 0 or rect[4] <= 0) then
+		return true
+	end
+	local r = item.radial
+	if r and max(0, 1 - r.start - r.finish) * max(0, min(1, r.fraction)) <= 0 then
+		return true
+	end
+	return item.kind == "text" and type(item.color) == "table" and item.color[4] == 0
+end
+
+-- SwipeParts(item) -> what the page draws of a swipe item (Tools/render/render.js drawSwipe): its sector, in its colour,
+-- texture and direction, only while the swipe draws; its edge, at the hand the share sets, only while the share is
+-- between 0 and 1; its countdown numbers in their font; and its alpha and rect. The seconds left draw nothing of
+-- themselves: the countdown text carries them.
+function Scene.SwipeParts(item)
+	local out = { kind = item.kind, rect = item.rect, alpha = item.alpha }
+	if item.drawSwipe ~= false then
+		out.fraction, out.reverse, out.color, out.path = item.fraction, item.reverse, item.color, item.path or item.file
+	end
+	if item.edge and item.fraction > 0 and item.fraction < 1 then
+		out.fraction, out.edge, out.edgeScale, out.edgeFile = item.fraction, item.edge, item.edgeScale, item.edgeFile
+	end
+	if item.countdown then
+		out.countdown, out.font = item.countdown, item.font
+	end
+	return out
+end
+
+-- DrawOrder(item) -> strata, level, layer, sublevel: where Scene.Build put an item it returned in the draw order, before
+-- the order the objects were made in breaks ties (sortKey).
+function Scene.DrawOrder(item)
+	local order = DRAW[item]
+	if order then
+		return order[1], order[2], order[3], order[4]
+	end
+end
 
 local function sortKey(a, b)
 	if a.strata ~= b.strata then
@@ -1397,7 +1445,7 @@ end
 local function restyleOrnaments(env, opts)
 	local handles = env._ornamentHandles
 	local K = env._addons and env._addons.KstyleUI
-	if opts._ornamentPass or not handles or #handles == 0 or not K or K.Widgets.Setting("ornaments") == "Off" then
+	if opts._ornamentPass or opts.read or not handles or #handles == 0 or not K or K.Widgets.Setting("ornaments") == "Off" then
 		return
 	end
 	opts._ornamentPass = true
@@ -1956,7 +2004,9 @@ function Scene.Build(env, opts)
 		end
 	end
 
-	paintMaterials(env, solver)
+	if not opts.read then
+		paintMaterials(env, solver)
+	end
 	for _, frame in ipairs(env._frames) do
 		adopt(kidsOf, frame)
 		for _, region in ipairs(frame._regions or {}) do

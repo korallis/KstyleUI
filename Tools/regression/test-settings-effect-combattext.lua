@@ -146,7 +146,7 @@ for _, scene in ipairs(CLEAR) do
 	for _, result in ipairs(Effect.Exact({
 		module = MODULE, label = "Combat text under " .. style .. ", " .. place, boot = Booter(unitFrames), show = Show, observe = Observe,
 		profile = { HudStyle = { style = style }, CombatText = text },
-		control = "healColor", keys = { "clearLanes", "clearLanesFrames" }, resolved = true,
+		control = "healColor", keys = { "clearLanes", "clearLanesFrames" },
 	})) do
 		results[#results + 1] = result
 		for _, verdict in ipairs(result.rows) do
