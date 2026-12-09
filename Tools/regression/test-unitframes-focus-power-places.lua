@@ -164,6 +164,16 @@ do
 	Check(g.markedLanes and g.markedBare and not g.powerBare, f.name .. " 120 by 30 with a raid marker: the marked row drops the sign and the unmarked keeps it")
 	Check(before == "66%" and narrow == "66", f.name .. " with a raid marker, narrowed from 160 to 120 with no power event: the number reads " .. tostring(before)
 		.. " then " .. tostring(narrow) .. ", not 66% then 66 as the marked row drops its sign")
+	b.env._units.focus.marker = nil
+	b.env.FireEvent("RAID_TARGET_UPDATE")
+	b.env.RunTimers()
+	local cleared = U.Shown(b.env, b.view.powerText)
+	b.env._units.focus.marker = 5
+	b.env.FireEvent("RAID_TARGET_UPDATE")
+	b.env.RunTimers()
+	local marked = U.Shown(b.env, b.view.powerText)
+	Check(cleared == "66%" and marked == "66", f.name .. " 120 by 30, the raid marker cleared then set with no power event: the number reads " .. tostring(cleared)
+		.. " then " .. tostring(marked) .. ", not 66% in the unmarked row then 66 in the marked one")
 	b.K.Layout.Set("unitframes.focus", "width", 160)
 	b.env.RunTimers()
 	local widened = U.Shown(b.env, b.view.powerText)

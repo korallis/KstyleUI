@@ -191,6 +191,22 @@ local function Judge(b, nameOff, whole, clear, marked)
 	if not Shows(number) then
 		faults[#faults + 1] = string.format("%q's box is %.2f, too narrow for its first character and an ellipsis", number.text, number.box)
 	end
+	-- The number shows the sign the layout picked for the row it draws in, whatever came before it (review r8: a raid
+	-- marker set or cleared with no power event), and a percentage keeps its sign only in a box that holds 100%.
+	local format, pixel = b.K.Options.Read("UnitFrames", "focus.powerText"), b.K.Widgets.Border(view.parent)
+	local widest = L.WIDEST[format]
+	if widest and widest[1] ~= widest[2] and b.K.Options.Read("UnitFrames", "focus.powerPercentSign") then
+		local g, bare = view.geometry, view.geometry.powerBare == true
+		if g.markedLanes and view.markerCut then bare = g.markedBare == true end
+		local signed = number.text:find("%", 1, true) ~= nil
+		if signed == bare then
+			faults[#faults + 1] = string.format("%q shows %s where its row %s", number.text, signed and "a sign" or "no sign", bare and "drops it" or "keeps it")
+		end
+		local need = D.TextWidth(widest[1], number.path, number.size) * number.k
+		if signed and PERCENT[format] and number.box + pixel < need then
+			faults[#faults + 1] = string.format("%q keeps its sign in a box of %.2f, under the %.2f %s needs", number.text, number.box, need, widest[1])
+		end
+	end
 	-- A casting focus's spell name may meet the number only where no height inside the frame clears it and the frame's
 	-- own texts, and then the number keeps clear of those (review r4: a slab too short for every text at its size).
 	local own, all = {}, {}
@@ -209,7 +225,6 @@ local function Judge(b, nameOff, whole, clear, marked)
 				number.x0, number.x1, other[1], run.text, run.x0, run.x1)
 		end
 	end
-	local format = b.K.Options.Read("UnitFrames", "focus.powerText")
 	if PERCENT[format] or whole then
 		if not Whole(number) then
 			faults[#faults + 1] = string.format("%q needs %.3f, its box is %.3f%s", number.text, number.need, number.box,
@@ -236,7 +251,7 @@ local function Judge(b, nameOff, whole, clear, marked)
 	-- free run of its row holds what it must show (a percentage whole; a wider format its first character and an
 	-- ellipsis, as it otherwise stops at the edge for the client to shorten), and then only on the side away from the
 	-- name and its level; or where it rides a detached bar the player made wider than the frame, inside that bar.
-	local width, pixel = fr.right - fr.left, b.K.Widgets.Border(view.parent)
+	local width = fr.right - fr.left
 	if number.x0 < -pixel or number.x1 > width + pixel then
 		local name = Run(env, view.name, frame)
 		local level = view.slabLevel and Run(env, view.slabLevel, frame)
@@ -419,8 +434,15 @@ local CASES = {
 	{ id = "M6-4b", form = 7, w = 120, h = 30, setup = Fixed, unit = { name = "Willowbrook" }, marker = 5, marked = true,
 		what = "as M6-4, the marker set once the number is drawn: the number drops its sign with it",
 		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.healthText", "none" }, { "focus.fonts.name.size", 24 }, { "focus.fonts.power.size", 20 } } },
+	{ id = "R8-2", form = 7, w = 120, h = 30, unit = { name = "Din", marker = 5 }, unmark = true, marked = true,
+		what = "the default raid marker, health text off, name font 24, power font 20, the marker cleared once the number is drawn: the number takes its sign back with the unmarked row",
+		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.healthText", "none" }, { "focus.fonts.name.size", 24 }, { "focus.fonts.power.size", 20 } } },
+	{ id = "R8-2b", form = 7, w = 120, h = 30, unit = { name = "Din" }, marker = 5, marked = true,
+		what = "as R8-2, the marker set once the number is drawn: the number drops its sign with the marked row",
+		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.healthText", "none" }, { "focus.fonts.name.size", 24 }, { "focus.fonts.power.size", 20 } } },
 	{ id = "R6-1b", form = 1, w = 120, h = 30, setup = Sized(1, 1.3), what = "name, level, health text and cast bar off, name font 32, Automatic: the number's row below the frame",
 		writes = { { "focus.fonts.name.size", 32 }, { "focus.name", false }, { "focus.level", false }, { "focus.healthText", "none" }, { "focus.castbar", false } } },
+	{ id = "S8-1", form = 1, w = 120, h = 46, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.6, 1.30)(b); return undo end, unit = { name = "Morwenna", power = 4400, powerMax = 4400 }, what = "a fitted slab 120 by 46 at interface size 0.6 and text size 1.3, level font 6 drawn at the text floor: the inline level keeps the column it draws in", writes = { { "focus.powerText", "currentMax" }, { "focus.fonts.name.size", 20 }, { "focus.fonts.health.size", 32 }, { "focus.fonts.power.size", 20 }, { "focus.fonts.level.size", 6 }, { "focus.name", true }, { "focus.level", true }, { "focus.healthText", "both" }, { "focus.castbar", false }, { "focus.powerAbove", false }, { "singleSlabLevel", false }, { "focus.powerTextAlign", "CENTER" } } },
 	{ id = "S7-1", form = 2, w = 100, h = 60, font = "PTSerifRegular", setup = function(b) local undo = Sized(1.0, 1.15)(b); return undo end, unit = { name = "Morwenna", power = 10200, powerMax = 10200 }, what = "an unfitted slab 100 by 60 at text size 1.15, name font 32: the name re-bound to the room the number leaves", writes = { { "focus.powerText", "auto" }, { "focus.fonts.name.size", 32 }, { "focus.fonts.health.size", 6 }, { "focus.fonts.power.size", 12 }, { "focus.fonts.level.size", 12 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "currentMax" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" } } },
 	{ id = "S8-1", form = 4, w = 120, h = 70, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.8, 1.30)(b); return undo end, unit = { name = "Willowbrook", power = 10200, powerMax = 10200 }, what = "a compact plate 120 by 70 with its portrait, Both at PT Serif 16 and text size 1.3: across the bar where the health text gives way", writes = { { "focus.powerText", "both" }, { "focus.fonts.name.size", 28 }, { "focus.fonts.health.size", 28 }, { "focus.fonts.power.size", 16 }, { "focus.fonts.level.size", 9 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "both" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" }, { "focus.portrait", true }, { "focus.portraitSide", "LEFT" } } },
 	{ id = "R7-1", form = 7, w = 120, h = 30, setup = Fixed, font = "PTSerifRegular", unit = { name = "Willowbrook", marker = 5 }, marked = true,
@@ -470,7 +492,29 @@ local function Refill(b, pool)
 	b.env.RunTimers()
 end
 
--- One case at one height: the name's showing with the Power bar off, then the contract with it on, at each pool.
+-- The case's history at one height: its unit's raid marker settled, then laid out at its width, or at the width it
+-- names and resized with no power event; then its raid marker set, or cleared, with no power event.
+local function Arrive(b, c, h)
+	local env = b.env
+	env._units.focus.marker = c.unit and c.unit.marker
+	env.FireEvent("RAID_TARGET_UPDATE")
+	env.RunTimers()
+	if c.from then
+		Lay(b, c.from, h)
+		b.K.Layout.Set("unitframes.focus", "width", c.w)
+		env.RunTimers()
+	else
+		Lay(b, c.w, h)
+	end
+	if c.marker or c.unmark then
+		env._units.focus.marker = c.marker
+		env.FireEvent("RAID_TARGET_UPDATE")
+		env.RunTimers()
+	end
+end
+
+-- One case at one height: the name's showing with the Power bar off, then the contract with it on, over the same
+-- history, at each pool.
 local function Check(b, c, h)
 	local env, faults = b.env, {}
 	U.SetUnit(env, "focus", Mage(c.unit))
@@ -482,21 +526,10 @@ local function Check(b, c, h)
 	local undo = Set(b, writes)
 	local teardown = c.setup and c.setup(b)
 	Write(b, "focus.power", false)
-	Lay(b, c.w, h)
+	Arrive(b, c, h)
 	local nameOff = Shows(Run(env, b.view.name, b.view.button))
 	Write(b, "focus.power", true)
-	if c.from then
-		Lay(b, c.from, h)
-		b.K.Layout.Set("unitframes.focus", "width", c.w)
-		env.RunTimers()
-	else
-		Lay(b, c.w, h)
-	end
-	if c.marker then
-		env._units.focus.marker = c.marker
-		env.FireEvent("RAID_TARGET_UPDATE")
-		env.RunTimers()
-	end
+	Arrive(b, c, h)
 	for _, pool in ipairs(c.pools or { false }) do
 		if pool then Refill(b, pool) end
 		for _, fault in ipairs(Judge(b, nameOff, c.whole, c.clear, c.marked)) do
