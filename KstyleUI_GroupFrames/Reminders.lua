@@ -23,9 +23,17 @@ local BUFFS = {
 local ROLE_BLESSING = { TANK = "tankBlessing", HEALER = "healerBlessing" }
 local FILTER = "HELPFUL"
 local MANA = 0
+local OWNER, RESTRICTION = Settings.MODULE .. ":reminders", "ADDON_RESTRICTION_STATE_CHANGED"
 
 local known
 local hasTank
+local frozen, watching = false, false
+local OnRestriction
+
+local function Frozen()
+	frozen = frozen or Auras.AurasSecret()
+	return frozen
+end
 
 local function KnownRank(book, buff)
 	for _, ranks in ipairs(buff.spells) do
@@ -109,7 +117,7 @@ end
 
 local function Missing(f)
 	local cfg = Settings.current.reminders
-	if cfg.place == "NONE" or f.sample or not f.unit or f.status or Auras.AurasSecret() then return nil end
+	if cfg.place == "NONE" or f.sample or not f.unit or f.status or Frozen() then return nil end
 	local role = Role(f.unit)
 	for _, entry in ipairs(Known()) do
 		if (entry.buff.blessing or cfg[entry.buff.key]) and Wanted(entry.buff, f.unit, role, cfg) then
@@ -132,11 +140,23 @@ end
 Unit.extra[#Unit.extra + 1] = Show
 Unit.OnStatus = Show
 Unit.HANDLERS.UNIT_AURA = function(f, _, info)
-	if not Auras.AurasSecret() and type(info) == "table" and info.isFullUpdate == false and not info.addedAuras and not info.removedAuraInstanceIDs then return end
+	if not Frozen() and type(info) == "table" and info.isFullUpdate == false and not info.addedAuras and not info.removedAuraInstanceIDs then return end
 	Show(f)
 end
 
+local function Watch()
+	local on = Frames.Active() and Settings.current.reminders.place ~= "NONE"
+	if on == watching then return end
+	watching, frozen = on, false
+	if on then
+		K.Events.Register(OWNER, RESTRICTION, OnRestriction)
+	else
+		K.Events.Unregister(OWNER, RESTRICTION)
+	end
+end
+
 local function Listen(f, on)
+	Watch()
 	if on and f.unit and Unit.running and not f.sample then
 		f:RegisterUnitEvent("UNIT_AURA", f.unit)
 	elseif f.reminder then
@@ -199,6 +219,20 @@ local function All()
 	Unit.ForEach(Show)
 end
 Reminders.Refresh = All
+
+local function Thaw()
+	frozen = Auras.AurasSecret()
+	All()
+end
+
+OnRestriction = function(_, _, state)
+	local states = Enum and Enum.AddOnRestrictionState
+	if states and Plain(state, "number") == states.Activating and C_Timer and C_Timer.After then
+		C_Timer.After(0, Thaw)
+		return
+	end
+	Thaw()
+end
 
 local events = Frames.events
 for _, event in ipairs({ "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ROLES_ASSIGNED" }) do

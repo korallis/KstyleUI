@@ -71,7 +71,9 @@ do
 	env._aurasSecret = false
 	env.SetCombat(false)
 	env.FireEvent("PLAYER_REGEN_ENABLED")
-	assert(shown(player), "readable again when combat ends")
+	assert(not shown(player), "combat ending alone does not resume aura reads")
+	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 0, 0)
+	assert(shown(player), "readable again once the game lifts the combat restriction")
 	env._known[467] = nil
 	env.FireEvent("SPELLS_CHANGED")
 	assert(not shown(player), "a buff you no longer know never shows")
