@@ -67,13 +67,14 @@ local ROUNDS = {
 }
 for _, unit in ipairs(FRAME_UNITS) do ROUNDS[#ROUNDS + 1] = { { unit, "WOUND", "", 400, 1 } } end
 
--- Show(env) plays the hits a player takes in rounds: each round starts from an empty screen and is kept before the next,
--- so a per-frame cap never pushes one kind of number off screen before the snapshot sees it. The rounds are your hits,
--- your heals and a dodge, a power gain and entering combat, a burst past any cap, then one hit on every frame.
+-- Show(env) plays the hits a player takes in rounds: each round starts from an empty screen and a fresh pool (CT.Fresh),
+-- and is kept before the next, so a per-frame cap never pushes one kind of number off screen before the snapshot sees
+-- it. The rounds are your hits, your heals and a dodge, a power gain and entering combat, a burst past any cap, then one
+-- hit on every frame.
 local function Show(env)
 	local ns = modules[env]
 	for round, hits in ipairs(ROUNDS) do
-		for _, pool in ipairs({ ns.Module.pool, ns.Module.framePool }) do pool:ReleaseAll() end
+		CT.Fresh(env, ns)
 		env._now = env._now + 10
 		env.RunTimers()
 		ns.Module.fieldEmitter.lane = 0

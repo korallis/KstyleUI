@@ -152,6 +152,19 @@ function CT.Hit(env, unit, event, flag, amount, school)
 	env.FireEvent("UNIT_COMBAT", unit, event, flag or "", amount, school or 1)
 end
 
+-- Fresh(env, ns) releases every number and hands the next ones out in the order a fresh pool makes them, the first frame
+-- made first. The pool (KstyleUI_CombatText/Pool.lua) takes the last free number, so which frame a number gets, and
+-- which of two overlapping numbers draws on top, would otherwise follow the pool's history; a look that starts here
+-- shows only what a write changed.
+function CT.Fresh(env, ns)
+	local made = {}
+	for i, frame in ipairs(env._frames) do made[frame] = i end
+	for _, pool in ipairs({ ns.Module.pool, ns.Module.framePool }) do
+		pool:ReleaseAll()
+		table.sort(pool.free, function(a, b) return made[a.frame] > made[b.frame] end)
+	end
+end
+
 -- Shown(ns) -> the numbers on screen: the player's field first, then the frames', each oldest first.
 function CT.Shown(ns)
 	local out = {}

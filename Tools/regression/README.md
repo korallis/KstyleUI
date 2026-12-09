@@ -401,6 +401,8 @@ A read keeps only what the page paints, decided once in `scene.lua` and shared b
 
 A line also carries the item's place in the draw order (`Scene.DrawOrder`), the items of the same draw key it overlaps and is drawn over, and the animations playing on its object and parents. So two overlapping pieces swapping places on top read as a change, while the order unrelated pieces were made in does not. A button's state, the mouse, an attribute, a cooldown with nothing on, or an alpha an animation overrides counts only through what the renderer then paints, or through a behaviour check (`observe`).
 
+A look's own transient state is not a change: a pool's history (which pooled frame a number gets, as `CT.Fresh` in `combattext_env.lua` resets before each look) and a restarted animation read alike.
+
 Each snapshot reads at one time, the env's clock (`GetTime()`, else the stub's `_time`, else its `_now`). A fixture that moves the clock moves it for everything, as `Clocked` in `test-settings-effect-checker.lua` does: it shifts `_now` and the start of every playing animation group together. The renderer reveals a secret value the stub holds and paints it as that value, as the game paints a secret it hides from Lua.
 
 ### Limits
