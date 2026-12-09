@@ -249,6 +249,9 @@ local function apart(a, sa, b, sb)
 	local b1, b2 = glyphs(b, sb)
 	return a2 <= b1 + 1e-6 or b2 <= a1 + 1e-6
 end
+-- The layout keeps a number's centre this far inside the frame's top and bottom edges (Geometry's SNAP_SLACK at one
+-- unit a pixel): snapping the box's top and height may otherwise move a centre on an edge outside it.
+local EDGE_SLACK = 1.5
 local FONT_SETS = { { 11, 12, 9 }, { 11, 16, 9 }, { 12, 14, 10 }, { 14, 20, 12 }, { 9, 9, 8 }, { 16, 24, 14 } }
 for _, sizes in ipairs(FONT_SETS) do
 	local nameSize, healthSize, powerSize = sizes[1], sizes[2], sizes[3]
@@ -311,7 +314,9 @@ for _, frames in ipairs({ false, true }) do
 						return false
 					end
 					local onBar = centre >= bar.y - 1e-6 and centre <= bar.y + bar.h + 1e-6
-					assert(onBar or Meets(mid(bar)), where .. "the number's centre " .. centre .. " lies on its bar, " .. bar.y .. " to " .. bar.y + bar.h .. ", unless it would meet a text there")
+					local atEdge = mid(bar) < EDGE_SLACK or mid(bar) > height - EDGE_SLACK
+					assert(onBar or Meets(mid(bar)) or atEdge, where .. "the number's centre " .. centre .. " lies on its bar, " .. bar.y .. " to " .. bar.y + bar.h
+						.. ", unless it would meet a text there or the bar's centre lies within the pixel grid's allowance of the frame's edge")
 					assert(not Meets(centre), where .. "the number's glyphs meet the " .. tostring(Meets(centre)))
 					if f.chrome and bar.y >= frameGlass.y and bar.y + bar.h <= frameGlass.y + frameGlass.h then
 						held = held + 1

@@ -30,9 +30,10 @@ L.WIDEST = {
 }
 
 -- A focus form with a mage focus and the focus Power bar on, in an environment that measures text from the kit
--- fonts' real advances. raw is Geometry.Frame before any test wraps it.
-function L.Build(f)
-	local env, K, ns = U.New({ frames = f.frames })
+-- fonts' real advances. raw is Geometry.Frame before any test wraps it. saved: the saved variables to load with, so
+-- the first layout is already the form's.
+function L.Build(f, saved)
+	local env, K, ns = U.New({ frames = f.frames, saved = saved })
 	env._textWidth = D.TextWidth
 	env.SetCallLog(false)
 	U.Lockdown(env, ns)
