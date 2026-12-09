@@ -13,6 +13,7 @@
 local W = dofile("Tools/regression/widget_env.lua")
 local TocFiles = dofile("Tools/regression/toc_files.lua")
 local Load = dofile("Tools/regression/load_files.lua")
+local Flow = dofile("Tools/regression/aura_flow.lua")
 
 local A = { W = W }
 
@@ -22,6 +23,18 @@ function A.Remaining(env, button, seconds)
 	if aura.timer then
 		local formatter = aura.timerOptions.textFormatter or env.AuraContainerInbound.GetDefaultAuraDurationFormatter()
 		aura.timer:SetText(formatter:FormatNumber(seconds))
+	end
+end
+
+-- Stacks(env, button, applications) writes an aura's stack count on the button's count text as the engine does: through
+-- the options' formatter, else the number while it is above one, else nothing
+-- (Blizzard_AuraContainer/Blizzard_CustomAuraButton.lua:434-451 at Gethe/wow-ui-source 9dc84f0).
+function A.Stacks(env, button, applications)
+	local aura = button._aura
+	aura.applications = applications
+	if aura.count then
+		local formatter = aura.countOptions and aura.countOptions.formatter
+		aura.count:SetText(formatter and formatter:FormatNumber(applications) or applications > 1 and applications or "")
 	end
 end
 
@@ -286,6 +299,19 @@ local function frameProvider(env, container, initializeFrame)
 	return provider
 end
 
+-- Relayout(container) lays the container's filled buttons out as the engine does once it has aura data (aura_flow.lua):
+-- each enabled group's assigned buttons in order; an empty button keeps no anchor.
+local function Relayout(container)
+	if not container._assigned then return end
+	local groups = {}
+	for index, key in ipairs(container._order) do
+		local group = container._groups[key]
+		if group.enabled then groups[#groups + 1] = { elements = group.active, layout = group.layout, index = index } end
+	end
+	local flow = container._flow
+	Flow.Apply(container, groups, { axis = flow.axis, anchor = flow.anchor, horizontal = flow.horizontal, vertical = flow.vertical, lineSize = flow.lineSize })
+end
+
 local function installContainer(env, container)
 	container._groups, container._buttons, container._enchants, container._flow = {}, {}, {}, {}
 	-- The engine lays an empty flow container out at its one-unit floor (AnchorUtil.ApplyFlowLayout), so an overflow
@@ -344,6 +370,7 @@ local function installContainer(env, container)
 	function container.SetAuraGroupEnabled(self, key, enabled)
 		assert(type(enabled) == "boolean", "enabled must be a boolean.")
 		required(self, key).enabled = enabled
+		Relayout(self)
 	end
 	function container.SetAuraGroupCandidateFilters(self, key, candidates)
 		assert(candidates == nil or type(candidates) == "table", "candidateFilters must be a table or nil.")
@@ -369,23 +396,28 @@ local function installContainer(env, container)
 	function container.SetAuraGroupLayout(self, key, layout)
 		checkLayout(layout)
 		required(self, key).layout = layout
+		Relayout(self)
 	end
 	function container.SetFlowLayoutAnchorPoint(self, point)
 		assert(type(point) == "string", "anchorPoint must be a string.")
 		self._flow.anchor = point
+		Relayout(self)
 	end
 	function container.SetFlowLayoutGrowthDirection(self, h, v)
 		assert(enumValid(env.AnchorUtil.FlowDirection, h), "horizontalDirection must be valid.")
 		assert(enumValid(env.AnchorUtil.FlowDirection, v), "verticalDirection must be valid.")
 		self._flow.horizontal, self._flow.vertical = h, v
+		Relayout(self)
 	end
 	function container.SetFlowLayoutAxis(self, axis)
 		assert(enumValid(env.AnchorUtil.FlowLayoutAxis, axis), "layoutAxis must be valid.")
 		self._flow.axis = axis
+		Relayout(self)
 	end
 	function container.SetFlowLayoutMaximumLineSize(self, size)
 		assert(size == nil or type(size) == "number", "maximumLineSize must be a number or nil.")
 		self._flow.lineSize = size
+		Relayout(self)
 	end
 	function container.AddItemEnchantment(self, slot, options)
 		assert(enumValid(env.AuraContainerItemEnchantmentSlot, slot), "itemEnchantmentSlot must be a valid AuraContainerItemEnchantmentSlot.")
@@ -783,6 +815,8 @@ function A.Assign(env, container, key, count)
 		end
 	end
 	group.assigned = count
+	container._assigned = true
+	Relayout(container)
 	return want
 end
 

@@ -369,6 +369,16 @@ Two differences from the renderer are deliberate:
 - **A HIGHLIGHT layer counts as drawn.** The renderer draws a HIGHLIGHT region only for a frame the scene says is hovered. The game shows it whenever the pointer is over the frame, so a setting that changes it acts.
 - **A cleared texture or a missing file counts as nothing drawn.** The game draws nothing there. The renderer's grey box is only an aid that shows where art is missing from a render.
 
+Some effects have no art for the checker to read in the stub. A family's `observe` line then judges them, and a behaviour test proves that the line is what the player sees:
+
+| Effect | `observe` | Behaviour test |
+| --- | --- | --- |
+| The crest's click target (Crest travel clicks) | `actionbars_crest_rows_lib.lua`, `Clicks` | `test-actionbars-travel.lua` |
+| The game's raid frames and raid manager (Hide Blizzard raid frames, Keep raid tools available) | `groupframes_effect_env.lua`, `BlizzardRaid` | `test-groupframes-blizzard-raid.lua` |
+| The fonts of the game tooltip's lines, which the engine places (Fonts by role, Names and Title) | `test-settings-effect-appearance-fonts.lua`, `TooltipFonts` | `test-tooltips-role-fonts.lua` |
+
+Aura buttons draw only once a unit has auras. `aura_fixture_engine.lua` (unit frames) and `auras_env.lua` (Auras) place only the buttons an aura fills, through `aura_flow.lua`, which follows the client's flow layout at the pinned commit. An empty button stays unplaced, as in the game.
+
 ## Taint scan
 
 `test-taint-scan.lua` scans every TOC-loaded Lua file outside `Libs/`. Each finding has a kind, a call, and a line.

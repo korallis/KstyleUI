@@ -23,9 +23,28 @@ local function Quiet(e)
 	e.SetCallLog(false)
 end
 
+-- TooltipFonts(env) -> the font each line of the game tooltip draws in, and the font object its first line takes
+-- (GameTooltipHeaderText, textLeft1Font, Blizzard_SharedXML/SharedTooltipTemplates.xml:12 at 9dc84f0). The engine places
+-- a tooltip's left lines and sizes the tooltip itself; the pinned source anchors neither (SharedTooltipTemplates.xml:35-44),
+-- so the stand-in lines have no rect and the tooltip contexts are judged by the font the lines carry, as
+-- test-tooltips-role-fonts.lua proves the player sees it.
+local function TooltipFonts(env)
+	local out = {}
+	for i, line in ipairs(env.GameTooltip._left or {}) do
+		local text = line:GetText()
+		if text and text ~= "" then
+			local face, size, flags = line:GetFont()
+			out[#out + 1] = "GameTooltip line " .. i .. " font=" .. tostring(face) .. " " .. tostring(size) .. " " .. tostring(flags)
+		end
+	end
+	local face, size, flags = env.GameTooltipHeaderText:GetFont()
+	out[#out + 1] = "GameTooltipHeaderText=" .. tostring(face) .. " " .. tostring(size) .. " " .. tostring(flags)
+	return out
+end
+
 -- The player hovers a unit; the tooltip is built at each hover, so the show hovers again at every look.
 local UNIT_TOOLTIP = {
-	"a unit's tooltip", { "roleFontNames" },
+	"a unit's tooltip", { "roleFontNames" }, observe = TooltipFonts,
 	function(saved)
 		local T = dofile("Tools/regression/tooltips_env.lua")
 		local env, K = T.New({ saved = saved, setup = Quiet })
@@ -48,11 +67,9 @@ local UNIT_TOOLTIP = {
 }
 
 -- The player hovers an item: its title is no one's name, so it draws in the Title font once the player picks one. The
--- game draws a tooltip's first line with the GameTooltipHeaderText font object (textLeft1Font, Blizzard_SharedXML/
--- SharedTooltipTemplates.xml:12 at 9dc84f0), which the stand-in lines do not inherit, so the scene observes that object.
+-- stand-in lines do not inherit GameTooltipHeaderText, so TooltipFonts reads that object as well as the lines.
 local ITEM_TOOLTIP = {
-	"an item's tooltip", { "roleFontTitle" }, UNIT_TOOLTIP[3],
-	observe = function(env) return { "GameTooltipHeaderText=" .. tostring((env.GameTooltipHeaderText:GetFont())) } end,
+	"an item's tooltip", { "roleFontTitle" }, UNIT_TOOLTIP[3], observe = TooltipFonts,
 	function(env)
 		local T = dofile("Tools/regression/tooltips_env.lua")
 		local tip = env.GameTooltip
@@ -144,6 +161,7 @@ local SCENES = {
 			for _, button in ipairs(A.Buttons(container)) do
 				if button._aura then A.Remaining(env, button, 95) end
 			end
+			A.Stacks(env, group.active[1], 3)
 			env.RunTimers()
 			return env, K
 		end,

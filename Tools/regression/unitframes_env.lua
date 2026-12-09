@@ -589,8 +589,9 @@ function U.Install(env)
 
 	-- A fake AuraContainer engine: CreateFrame("AuraContainer", ..., "CustomAuraContainerTemplate") returns a
 	-- frame with the container's methods. AddAuraGroup makes a batch of aura buttons and runs initializeFrame
-	-- on each, as the engine does; it lays out nothing, so a test or scene sizes the container as the flow layout
-	-- would. The buttons refuse SetSize while auras are secret, as DenyTaintedAccessWhenAurasAreSecret does. Once a
+	-- on each, as the engine does; it lays out nothing until a unit has auras: aura_fixture_engine.lua then fills
+	-- buttons and places only those by the engine's flow layout (aura_flow.lua), and an empty button stays unplaced, as in
+	-- the game. The buttons refuse SetSize while auras are secret, as DenyTaintedAccessWhenAurasAreSecret does. Once a
 	-- container has a group, the engine gives it the UntrustedLayoutScriptExecution forbidden aspect, and the game
 	-- refuses an anchor onto it from any frame that lacks the aspect (Blizzard_CustomAuraContainer.lua, AddAuraGroup):
 	-- an addon frame opts in with DisableUntrustedLayoutScriptsTemplate, or inherits the aspect from a parent that has

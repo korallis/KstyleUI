@@ -398,10 +398,21 @@ function E.RingOpacity(style, portrait)
 	})
 end
 
+-- BlizzardRaid(env) -> whether the game's raid frames and raid manager are up. The stub makes neither's art: the
+-- manager's only XML texture names no file and the container sizes to raid frames the stub does not make, so the
+-- frames are judged by whether they are up, as test-groupframes-blizzard-raid.lua proves the player sees them.
+local function BlizzardRaid(env)
+	local out = {}
+	for _, name in ipairs({ "CompactRaidFrameContainer", "CompactRaidFrameManager" }) do
+		out[#out + 1] = name .. (env[name]:IsVisible() and " up" or " off screen")
+	end
+	return out
+end
+
 function E.Manager(style)
 	return Judge({
 		label = "raid of 10, the game's raid manager, under " .. style, boot = E.Boot("raid", E.Raid(10)),
-		profile = E.Profile(style), control = "blizzard.raid", keys = { "blizzard.keepManager" },
+		profile = E.Profile(style), control = "blizzard.raid", keys = { "blizzard.keepManager" }, observe = BlizzardRaid,
 	})
 end
 
