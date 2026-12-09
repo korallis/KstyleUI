@@ -1,4 +1,4 @@
--- test-settings-effect-unitframes-cast-icon-agree.lua: the Spell icon rows, the live cast bar and the settings preview's sample give one answer, in five layouts where each once decided alone: the player's Medallions bar attached to its slab while its Edit Mode element is saved 6 high (the sample follows the attached bar, not the element), the focus Plate at 24 high (no room for its cast bar, so no row and no sample) against 48 (both), the target's Plate cast bar at 20 x 20 (a full-size icon has no travel, so Icon on the right hides) against icon size 8 (it moves 12), and the pet frame switched off (no bar, no sample). Each row shows exactly where writing it changes the live icon, and the preview, with Unit Frames on and off, draws a sample where the HUD draws a bar and changes it exactly where the row shows. A caption bar draws its icon only where the spell texture keeps a unit inside the icon's border: 9 and 10 wide, none; 11 and 20 wide, a texture of at least one unit.
+-- test-settings-effect-unitframes-cast-icon-agree.lua: the Spell icon rows, the live cast bar and the settings preview's sample give one answer, in five layouts where each once decided alone: the player's Medallions bar attached to its slab while its Edit Mode element is saved 6 high (the sample follows the attached bar, not the element), the focus Plate at 24 high (no room for its cast bar, so no row and no sample) against 48 (both), the target's Plate cast bar at 20 x 20 (a full-size icon has no travel, so Icon on the right hides) against icon size 8 (it moves 12), the pet frame switched off (no bar, no sample), the target's Frames Column at 24 high, too short to keep its cast slot, against its own height, and the icon's X on a Column (it moves the art) and on the Medallions slab (its fixed icon ignores offsets, so the row hides). Each row shows exactly where writing it changes the live icon, and the preview, with Unit Frames on and off, draws a sample where the HUD draws a bar and changes it exactly where the row shows. A caption bar draws its icon only where the spell texture keeps a unit inside the icon's border: 9 and 10 wide, none; 11 and 20 wide, a texture of at least one unit.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
 local Scene = dofile("Tools/render/scene.lua")
@@ -73,6 +73,14 @@ Case("target, Frames plate cast bar 20 x 20, icon at full size", "target", "fram
 Case("target, Frames plate cast bar 20 x 20, icon size 8", "target", "frames",
 	{ style = "plate", castbar = true, castbarIcon = true, castbarIconSize = 8, castbarIconRight = false, castbarHideIdle = true },
 	{ ["unitframes.castbar.target"] = { width = 20, height = 20 } }, "castbarIconRight", true, "shown")
+Case("target, Frames column 24 high, too short to keep its cast slot", "target", "frames", { style = "column", castbar = true, castbarIcon = true, castbarHideIdle = true },
+	{ ["unitframes.target"] = { height = 24 } }, "castbarIcon", false, "hidden")
+Case("target, Frames column at its own height", "target", "frames", { style = "column", castbar = true, castbarIcon = true, castbarHideIdle = true },
+	{}, "castbarIcon", false, "shown")
+Case("target, Frames column at its own height, the icon's X", "target", "frames", { style = "column", castbar = true, castbarIcon = true, castbarHideIdle = true },
+	{}, "castbarIconX", 20, "shown")
+Case("player, Medallions slab cast bar on the frame, the icon's X", "player", "medallions", { style = "column", castbar = true, castbarIcon = true, castbarHideIdle = true },
+	{}, "castbarIconX", 20, "hidden")
 Case("pet, Frames plate with the pet frame off", "pet", "frames", { style = "plate", enabled = false, castbar = true, castbarIcon = true, castbarHideIdle = true },
 	{}, "castbarIcon", false, "hidden")
 

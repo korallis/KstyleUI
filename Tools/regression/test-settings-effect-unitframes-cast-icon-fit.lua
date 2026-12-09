@@ -1,6 +1,7 @@
--- test-settings-effect-unitframes-cast-icon-fit.lua: with no argument, or "live", the live bars; with "preview" (test-settings-effect-unitframes-cast-icon-fit-preview.lua), the preview with Unit Frames on and off. the Spell icon rows follow the cast bar Layout actually draws and the room its layout path leaves the icon. The player's Frames Column bar saved 6 x 40 but matching the player frame's width draws wide, so every icon row shows and acts; saved 200 and matched down to 6 with Extra width, or saved 8.3 and snapped to 8, it draws no icon, so every icon row hides and none changes the screen; resizing the player frame in Edit Mode refreshes the rows the open settings window draws. The target's Frames Plate bar set to 6 x 40 is taller than wide, so its icon sits centred across it: Icon on the right hides and changes nothing, while Spell icon size still draws a smaller icon (5 units under the bar's 6). Both bars, loaded with Unit Frames on and off and the settings window open on its preview, answer alike in the rows, the live bar and the preview: the preview's sample is the bar Layout draws, and each icon row written through K.Options.Write changes the preview's sample icon exactly where it shows. So does a bar matching the player frame's width while the player frame matches its height, which resolves one axis at a time with Unit Frames off as Layout draws it on. In a pane holding the frame at half scale, a 9 x 40 bar, which keeps no unit of spell texture beside its gap on the HUD's grid, draws no icon, and an 11 x 40 bar, which fits a 3-unit icon on the HUD's grid, draws it: the preview draws the icon the HUD decides and never decides again on its own grid.
+-- test-settings-effect-unitframes-cast-icon-fit.lua: with no argument, or "live", the live bars; with "preview" (test-settings-effect-unitframes-cast-icon-fit-preview.lua), the preview with Unit Frames on and off. the Spell icon rows follow the cast bar Layout actually draws and the room its layout path leaves the icon. The player's Frames Column bar saved 6 x 40 but matching the player frame's width draws wide, so every icon row shows and acts; saved 200 and matched down to 6 with Extra width, or saved 8.3 and snapped to 8, it draws no icon, so every icon row hides and none changes the screen; resizing the player frame in Edit Mode refreshes the rows the open settings window draws. The target's Frames Plate bar set to 6 x 40 is taller than wide, so its icon sits centred across it: Icon on the right hides and changes nothing, while Spell icon size still draws a smaller icon (5 units under the bar's 6). Both bars, loaded with Unit Frames on and off and the settings window open on its preview, answer alike in the rows, the live bar and the preview: the preview's sample is the bar Layout draws, and each icon row written through K.Options.Write changes the preview's sample icon exactly where it shows. So does a bar matching the player frame's width while the player frame matches its height, which resolves one axis at a time with Unit Frames off as Layout draws it on. In a pane holding the frame at half scale, a 9 x 40 bar, which keeps no unit of spell texture beside its gap on the HUD's grid, draws no icon, and an 11 x 40 bar, which fits a 3-unit icon on the HUD's grid, draws it: the preview draws the icon the HUD decides and never decides again on its own grid. Wherever the preview draws an icon, its spell art keeps a positive area, at half scale too.
 local U = dofile("Tools/regression/unitframes_env.lua")
 local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+local Scene = dofile("Tools/render/scene.lua")
 
 local PLAYER, TARGET = "unitframes.castbar.player", "unitframes.castbar.target"
 local results, problems = {}, {}
@@ -94,14 +95,25 @@ end
 local ICON_ROWS = { "castbarIcon", "castbarIconSize", "castbarIconRight", "castbarIconX", "castbarIconY" }
 local ROW_VALUES = { castbarIcon = false, castbarIconRight = true, castbarIconX = 10, castbarIconY = 10 }
 
+-- Art(env, cb) -> the width and height the spell art inside cb's icon draws at on screen, its border inset taken off,
+-- as the renderer resolves its anchors.
+local function Art(env, cb)
+	for _, item in ipairs(Scene.Build(env, { roots = { cb.iconFrame }, paths = function() return "synthetic.png" end }).items) do
+		if item.object == cb.icon then return item.rect[3], item.rect[4] end
+	end
+	return 0, 0
+end
+
+-- Sample(env, kind) -> the preview's sample bar, its icon (holder place and size, and its art), and the art's area.
 local function Sample(env, kind)
 	for _, frame in ipairs(env._frames) do
 		local cb = rawget(frame, "cb")
 		if cb and cb.kind == kind and cb.unit == nil and frame:IsVisible() then
 			local bar = string.format("%.3f x %.3f", rawget(cb.frame, "_width") or 0, rawget(cb.frame, "_height") or 0)
 			if not (cb.iconFrame:IsVisible() and #cb.icon._points > 0) then return bar, "no icon" end
-			local point, finished = rawget(cb.iconFrame, "_points")[1] or {}, cb.geometry and cb.geometry.icon
-			return bar, string.format("icon %s %.3f %.3f size %.3f", tostring(point[1]), point[4] or 0, point[5] or 0, finished and finished.w or rawget(cb.iconFrame, "_width") or 0)
+			local point, artW, artH = rawget(cb.iconFrame, "_points")[1] or {}, Art(env, cb)
+			return bar, string.format("icon %s %.3f %.3f size %.3f art %.3f x %.3f", tostring(point[1]), point[4] or 0, point[5] or 0,
+				rawget(cb.iconFrame, "_width") or 0, artW, artH), math.max(0, artW) * math.max(0, artH)
 		end
 	end
 	return "no sample cast", "no sample cast"
@@ -138,7 +150,11 @@ local function OnOff(label, kind, key, entry, style, size, more, scale)
 		local where = label .. ", Unit Frames " .. (enabled and "on" or "off")
 		local rows, shown = {}, {}
 		for _, item in ipairs(Effect.Rows(K, "UnitFrames")) do rows[item.row.key] = item end
-		bars[enabled] = Sample(env, kind)
+		local icon, area
+		bars[enabled], icon, area = Sample(env, kind)
+		if icon:find("^icon") and area <= 0 then
+			problems[#problems + 1] = label .. ", Unit Frames " .. (enabled and "on" or "off") .. ": the preview draws an icon whose spell art has no area (" .. icon .. ")"
+		end
 		if enabled then
 			local _, _, w, h = K.Layout.Rect(key)
 			local drawn = string.format("%.3f x %.3f", w or 0, h or 0)
@@ -153,7 +169,10 @@ local function OnOff(label, kind, key, entry, style, size, more, scale)
 			local value = name == "castbarIconSize" and size or ROW_VALUES[name]
 			K.Options.Write("UnitFrames", full, value)
 			env.RunTimers()
-			local _, after = Sample(env, kind)
+			local _, after, afterArea = Sample(env, kind)
+			if after:find("^icon") and afterArea <= 0 then
+				problems[#problems + 1] = where .. ": writing " .. full .. " draws an icon whose spell art has no area (" .. after .. ")"
+			end
 			K.Options.Write("UnitFrames", full, original)
 			env.RunTimers()
 			if (state == "shown") ~= (after ~= before) then

@@ -4892,6 +4892,7 @@
 	"Thin-line frames: the target's badge shows its health, shortened. Off shows its level.",
 	"Thin-line party frames",
 	"This account string is not valid.",
+	"This cast bar matches the size of an element that is switched off, so its spell icon settings are greyed out until that element is on.",
 	"This character",
 	"This character now uses the profile %s.",
 	"This character. Choosing a profile switches to it now.",

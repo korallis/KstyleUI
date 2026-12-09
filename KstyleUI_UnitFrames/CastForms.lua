@@ -95,25 +95,82 @@ local function Least(grid)
 	return 1 + 2 * Widgets.Border(grid)
 end
 
-local function GenericIcon(width, height, own, least)
-	local tall = height > width
+local function Value(kind, key, over)
+	local value = over and over[key]
+	if value == nil then
+		value = Settings.Value(kind, key)
+	end
+	return value
+end
+
+local function NudgeOn(kind, grid, over)
+	local x, y = Value(kind, "castbarIconX", over), Value(kind, "castbarIconY", over)
+	return x ~= 0 and Widgets.Snap(grid, x) or 0, y ~= 0 and Widgets.Snap(grid, y) or 0
+end
+
+local function Finish(rect, grid, dx, dy, inset, lead, right, fill)
+	local x, y, w, h = Widgets.Snap(grid, rect.x), Widgets.Snap(grid, rect.y), Widgets.Snap(grid, rect.w), Widgets.Snap(grid, rect.h)
+	local icon = { rect = rect, x = x, y = y, w = w, h = h, dx = dx, dy = dy, inset = inset, lead = lead, right = right, fill = fill }
+	if w - 2 * inset > 0 and h - 2 * inset > 0 then
+		icon.art = { x = x + dx + inset, y = y - dy + inset, w = w - 2 * inset, h = h - 2 * inset }
+	end
+	return icon
+end
+
+local function SideIcon(kind, width, height, grid, over)
+	if not Value(kind, "castbarIcon", over) then
+		return nil
+	end
+	local least, tall = Least(grid), height > width
 	local thick = tall and width or height
-	return math.max(least or 0, (own or 0) > 0 and math.min(own, thick) or thick), thick, tall
+	if thick < least then
+		return nil
+	end
+	local own = Value(kind, "castbarIconSize", over)
+	local side = math.max(least, (own or 0) > 0 and math.min(own, thick) or thick)
+	local across, right = (thick - side) / 2, Value(kind, "castbarIconRight", over) == true
+	local dx, dy = NudgeOn(kind, grid, over)
+	return Finish(Rect(tall and across or right and width - side or 0, tall and 0 or across, side, side), grid, dx, dy,
+		math.min(Widgets.Border(grid), side / 2), side + math.max(GAP_MIN, math.floor(side * GAP_SHARE + 0.5)), right, false)
 end
 
 local function MedalRoom(inline, height)
 	return inline == true and (type(height) ~= "number" or height >= 2 * MEDAL_INSET + 1)
 end
 
-function CastForms.Geometry(width, height, icon, timer, size, em, right, iconSize, least)
+local function MedalIcon(kind, inline, width, height, grid, over)
+	if not (Value(kind, "castbarIcon", over) == true and MedalRoom(inline, height)) then
+		return nil
+	end
+	local edge = Settings.Module().slabCaps ~= false and (Settings.Fitted(kind) and ns.Geometry.SLAB_FIT.cap or MEDAL_CAP) or MEDAL_INSET
+	local barH, right = math.max(0, height - 2 * MEDAL_INSET), ns.Geometry.SLAB[kind].side == "LEFT"
+	return Finish({ x = right and width - edge - barH or edge, y = MEDAL_INSET, w = barH, h = barH }, grid, 0, 0, 0, barH + MEDAL_INSET, right, true)
+end
+
+local function PlaceIcon(cb, icon)
+	local frame = cb.iconFrame
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", cb.frame, "TOPLEFT", icon.x + icon.dx, icon.dy - icon.y)
+	frame:SetSize(icon.w, icon.h)
+	if icon.fill then
+		cb.icon:ClearAllPoints()
+		cb.icon:SetAllPoints(frame)
+	else
+		cb.iconChrome:Restyle()
+		cb.icon:ClearAllPoints()
+		cb.icon:SetPoint("TOPLEFT", frame, "TOPLEFT", icon.inset, -icon.inset)
+		cb.icon:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -icon.inset, icon.inset)
+		frame:Show()
+	end
+end
+
+function CastForms.Geometry(width, height, icon, timer, size, em)
 	em = em or TIMER_COLUMN
-	local side, thick, tall = GenericIcon(width, height, iconSize, least)
-	local out = { tall = tall }
-	local offset = 0
-	if icon and thick >= (least or 0) then
-		local across = (thick - side) / 2
-		out.icon = Rect(out.tall and across or right and width - side or 0, out.tall and 0 or across, side, side)
-		offset = side + math.max(GAP_MIN, math.floor(side * GAP_SHARE + 0.5))
+	local out = { tall = height > width }
+	local offset, right = 0, icon and icon.right
+	if icon then
+		out.icon = icon.rect
+		offset = icon.lead
 	end
 	local panel
 	if out.tall then
@@ -303,40 +360,40 @@ local function LayoutLine(cb, width, height, column)
 	bar:SetTrackBacking(true)
 end
 
-local function CaptionRoom(kind, mode, width, height, grid)
-	local base, own = mode == "inside" and math.min(CAPTION_BAR.inside, height) or height, Settings.Value(kind, "castbarIconSize")
+local function CaptionIcon(kind, mode, width, height, grid, over)
+	if not Value(kind, "castbarIcon", over) then
+		return nil
+	end
+	local inside = mode == "inside"
+	local base, own = inside and math.min(CAPTION_BAR.inside, height) or height, Value(kind, "castbarIconSize", over)
 	local gap, step, least = Widgets.Snap(grid, CAPTION_ICON_GAP), Settings.CAST_ICON_STEP, Least(grid)
 	local largest = math.min(base, math.ceil((width - gap) / step) * step)
 	while largest >= least and Widgets.Snap(grid, largest) + gap >= width do
 		largest = largest - step
 	end
 	if largest < least then
-		return false
+		return nil
 	end
-	return "free", math.max(least, math.min(own > 0 and own or base, largest)), base, Widgets.Snap(grid, least) < Widgets.Snap(grid, largest)
+	local side, right = Widgets.Snap(grid, math.max(least, math.min(own > 0 and own or base, largest))), Value(kind, "castbarIconRight", over) == true
+	local rect = { x = right and width - side or 0, y = side < base and (inside and height - (base + side) / 2 or (base - side) / 2) or inside and height - side or 0, w = side, h = side }
+	local dx, dy = NudgeOn(kind, grid, over)
+	return Finish(rect, grid, dx, dy, math.min(Widgets.Border(grid), side / 2), side + gap, right, false)
 end
 
-function CastForms.IconRoom(kind, attached, inline, width, height, scaled)
-	local medal, _, line, mode = Path(kind, attached, height, scaled)
+CastForms.SideIcon = SideIcon
+
+function CastForms.Icon(kind, attached, inline, width, height, grid, over)
+	local medal, _, line, mode = Path(kind, attached, height, grid)
 	if line then
-		return false
+		return nil
 	end
 	if medal then
-		return MedalRoom(inline, height) and "fixed"
-	end
-	if not width then
-		return "free", true, true
+		return MedalIcon(kind, inline, width, height, grid, over)
 	end
 	if mode then
-		local room, _, _, sized = CaptionRoom(kind, mode, width, height, scaled)
-		return room, sized, room ~= false
+		return CaptionIcon(kind, mode, width, height, grid, over)
 	end
-	local least = Least(scaled)
-	local side, thick, tall = GenericIcon(width, height, Settings.Value(kind, "castbarIconSize"), least)
-	if thick < least then
-		return false
-	end
-	return "free", Widgets.Snap(scaled, least) < Widgets.Snap(scaled, thick), not tall and Widgets.Snap(scaled, width - side) > 0
+	return SideIcon(kind, width, height, grid, over)
 end
 
 local function LayoutCaption(cb, width, height)
@@ -344,18 +401,11 @@ local function LayoutCaption(cb, width, height)
 	local above, inside = mode == "above", mode == "inside"
 	cb.geometry = { caption = mode }
 	local lead = 0
-	local iconRoom, iconSize, base = CaptionRoom(cb.kind, mode, width, height, Grid(cb))
-	if Settings.Value(cb.kind, "castbarIcon") and iconRoom then
-		local side, iconGap = Snap(cb, iconSize), Snap(cb, CAPTION_ICON_GAP)
-		lead = side + iconGap
-		cb.geometry.icon = { x = cb.iconRight and width - side or 0, y = side < base and (inside and height - (base + side) / 2 or (base - side) / 2) or inside and height - side or 0, w = side, h = side }
-		Place(cb, cb.iconFrame, cb.geometry.icon, Nudge(cb, "castbarIcon"))
-		cb.iconChrome:Restyle()
-		local inset = math.min(Widgets.Border(cb.frame), side / 2)
-		cb.icon:ClearAllPoints()
-		cb.icon:SetPoint("TOPLEFT", cb.iconFrame, "TOPLEFT", inset, -inset)
-		cb.icon:SetPoint("BOTTOMRIGHT", cb.iconFrame, "BOTTOMRIGHT", -inset, inset)
-		cb.iconFrame:Show()
+	local icon = CaptionIcon(cb.kind, mode, width, height, Grid(cb))
+	if icon then
+		lead = icon.lead
+		cb.geometry.icon = icon.rect
+		PlaceIcon(cb, icon)
 	else
 		cb.iconFrame:Hide()
 	end
@@ -457,15 +507,13 @@ local function LayoutMedal(cb, width, height, column)
 	local clear = fit and cb.inline == true and medal and math.max(0, medal.w * RING_CLEAR - edge) or 0
 	local medalLeft = clear > 0 and spec.side == "LEFT"
 	local barW, barH = math.max(0, width - 2 * edge - clear), math.max(0, height - 2 * MEDAL_INSET)
-	local icon = Settings.Value(cb.kind, "castbarIcon") == true and MedalRoom(cb.inline, height)
-	local right = icon and spec.side == "LEFT"
+	local icon = MedalIcon(cb.kind, cb.inline, width, height, Grid(cb))
+	local right = icon and icon.right
 	if icon then
 		barW = math.max(0, barW - barH - MEDAL_INSET)
-		Place(cb, cb.iconFrame, { x = right and width - edge - barH or edge, y = MEDAL_INSET, w = barH, h = barH })
-		cb.icon:ClearAllPoints()
-		cb.icon:SetAllPoints(cb.iconFrame)
+		PlaceIcon(cb, icon)
 	end
-	cb.iconFrame:SetShown(icon)
+	cb.iconFrame:SetShown(icon ~= nil)
 	local bar = cb.bar
 	bar.opts.width, bar.opts.height = barW, barH
 	bar:Restyle()
@@ -524,16 +572,11 @@ function CastForms.Layout(cb, width, height)
 	cb.chrome:SetShadow(true)
 	cb.chrome:SetShown(true)
 	cb.bar:SetSparkShown(Settings.Value(cb.kind, "castbarSpark"))
-	local g = CastForms.Geometry(width, height, Settings.Value(cb.kind, "castbarIcon"), Settings.Value(cb.kind, "castbarTimer"), Settings.FontSize(cb.kind, "cast"), column, cb.iconRight, Settings.Value(cb.kind, "castbarIconSize"), Least(Grid(cb)))
+	local icon = SideIcon(cb.kind, width, height, Grid(cb))
+	local g = CastForms.Geometry(width, height, icon, Settings.Value(cb.kind, "castbarTimer"), Settings.FontSize(cb.kind, "cast"), column)
 	cb.geometry = g
-	if g.icon then
-		local inset = math.min(Widgets.Border(cb.frame), g.icon.w / 2)
-		Place(cb, cb.iconFrame, g.icon, Nudge(cb, "castbarIcon"))
-		cb.iconChrome:Restyle()
-		cb.icon:ClearAllPoints()
-		cb.icon:SetPoint("TOPLEFT", cb.iconFrame, "TOPLEFT", inset, -inset)
-		cb.icon:SetPoint("BOTTOMRIGHT", cb.iconFrame, "BOTTOMRIGHT", -inset, inset)
-		cb.iconFrame:Show()
+	if icon then
+		PlaceIcon(cb, icon)
 	else
 		cb.iconFrame:Hide()
 	end

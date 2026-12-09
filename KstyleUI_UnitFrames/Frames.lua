@@ -730,36 +730,36 @@ function Frames.InlineCastHeight(grid, slotH)
 	return K.Widgets.Snap(grid, slotH) + reserve - K.Widgets.Snap(grid, slotH + SLAB_CAST_GAP)
 end
 
-function Frames.Size(kind, s)
-	local key, position, opts, width, height = Frames.Spec(kind)
-	local _, _, w, h = K.Layout.Resolved(key, position, opts, width, height, ns.CastBars.Owned)
-	if w and h then
-		local slot = Slots(kind, s, w, h)[1]
-		return slot.w, slot.h
+local function CastSlot(kind, s, g, slotH, frameH, room, gap, grid)
+	if g.cast then
+		return g.cast.x, g.cast.y, g.cast.w, g.cast.h, true
+	end
+	if kind == "pet" then
+		return g.panel.x, math.max(slotH, g.medal and g.medal.y + g.medal.h or 0) + PET_CAST_GAP, s.castbarWidth > 0 and s.castbarWidth or g.panel.w, s.castbarHeight, true
+	end
+	if s.inlineCast and (g.form == "slab" or g.form == "plate") then
+		return g.panel.x, slotH + SLAB_CAST_GAP, g.panel.w, Frames.InlineCastHeight(grid, slotH), true
+	end
+	if gap and (g.form == "plate" or g.form == "slab") and room > 0 then
+		return g.panel.x, frameH + gap, (s.castbarWidth or 0) > 0 and math.min(s.castbarWidth, g.panel.w) or g.panel.w, room, false
 	end
 end
 
-function Frames.CastSize(kind)
+function Frames.CastSlot(kind)
 	local s = Settings.Snapshot(kind)
-	if not (s.form == "plate" or s.form == "slab") then
-		return nil
+	local key, position, opts, width, height = Frames.Spec(kind)
+	local _, _, w, h, unresolved = K.Layout.Resolved(key, position, opts, width, height, ns.CastBars.Owned)
+	if unresolved then
+		return "unknown", unresolved
 	end
-	local w, h = Frames.Size(kind, s)
-	if not (w and h) then
-		return nil
+	local slot = Slots(kind, s, w, h)[1]
+	local room, gap = Frames.CastRoom(kind, s, slot.h)
+	local frameH = room > 0 and slot.h - room - gap or slot.h
+	local _, _, cw, ch = CastSlot(kind, s, Style.Geometry(kind, s, slot.w, frameH), slot.h, frameH, room, gap, K.Scale.Root())
+	if not cw then
+		return false
 	end
-	local room, gap = Frames.CastRoom(kind, s, h)
-	local panel = Geometry.Frame(s, w, room > 0 and h - room - gap or h, K.Theme.FontScale()).panel
-	if kind == "pet" then
-		return s.castbarWidth > 0 and s.castbarWidth or panel.w, s.castbarHeight
-	end
-	if s.inlineCast then
-		return panel.w, Frames.InlineCastHeight(K.Scale.Root(), h)
-	end
-	if room > 0 then
-		return (s.castbarWidth or 0) > 0 and math.min(s.castbarWidth, panel.w) or panel.w, room
-	end
-	return nil, nil, true
+	return cw, ch
 end
 
 function Frames.Relayout(uf)
@@ -798,32 +798,23 @@ function Frames.Relayout(uf)
 			Unit.BarIcon(view, view.unit)
 		end
 		if (uf.s.auraSimple or "") ~= "" then ns.Auras.Apply(view) else ns.Auras.Place(view) end
-		local cb, cx, cy, cw, ch = view.castbar
+		local cb, cx, cy, cw, ch, snap = view.castbar
 		local waited = cb and cb.noRoom
-		if cb and g.cast then
-			cx, cy, cw, ch = g.cast.x, g.cast.y, g.cast.w, g.cast.h
-		elseif cb and uf.kind == "pet" then
-			cx, cy = g.panel.x, math.max(slot.h, g.medal and g.medal.y + g.medal.h or 0) + PET_CAST_GAP
-			cw, ch = uf.s.castbarWidth > 0 and uf.s.castbarWidth or g.panel.w, uf.s.castbarHeight
-		elseif cb and uf.s.inlineCast and (g.form == "slab" or g.form == "plate") then
-			cx, cy, cw = g.panel.x, slot.h + SLAB_CAST_GAP, g.panel.w
-			ch = Frames.InlineCastHeight(button, slot.h)
+		if cb then
+			cx, cy, cw, ch, snap = CastSlot(uf.kind, uf.s, g, slot.h, frameH, room, gap, button)
 		end
 		if cx then
 			cb.frame:ClearAllPoints()
-			cb.frame:SetPoint("TOPLEFT", button, "TOPLEFT", K.Widgets.Snap(button, cx), -K.Widgets.Snap(button, cy))
-			cb.frame:SetSize(K.Widgets.Snap(button, cw), K.Widgets.Snap(button, ch))
+			if snap then
+				cb.frame:SetPoint("TOPLEFT", button, "TOPLEFT", K.Widgets.Snap(button, cx), -K.Widgets.Snap(button, cy))
+				cb.frame:SetSize(K.Widgets.Snap(button, cw), K.Widgets.Snap(button, ch))
+			else
+				cb.frame:SetPoint("TOPLEFT", button, "TOPLEFT", cx, -cy)
+				cb.frame:SetSize(cw, ch)
+			end
 			cb.noRoom = false
 			cb.frame:SetShown(cb.active == true or cb.idle == true)
 			ns.CastBars.Layout(cb, cw, ch)
-		elseif cb and gap and (g.form == "plate" or g.form == "slab") then
-			cw = (uf.s.castbarWidth or 0) > 0 and math.min(uf.s.castbarWidth, g.panel.w) or g.panel.w
-			cb.frame:ClearAllPoints()
-			cb.frame:SetPoint("TOPLEFT", button, "TOPLEFT", g.panel.x, -(frameH + gap))
-			cb.frame:SetSize(cw, room)
-			cb.noRoom = room <= 0
-			cb.frame:SetShown(room > 0 and (cb.active == true or cb.idle == true))
-			ns.CastBars.Layout(cb, cw, room)
 		elseif cb then
 			cb.noRoom = true
 			cb.frame:Hide()

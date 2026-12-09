@@ -250,17 +250,10 @@ local function PaintIndicators(view, s, sample)
 	ns.Indicators.Glow(view, r, g, b)
 end
 
-local function CastHeight(kind)
-	if not Settings.CAST_ELEMENTS[kind] then
-		return Settings.Value(kind, "castbarHeight")
-	end
-	local _, height = ns.CastBars.ElementSize(kind)
-	return height or ns.CastBars.Placement(kind).height
-end
-
 local function PaintCast(frame, view, kind, height)
 	local cb = frame.casts[kind]
-	if not (Settings.CASTBAR[kind] and Settings.Value(kind, "castbar")) then
+	local slot = Settings.CASTBAR[kind] and ns.CastBars.Slot(kind)
+	if type(slot) ~= "table" then
 		if cb then
 			cb.frame:Hide()
 		end
@@ -270,28 +263,17 @@ local function PaintCast(frame, view, kind, height)
 		cb = ns.CastBars.NewBar(frame.holders[kind], kind, true)
 		frame.casts[kind] = cb
 	end
-	local attached, inlined, configuredW, configuredH = ns.CastBars.Configured(kind)
-	if attached == nil then
-		cb.frame:Hide()
-		return
-	end
 	local g = view.geometry
-	local castH = CastHeight(kind)
-	local gap = kind == "target" and TARGET_CAST_GAP or CAST_GAP
-	local x, y, w = g.panel.x, height + gap, g.panel.w
+	local x, y, w = g.panel.x, height + (kind == "target" and TARGET_CAST_GAP or CAST_GAP), slot.width
 	if kind == "pet" then
-		w, y = view.s.castbarWidth > 0 and view.s.castbarWidth or w, math.max(height, g.medal and g.medal.y + g.medal.h or 0) + CAST_GAP
-	elseif attached == false then
-		w, castH = configuredW or w, configuredH or castH
-	elseif g.form == "plate" or g.form == "slab" and (kind == "target" or not Settings.CAST_ELEMENTS[kind] or inlined) then
-		w, castH = (view.s.castbarWidth or 0) > 0 and math.min(view.s.castbarWidth, w) or w, configuredH or castH
-	elseif g.cast then
-		x, y, w, castH = g.cast.x, g.cast.y, g.cast.w, g.cast.h
-	elseif not (kind == "player" and Settings.Value(kind, "castbarGcd")) then
-		cb.frame:Hide()
-		return
+		w, y = view.s.castbarWidth > 0 and view.s.castbarWidth or g.panel.w, math.max(height, g.medal and g.medal.y + g.medal.h or 0) + CAST_GAP
+	elseif slot.attached and g.cast then
+		x, y, w = g.cast.x, g.cast.y, g.cast.w
+	elseif slot.attached then
+		w = (view.s.castbarWidth or 0) > 0 and math.min(view.s.castbarWidth, g.panel.w) or g.panel.w
 	end
-	cb.attached, cb.inline, cb.grid = attached ~= false, inlined, K.Scale.Root()
+	local castH = slot.height
+	cb.attached, cb.inline, cb.grid = slot.attached, slot.inline, K.Scale.Root()
 	cb.frame:ClearAllPoints()
 	cb.frame:SetPoint("TOPLEFT", frame.holders[kind], "TOPLEFT", x, -y)
 	cb.frame:SetSize(w, castH)
