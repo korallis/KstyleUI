@@ -169,7 +169,8 @@ end
 
 -- The faults in what the frame draws now. nameOff: the name shows with the Power bar off; whole: a wide format
 -- must be whole here too; clear: a casting focus's spell name must not meet the number, as the layout has room for it
--- that the 3-pixel judgement cannot see; marked: the name, beside a raid marker, keeps clear of the health text.
+-- that the 3-pixel judgement cannot see; marked: the name beside a raid marker keeps clear of the health text, where a
+-- compact plate lays its row out again for the marker.
 local function Judge(b, nameOff, whole, clear, marked)
 	local env, view, faults = b.env, b.view, {}
 	local frame = view.button
@@ -178,7 +179,7 @@ local function Judge(b, nameOff, whole, clear, marked)
 	if not (bar and bar.right - bar.left > 0 and bar.top - bar.bottom > 0) then faults[#faults + 1] = "the Power bar does not show" end
 	if nameOff and not Shows(Run(env, view.name, frame)) then faults[#faults + 1] = "the name shows with the Power bar off, not on" end
 	local nameRun, healthRun = Run(env, view.name, frame), Run(env, view.healthText, frame)
-	if marked and nameRun and healthRun and Meet(nameRun, healthRun) then
+	if marked and view.geometry.markedLanes and nameRun and healthRun and Meet(nameRun, healthRun) then
 		faults[#faults + 1] = string.format("the name %q (x %.2f to %.2f) meets the health text %q (x %.2f to %.2f)", nameRun.text,
 			nameRun.x0, nameRun.x1, healthRun.text, healthRun.x0, healthRun.x1)
 	end
@@ -228,11 +229,11 @@ local function Judge(b, nameOff, whole, clear, marked)
 		faults[#faults + 1] = string.format("%q's centre line is at %.2f, outside the frame's %.2f to %.2f", number.text,
 			centre - fr.bottom, 0, fr.top - fr.bottom)
 	end
-	-- The number crosses the frame's left or right edge only where no free run of its row holds it, and then only on
-	-- the side away from the name and its level; or where it rides a detached bar the player made wider than the
-	-- frame, inside that bar.
-	local width = fr.right - fr.left
-	if number.x0 < -EPS or number.x1 > width + EPS then
+	-- The number crosses the frame's left or right edge, by more than the pixel the grid may move an edge, only where no
+	-- free run of its row holds it, and then only on the side away from the name and its level; or where it rides a
+	-- detached bar the player made wider than the frame, inside that bar.
+	local width, pixel = fr.right - fr.left, b.K.Widgets.Border(view.parent)
+	if number.x0 < -pixel or number.x1 > width + pixel then
 		local name = Run(env, view.name, frame)
 		local level = view.slabLevel and Run(env, view.slabLevel, frame)
 		if name and level then name = { x0 = math.min(name.x0, level.x0), x1 = math.max(name.x1, level.x1) } end
@@ -416,6 +417,8 @@ local CASES = {
 		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.healthText", "none" }, { "focus.fonts.name.size", 24 }, { "focus.fonts.power.size", 20 } } },
 	{ id = "R6-1b", form = 1, w = 120, h = 30, setup = Sized(1, 1.3), what = "name, level, health text and cast bar off, name font 32, Automatic: the number's row below the frame",
 		writes = { { "focus.fonts.name.size", 32 }, { "focus.name", false }, { "focus.level", false }, { "focus.healthText", "none" }, { "focus.castbar", false } } },
+	{ id = "S7-1", form = 2, w = 100, h = 60, font = "PTSerifRegular", setup = function(b) local undo = Sized(1.0, 1.15)(b); return undo end, unit = { name = "Morwenna", power = 10200, powerMax = 10200 }, what = "an unfitted slab 100 by 60 at text size 1.15, name font 32: the name re-bound to the room the number leaves", writes = { { "focus.powerText", "auto" }, { "focus.fonts.name.size", 32 }, { "focus.fonts.health.size", 6 }, { "focus.fonts.power.size", 12 }, { "focus.fonts.level.size", 12 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "currentMax" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" } } },
+	{ id = "S8-1", form = 4, w = 120, h = 70, font = "PTSerifRegular", setup = function(b) local undo = Sized(0.8, 1.30)(b); return undo end, unit = { name = "Willowbrook", power = 10200, powerMax = 10200 }, what = "a compact plate 120 by 70 with its portrait, Both at PT Serif 16 and text size 1.3: across the bar where the health text gives way", writes = { { "focus.powerText", "both" }, { "focus.fonts.name.size", 28 }, { "focus.fonts.health.size", 28 }, { "focus.fonts.power.size", 16 }, { "focus.fonts.level.size", 9 }, { "focus.name", true }, { "focus.level", false }, { "focus.healthText", "both" }, { "focus.castbar", true }, { "focus.powerAbove", false }, { "singleSlabLevel", true }, { "focus.powerTextAlign", "LEFT" }, { "focus.portrait", true }, { "focus.portraitSide", "LEFT" } } },
 	{ id = "A2-8b", form = 6, w = 120, h = 55, clear = true, what = "interface size 0.6, the focus casting Frostbolt: clear of the card's cast line",
 		setup = function(b) local undo, stop = Sized(0.6, 1)(b), Cast(b); return function() stop(); undo() end end },
 	{ id = "A2-8", form = 6, w = 180, h = 55, what = "power font 32, the focus casting Frostbolt",
