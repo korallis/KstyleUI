@@ -497,8 +497,8 @@ function Effect.Judge(spec)
 
 	-- Write(key, value, original) writes value, or original for a frozen row (see EFFECT_MUTATE).
 	local function Write(key, value, original)
-		local frozen = MUTATE == "freeze" and key ~= spec.control
-		K.Options.Write(spec.module, key, frozen and original or value)
+		if MUTATE == "freeze" and key ~= spec.control then value = original end
+		K.Options.Write(spec.module, key, value)
 	end
 
 	local function TryValue(entry, value, base, original)
