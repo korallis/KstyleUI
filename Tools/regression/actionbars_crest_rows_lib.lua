@@ -84,8 +84,9 @@ end
 -- Under Frames the crest trackers' row of medals also uses Expiring ember, but this mage's scene never runs a medal's
 -- timer down, so skip leaves it out there; test-actionbars-crest-hidden.lua's Frames warrior judges it.
 -- The Light crest draws no piece but the power readout (Crest.lua LIGHT_KEEPS), so the rail, jewel and ember rows hide
--- there as on the Crest page (Slab.Pieces), while Crest travel clicks still acts on the crest itself, and Seat the crest
--- only through the travel button it sizes: with travel clicks off it changes nothing under Light (round 6 review).
+-- there as on the Crest page (Slab.Pieces), and so does Seat the crest, since Light draws no crest to seat; Crest travel
+-- clicks still acts on the crest itself. Seat the crest's one reader under Light was the size of the crest Light hides,
+-- which the travel button copies, and no client rule settles that rect (round 7 trace, test-actionbars-crest-light.lua).
 local CONTEXTS = {
 	{ label = "Medallions, crest on", profile = Medallions(), control = "crestRailSeat1", shows = true },
 	{ label = "Medallions, bar 1 alone", profile = Medallions({ bar2 = { enabled = false } }), boot = Upgraded, control = "crestRailSeat1", shows = true },
@@ -95,7 +96,7 @@ local CONTEXTS = {
 		boot = Upgraded, control = "quietSockets" },
 	{ label = "Frames", profile = { HudStyle = { style = "frames" } }, control = "useTray", skip = { crestEmber = true } },
 	{ label = "Medallions, Light crest", profile = { HudStyle = { style = "medallions" }, Crest = { look = "light" } }, control = "quietSockets",
-		acting = { seatedCrest = true, crestTravel = true } },
+		acting = { crestTravel = true } },
 	{ label = "Medallions, Light crest, travel clicks off", profile = { HudStyle = { style = "medallions" }, Crest = { look = "light" }, ActionBars = { crestTravel = false } },
 		control = "quietSockets", acting = { crestTravel = true } },
 }

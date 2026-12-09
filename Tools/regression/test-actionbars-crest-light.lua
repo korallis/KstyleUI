@@ -570,4 +570,41 @@ do
 	R.Clean(env, K)
 end
 
+-- Seat the crest sizes the crest art, and the crest's travel button covers that art (Travel.lua, Widgets.Cover). Light
+-- hides the art and draws no crest to seat, so the row hides there and the saved seat leaves the travel button at the
+-- seated size Light gives it by default: a hidden row must not move what a player clicks. The client settles no
+-- rect for a texture resized while hidden (GetRect may return nothing, SimpleScriptRegionAPIDocumentation.lua; Blizzard
+-- reads a rect only once IsRectValid is true, Blizzard_LegacyRewardTrack.lua:107-111, at 9dc84f0), so Seat the crest
+-- had no click a player could rely on under Light (round 7 trace). At Full the same write resizes the button.
+do
+	local env, K, ns = Boot("MAGE")
+	local function Width()
+		local travel = assert(ns.Travel.crest, "the crest's travel button is built")
+		assert(travel:IsShown(), "the travel button covers the crest")
+		local _, _, width = travel:GetRect()
+		return width * travel:GetEffectiveScale()
+	end
+	local function Seat(on)
+		K.Options.Write("ActionBars", "seatedCrest", on)
+		env.RunTimers()
+	end
+	local function Listed()
+		local row = assert(K.Options.Row("ActionBars", "seatedCrest"))
+		return row.showWhen == nil or row.showWhen(K.Store.Module("ActionBars")) == true
+	end
+	local seated = Width()
+	Seat(false)
+	local open = Width()
+	Seat(true)
+	assert(open > seated + 1 and Listed(), "positive control: at Full Seat the crest is listed and resizes the travel button with the crest, " .. seated .. " to " .. open)
+	Look(env, K, "light")
+	local light = Width()
+	Seat(false)
+	local unseated = Width()
+	Seat(true)
+	assert(math.abs(unseated - light) < 0.01, "on Light, Seat the crest off resizes the travel button over the crest Light hides, " .. light .. " to " .. unseated)
+	assert(not Listed(), "on Light the Seat the crest row is listed, though Light draws no crest to seat")
+	R.Clean(env, K)
+end
+
 print("ok")
