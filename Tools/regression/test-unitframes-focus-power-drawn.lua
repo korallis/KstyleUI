@@ -121,15 +121,16 @@ local function RoomInside(b, number, texts, fr)
 end
 
 -- Whether a free run of the number's row inside the frame is as wide as need, apart from every text box whose glyph
--- band meets the number's and from the portrait and medallion beside it. Boxes, not glyph runs: a name may run the
+-- band comes within 3 pixels of the number's (the layout's 1.5 for the pixel grid, and 0.75 that snapping moves each
+-- of two centres, as RoomInside) and from the portrait and medallion beside it. Boxes, not glyph runs: a name may run the
 -- whole width of its box. The name keeps the room the contract reserves for it even where its text is shorter: its
 -- floor of 2 ems at the size it draws, and on a slab whose level shares its row, the level's column (a 6-unit gap and
 -- 1.9 ems of the level's drawn size), then the 4-unit gap before the number.
 local function RoomInRow(b, number, width, need)
 	local env, view, frame = b.env, b.view, b.view.button
-	local taken = {}
+	local taken, slack = {}, 3 * b.K.Widgets.Border(view.parent)
 	local function Take(left, right) taken[#taken + 1] = { math.max(0, left), math.min(width, right) } end
-	local function Meets(top, bottom) return math.min(number.y1, top) - math.max(number.y0, bottom) > EPS end
+	local function Meets(top, bottom) return math.min(number.y1, top) - math.max(number.y0, bottom) > -slack end
 	for _, other in ipairs(Others(view)) do
 		local run = Run(env, other[2], frame)
 		if run and Meets(run.y1, run.y0) then Take(run.left - 2, run.right + 2) end
