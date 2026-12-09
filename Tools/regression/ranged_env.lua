@@ -1,4 +1,5 @@
 -- ranged_env.lua: the stub game a hunter, mage or warlock crest test boots (KstyleUI_ActionBars/SlabRanged.lua): New builds the class with its known spells, bags, an on-use trinket in slot 13 (opts.trinket), a change to the addon before it is enabled (opts.before), the saved variables of an earlier session (opts.saved), pet, ammo, the minimap's tracking (opts.tracking, a Track spell; env._herbs adds Find Herbs) the target's creature type number (opts.creature) and whether it can be attacked (env._attackable), the pet's focus, spellbook (opts.petSpells) and autocast (env._autocast), the group (env._grouped), the pet's target (env._petTarget) and spell range (env._range), usable strikes, item and spell cooldowns (env._spellCd[id] = { start, duration }, env._gcd[id] for the global cooldown flag, true or a secret), the pet bar (the pet's known spells from slot 4, while a pet is out and env._petBarEmpty is not set) and its cooldowns (env._petCd[id]) and secret auras behind Blizzard's aura slots; Piece and Seated find a switch's piece, Shown asks whether the engine plays a group, Tint compares a region's colour, Icons lists every spell or item icon under a frame, Showing says whether a centrepiece's ready or spent layer belongs to its piece's state, Clean asserts no error, and Listening says whether the tracker lifecycle holds an event.
+local Duration = dofile("Tools/regression/duration_fixture.lua")
 local AB = dofile("Tools/regression/actionbars_env.lua")
 local Slots = dofile("Tools/regression/aura_slots.lua")
 
@@ -46,7 +47,7 @@ local function New(class, opts)
 			e.Enum.PowerType = e.Enum.PowerType or { Mana = 0 }
 			e.UnitPowerPercent = function() return 0.25 end
 			e.C_CurveUtil = { CreateCurve = function() return { AddPoint = function() end, SetType = function() end } end }
-			e.C_DurationUtil = { CreateDuration = function() return { SetTimeFromStart = function(d, start, duration) d.start, d.duration, d.finish = start, duration, start + duration end } end }
+			e.C_DurationUtil = { CreateDuration = function() return Duration.Create(e) end }
 			e.GetTime = e.GetTime or function() return e._now or 0 end
 			e._petSpells = {}
 			for _, id in ipairs(opts.petSpells or {}) do e._petSpells[id] = true end
