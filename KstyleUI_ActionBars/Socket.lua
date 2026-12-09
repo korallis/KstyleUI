@@ -70,7 +70,7 @@ end
 
 function Socket.KeyAlpha(b)
 	if Timed(b) then return 0 end
-	return ns.Config("readableCountdown") == true and b.realCooldown and 0.6 or 1
+	return b.realCooldown and ns.Config("readableCountdown") == true and 0.6 or 1
 end
 
 local function AfterPaint(b)
