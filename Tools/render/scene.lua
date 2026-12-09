@@ -2093,7 +2093,7 @@ function Scene.Build(env, opts)
 			if not Scene.Blank(item, unpainted) then
 				-- A flat fill paints a colour over its rect: the page reads no texture coordinates, rotation, wrap,
 				-- tiling or desaturation for it (drawTexture's fillRect).
-				if item.kind == "texture" and not (item.file or item.path or item.fileID or item.atlas or item.missing) then
+				if item.kind == "texture" and item.color and not (item.file or item.path or item.fileID or item.atlas or item.missing) then
 					item.texCoord, item.rotation, item.wrap, item.tile, item.desaturated = nil, nil, nil, nil, nil
 				end
 				kept[#kept + 1] = item

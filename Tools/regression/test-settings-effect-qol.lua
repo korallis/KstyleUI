@@ -18,14 +18,15 @@ local NOW, SPRINT_START = 100, 40
 -- Stand(env, sprintStart) is a Rogue who knows Sprint, with the spell, cast and global cooldown answers the game gives
 -- for it. From the first frame the pointer rests mid-screen, Sprint (from sprintStart) and the global cooldown are
 -- cooling, a cast runs and talent points wait unspent, so whatever a context switches on is on screen at login and a
--- write must repaint it in place. A cooldown's duration object is the stubs' stand-in for the client's
+-- write must repaint it in place. The cast and the global cooldown are half a second in: at their very start their
+-- reversed circles sweep nothing, as the page and the game draw them. A cooldown's duration object is the stubs' stand-in for the client's
 -- LuaDurationObject, its start and end time (GetStartTime and GetEndTime, LuaDurationObjectAPIDocumentation.lua:241,303
 -- at 9dc84f0; C_Spell.GetSpellCooldownDuration returns it, SpellDocumentation.lua:327-341), as the renderer reads it.
 local function Stand(env, sprintStart)
 	env.SetCallLog(false)
 	env.UnitClass = function() return "Rogue", "ROGUE", 4 end
-	env._unspent, env._cursor, env._cast = true, { 400, 300 }, { 100000, 102500 }
-	env._cd = { [SPRINT] = { start = sprintStart, duration = 180 }, [GCD_SPELL] = { gcd = true, start = NOW, duration = 1.5 } }
+	env._unspent, env._cursor, env._cast = true, { 400, 300 }, { 99500, 102000 }
+	env._cd = { [SPRINT] = { start = sprintStart, duration = 180 }, [GCD_SPELL] = { gcd = true, start = NOW - 0.5, duration = 1.5 } }
 	env.C_SpellBook = { IsSpellKnown = function(id) return id == SPRINT end }
 	env.C_Spell = {
 		GetSpellName = function(id) return id == SPRINT and "Sprint" or nil end,

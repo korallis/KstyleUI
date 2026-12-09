@@ -95,7 +95,9 @@ end
 --     prefixed "at end:"), through the renderer's own sampling (Scene.Build opts.settle). A restart reads alike; a group
 --     that starts, stops or changes its configuration still counts.
 --   stacking: the items of the same draw key that it overlaps and that the renderer draws under it, so a write that
---     changes which of two overlapping pieces is on top acts, while the order unrelated pieces were made in does not.
+--     changes which of two overlapping pieces is on top acts, while the order unrelated pieces were made in does not;
+--     two additive pieces (ADD) are left unordered, as the page sums their light in either order, and so are two pieces
+--     that paint one solid colour, the same (Solid).
 -- The read keeps what the page draws (Scene.Blank): a texture draws its one active paint source (Scene.PaintSource), so
 -- a cleared texture draws nothing whatever colour it held. Two differences from the page are deliberate
 -- (Tools/regression/README.md, The settings checker): a HIGHLIGHT layer counts as drawn (the build hovers every frame),
@@ -244,6 +246,19 @@ local function Playing(env)
 	return false
 end
 
+-- Solid(item) -> the one colour a normally blended texture item paints everywhere, as the page tints it (Colour), or nil:
+-- a flat fill's colour, or black for a file tinted black, whose every pixel the tint makes black. Two layers of one solid
+-- colour blend alike in either order.
+local function Solid(item)
+	if item.kind ~= "texture" or (item.blend and item.blend ~= "BLEND") or item.gradient then return nil end
+	local colour, vertex = item.color, item.vertex or { 1, 1, 1, 1 }
+	if colour and not (item.file or item.path or item.fileID or item.atlas) then
+		return Colour({ colour[1] * vertex[1], colour[2] * vertex[2], colour[3] * vertex[3], 1 })
+	end
+	local black = Colour({ (colour and colour[1] or 1) * vertex[1], (colour and colour[2] or 1) * vertex[2], (colour and colour[3] or 1) * vertex[3], 1 })
+	return black == Colour({ 0, 0, 0, 1 }) and black or nil
+end
+
 -- Overlap(a, b) -> true when two item rects ({ x, y, width, height }) share some area.
 local function Overlap(a, b)
 	return a ~= nil and b ~= nil and a[1] < b[1] + b[3] and b[1] < a[1] + a[3] and a[2] < b[2] + b[4] and b[2] < a[2] + a[4]
@@ -265,11 +280,12 @@ function Effect.Snapshot(env, observe)
 			local key = concat({ Scene.DrawOrder(item) }, ",")
 			local tie = ties[key] or {}
 			ties[key] = tie
-			local under = {}
+			local under, additive, solid = {}, item.blend == "ADD", Solid(item)
 			for _, other in ipairs(tie) do
-				if Overlap(other.rect, item.rect) then under[#under + 1] = other.line end
+				local alike = (additive and other.additive) or (solid ~= nil and solid == other.solid)
+				if Overlap(other.rect, item.rect) and not alike then under[#under + 1] = other.line end
 			end
-			tie[#tie + 1] = { rect = item.rect, line = line }
+			tie[#tie + 1] = { rect = item.rect, line = line, additive = additive, solid = solid }
 			sort(under)
 			add(prefix .. (under[1] and line .. " over=[" .. concat(under, " | ") .. "]" or line))
 		end
