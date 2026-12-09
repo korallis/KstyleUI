@@ -855,6 +855,15 @@ local function MeasureNumber(view, s)
 	return { size = size, signed = signed, bare = bare, first = first, least = least }
 end
 
+local function MeasureLevel(view)
+	local path, size, flags = view.slabLevel:GetFont()
+	if not (path and type(size) == "number") then return nil end
+	local ruler = view.numberRuler
+	Widgets.SetFont(ruler, path, size, flags)
+	local digit, lead = WidestDigits(ruler)
+	return digit and WidestOf(view, ruler, { lead .. digit })
+end
+
 local function DrawnSizes(view, s)
 	local drawn = {}
 	local level = s.form == "slab" and view.slabLevel or view.levelText
@@ -871,6 +880,7 @@ function Style.Layout(view, s, width, height)
 	if s.textBar then barH, gap, top = BarRoom(s, height) end
 	local bodyH = height - barH - gap
 	s.textFloor, s.number, s.drawn, s.pixel = nil, nil, nil, nil
+	s.levelWidth = s.form == "slab" and view.slabLevel and MeasureLevel(view) or nil
 	if s.power and ns.Format.Widest(s.powerText) then
 		s.textFloor = Widgets.FontSize(view.powerText, 0)
 		s.number = MeasureNumber(view, s)

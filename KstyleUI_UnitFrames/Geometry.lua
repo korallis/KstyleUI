@@ -734,6 +734,10 @@ local SLAB_PAD = { top = 5, outer = 9, inner = 6, centre = 2, power = 5, powerGa
 local SLAB_FIT = { top = 6.5, cap = 10.5, tuck = 4, powerGap = 3, trim = 2.5, textPad = 6, socket = 3, across = math.cos(math.rad(30)), rise = 0.5 }
 Geometry.SLAB, Geometry.SLAB_PAD, Geometry.SLAB_FIT = SLAB, SLAB_PAD, SLAB_FIT
 
+local function LevelColumn(s, scale)
+	return max(ceil(SLAB_PAD.levelEm * Size(s, "level", scale)), s.levelWidth or 0)
+end
+
 local function SlabFrame(out, s, width, height, scale)
 	local spec = SLAB[s.kind] or SLAB.targettarget
 	local k = height / spec.h
@@ -794,7 +798,7 @@ local function SlabFrame(out, s, width, height, scale)
 	local extraW = max(0, tw - room - TEXT_GAP)
 	if powerText then
 		local bar, row = out.power, Rect(tx, y, tw, rowH)
-		local level = s.name and not s.singleSlabLevel and ceil(SLAB_PAD.levelEm * Size(s, "level", scale)) + SLAB_PAD.levelGap or 0
+		local level = s.name and not s.singleSlabLevel and LevelColumn(s, scale) + SLAB_PAD.levelGap or 0
 		local roomOff = spec.extra == "health" and s.healthText == "both" and room or tw + (fit and 0 or outer)
 		local nameFloor = s.name and min(NAME_SHOWN_EM * DrawnSize(s, "name", scale), max(0, roomOff - level)) or 0
 		local keep = s.name and nameFloor + level or 0
@@ -824,7 +828,7 @@ local function SlabFrame(out, s, width, height, scale)
 	if s.name then
 		out.name = Rect(right and tx + tw - room or tx, y, room, rowH)
 		out.nameAuto, out.levelGap = true, SLAB_PAD.levelGap
-		out.nameRoom = s.singleSlabLevel and room or max(0, room - ceil(SLAB_PAD.levelEm * Size(s, "level", scale)) - SLAB_PAD.levelGap)
+		out.nameRoom = s.singleSlabLevel and room or max(0, room - LevelColumn(s, scale) - SLAB_PAD.levelGap)
 	end
 	local extraX = right and tx or tx + tw - extraW
 	if extra and not powerText then
