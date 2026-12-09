@@ -155,14 +155,19 @@ end
 
 -- The faults in what the frame draws now. nameOff: the name shows with the Power bar off; whole: a wide format
 -- must be whole here too; clear: a casting focus's spell name must not meet the number, as the layout has room for it
--- that the 3-pixel judgement cannot see.
-local function Judge(b, nameOff, whole, clear)
+-- that the 3-pixel judgement cannot see; marked: the name, beside a raid marker, keeps clear of the health text.
+local function Judge(b, nameOff, whole, clear, marked)
 	local env, view, faults = b.env, b.view, {}
 	local frame = view.button
 	local fr = Rect(env, frame, frame)
 	local bar = view.power and view.power:IsVisible() and Rect(env, view.power, frame)
 	if not (bar and bar.right - bar.left > 0 and bar.top - bar.bottom > 0) then faults[#faults + 1] = "the Power bar does not show" end
 	if nameOff and not Shows(Run(env, view.name, frame)) then faults[#faults + 1] = "the name shows with the Power bar off, not on" end
+	local nameRun, healthRun = Run(env, view.name, frame), Run(env, view.healthText, frame)
+	if marked and nameRun and healthRun and Meet(nameRun, healthRun) then
+		faults[#faults + 1] = string.format("the name %q (x %.2f to %.2f) meets the health text %q (x %.2f to %.2f)", nameRun.text,
+			nameRun.x0, nameRun.x1, healthRun.text, healthRun.x0, healthRun.x1)
+	end
 	local number = Run(env, view.powerText, frame)
 	if not number then
 		faults[#faults + 1] = "the number does not show"
@@ -366,7 +371,7 @@ local CASES = {
 	{ id = "I5-3", form = 7, w = 120, h = 30, setup = Fixed, unit = { name = "Willowbrook", marker = 5 },
 		what = "a 36-unit raid marker on the name, cast bar, portrait and health text off, name font 16, power font 20",
 		writes = { { "focus.castbar", false }, { "focus.portrait", false }, { "focus.healthText", "none" }, { "focus.fonts.name.size", 16 }, { "focus.fonts.power.size", 20 }, { "focus.markerSize", 36 } } },
-	{ id = "I5-3b", form = 7, w = 200, h = 30, setup = Fixed, unit = { name = "Willowbrook", marker = 5 },
+	{ id = "I5-3b", form = 7, w = 200, h = 30, setup = Fixed, unit = { name = "Willowbrook", marker = 5 }, marked = true,
 		what = "a 36-unit raid marker on the name, health text on: the marked name takes its floor from the health text",
 		writes = { { "focus.markerSize", 36 } } },
 	{ id = "I5-4", form = 7, w = 120, h = 160, setup = Sized(1, 1.3), font = "InterSemiBold",
@@ -432,7 +437,7 @@ local function Check(b, c, h)
 	Lay(b, c.w, h)
 	for _, pool in ipairs(c.pools or { false }) do
 		if pool then Refill(b, pool) end
-		for _, fault in ipairs(Judge(b, nameOff, c.whole, c.clear)) do
+		for _, fault in ipairs(Judge(b, nameOff, c.whole, c.clear, c.marked)) do
 			faults[#faults + 1] = (pool and ("pool " .. pool .. ": ") or "") .. fault
 		end
 	end
