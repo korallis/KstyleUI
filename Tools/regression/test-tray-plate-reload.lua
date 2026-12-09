@@ -1,0 +1,22 @@
+-- test-tray-plate-reload.lua: a reload or first load with the tray standing builds the plate under the bare dock's clock and draws it as the live session did (DC-20261207-9), and a reload with the tray or the plate's conditions off builds nothing.
+local Lib = dofile("Tools/regression/tray_plate_lib.lua")
+
+local live = Lib.New({ framed = false })
+assert(#Lib.PlatePieces(live) == 0, "no plate is built while the tray has never stood")
+live.K.Options.Write("Cooldowns", "utility.frame", true)
+live.Settle()
+local reload = Lib.Fresh(live)
+local shown, drawn = Lib.Count(Lib.PlatePieces(reload))
+assert(shown == 3 and drawn == 3, "a reload with the tray on draws the plate at login, " .. shown .. " shown, " .. drawn .. " drawn")
+Lib.Right(live, "the tray switched on live", true)
+Lib.Right(reload, "the reload with the tray on", true)
+assert(Lib.Plate(live) == Lib.Plate(reload), "the reload draws the plate where the live session did")
+-- A reload with the tray off, or with Plates behind the dock, builds no plate at all.
+live.K.Options.Write("Cooldowns", "utility.frame", false)
+live.Settle()
+assert(#Lib.PlatePieces(Lib.Fresh(live)) == 0, "a reload with Tray frame off builds no plate")
+live.K.Options.Write("Cooldowns", "utility.frame", true)
+live.K.Options.Write("DataBars", "strip.plates", true)
+live.Settle()
+assert(#Lib.PlatePieces(Lib.Fresh(live)) == 0, "a reload with Plates behind the dock builds no plate")
+print("ok - a reload draws the plate as the session did")

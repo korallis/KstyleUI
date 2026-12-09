@@ -9,7 +9,7 @@ ns.Frames = Frames
 
 local MODULE = Settings.MODULE
 local KINDS = { "party", "raid" }
-local KEYS = { party = "groupframes.party", raid = "groupframes.raid" }
+local KEYS = Headers.KEYS
 local BLIZZARD_ADDON = "Blizzard_CompactRaidFrames"
 
 local registered = false

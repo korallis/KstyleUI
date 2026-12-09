@@ -17,11 +17,33 @@ local ACCENTS = { appearance = true, class = true, custom = true }
 local GROUPS = { text = true, bars = true, accent = true, cards = true }
 local LINE_DEPTH = 12
 local FALLBACK_FONT = "GameFontHighlight"
+local BUTTON_TEXT_COLORS = { normal = "text", highlight = "textHover", disabled = "textDisabled" }
+local BUTTON_STATES = {
+	{ key = "normal", set = "SetNormalFontObject", get = "GetNormalFontObject" },
+	{ key = "highlight", set = "SetHighlightFontObject", get = "GetHighlightFontObject" },
+	{ key = "disabled", set = "SetDisabledFontObject", get = "GetDisabledFontObject" },
+}
+local STATE_OF_KEY = {}
+for _, state in ipairs(BUTTON_STATES) do
+	STATE_OF_KEY[state.key] = state
+end
+local OWNER_DEPTH = 12
 
 local WEAK = { __mode = "k" }
 local roles = setmetatable({}, WEAK)
 local kept = setmetatable({}, WEAK)
 local sizes = setmetatable({}, WEAK)
+local stateFonts = setmetatable({}, WEAK)
+local heldButtons = setmetatable({}, WEAK)
+local ownFonts = setmetatable({}, WEAK)
+local owners = setmetatable({}, WEAK)
+local childSkips = setmetatable({}, WEAK)
+local stocks = setmetatable({}, WEAK)
+local unowned = setmetatable({}, WEAK)
+local givenBack = setmetatable({}, WEAK)
+local painted = setmetatable({}, WEAK)
+local pending = setmetatable({}, WEAK)
+local stateFontCount = 0
 local bars = setmetatable({}, WEAK)
 local tracked = setmetatable({}, WEAK)
 local trackOrder, trackCount = setmetatable({}, { __mode = "v" }), 0
@@ -30,6 +52,19 @@ local painting = false
 
 local function IsSecret(value)
 	return issecretvalue ~= nil and issecretvalue(value) == true
+end
+
+local function AnySecret(...)
+	for i = 1, select("#", ...) do
+		if IsSecret((select(i, ...))) then
+			return true
+		end
+	end
+	return false
+end
+
+local function Forbidden(object)
+	return type(object.IsForbidden) == "function" and object:IsForbidden() == true
 end
 
 local function IsUnit(value)
@@ -199,7 +234,447 @@ function Style.ApplyFont(object, role, size, plain)
 	return SetFace(object, path, role, size or roleSize, flags, plain)
 end
 
+local function NewStateFonts(held)
+	local fonts = {}
+	for _, state in ipairs(BUTTON_STATES) do
+		stateFontCount = stateFontCount + 1
+		local font = CreateFont("KstyleUISkinButtonFont" .. stateFontCount)
+		ownFonts[font] = held
+		fonts[state.key] = font
+	end
+	return fonts
+end
+
+local function StateKeyOf(held, font)
+	for _, state in ipairs(BUTTON_STATES) do
+		if held.fonts[state.key] == font then
+			return state.key
+		end
+	end
+	return nil
+end
+
+local function OriginalOf(font, key, stock)
+	local maker = font and ownFonts[font]
+	if not maker then
+		return font
+	end
+	local template = stock and _G[stock[key]]
+	if type(template) == "table" then
+		return template
+	end
+	return maker.blizzard[StateKeyOf(maker, font)]
+end
+
+local function ButtonFonts(button, stock)
+	local fonts = {}
+	for _, state in ipairs(BUTTON_STATES) do
+		fonts[state.key] = OriginalOf(button[state.get](button), state.key, stock)
+	end
+	return fonts
+end
+
+local function Keep(font, get, set, ...)
+	if AnySecret(...) then
+		return
+	end
+	local a, b, c, d = font[get](font)
+	local wantA, wantB, wantC, wantD = ...
+	if a ~= wantA or b ~= wantB or c ~= wantC or d ~= wantD then
+		font[set](font, ...)
+	end
+end
+
+local function IsOn(root)
+	local list = owners[root]
+	if list then
+		for _, active in ipairs(list) do
+			if active() then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function Wanted(held, key)
+	local want = held.blizzard[key]
+	if want ~= nil and IsOn(held.owner) then
+		return held.fonts[key]
+	end
+	return want
+end
+
+local function WriteSlot(held, state, font)
+	local key, button = state.key, held.button
+	held.writing[key], held.nested[key] = font, nil
+	K.Call(button[state.set], button, font)
+	held.writing[key] = nil
+	local nested = held.nested[key]
+	held.nested[key] = nil
+	return nested
+end
+
+local function ReconcileSlot(held, state)
+	local key, button = state.key, held.button
+	if held.writing[key] then
+		return false
+	end
+	local live = button[state.get](button)
+	if live ~= nil and not ownFonts[live] then
+		if live == held.yielded[key] then
+			return false
+		end
+		held.blizzard[key], held.yielded[key] = live, nil
+	elseif live ~= nil and held.blizzard[key] == nil then
+		held.blizzard[key] = OriginalOf(live, key)
+	end
+	local want = Wanted(held, key)
+	if want == nil or live == want then
+		return false
+	end
+	local nested = WriteSlot(held, state, want)
+	if nested then
+		held.blizzard[key] = nested
+		want = Wanted(held, key)
+		if button[state.get](button) ~= want and WriteSlot(held, state, want) then
+			held.yielded[key] = button[state.get](button)
+		end
+	end
+	return true
+end
+
+local function SlotSet(held, state, font)
+	local key = state.key
+	local writing = held.writing[key]
+	if writing then
+		if font ~= writing and not ownFonts[font] then
+			held.nested[key] = font
+		end
+		return
+	end
+	held.yielded[key] = nil
+	ReconcileSlot(held, state)
+end
+
+local function MatchStateFonts(text, held)
+	painted[text] = true
+	local path, height, flags = text:GetFont()
+	if IsSecret(path) or IsSecret(height) or type(path) ~= "string" or type(height) ~= "number" then
+		return
+	end
+	flags = flags or ""
+	local object = text:GetFontObject()
+	local shadowX, shadowY = text:GetShadowOffset()
+	local shadowR, shadowG, shadowB, shadowA = text:GetShadowColor()
+	local spacing, justifyH, justifyV = text:GetSpacing(), text:GetJustifyH(), text:GetJustifyV()
+	local newSource = object ~= nil and object ~= held.source and not ownFonts[object]
+	if newSource then
+		held.source = object
+	end
+	for _, state in ipairs(BUTTON_STATES) do
+		local font = held.fonts[state.key]
+		if newSource then
+			font:CopyFontObject(object)
+		end
+		Keep(font, "GetFont", "SetFont", path, height, flags)
+		Keep(font, "GetShadowOffset", "SetShadowOffset", shadowX, shadowY)
+		Keep(font, "GetShadowColor", "SetShadowColor", shadowR, shadowG, shadowB, shadowA)
+		Keep(font, "GetSpacing", "SetSpacing", spacing)
+		Keep(font, "GetJustifyH", "SetJustifyH", justifyH)
+		Keep(font, "GetJustifyV", "SetJustifyV", justifyV)
+		Keep(font, "GetTextColor", "SetTextColor", Widgets.Rgba(BUTTON_TEXT_COLORS[state.key]))
+		ReconcileSlot(held, state)
+	end
+end
+
+local function HasStateFonts(held)
+	local button = held.button
+	for _, state in ipairs(BUTTON_STATES) do
+		local live = button[state.get](button)
+		if held.blizzard[state.key] and live ~= held.fonts[state.key] and live ~= held.yielded[state.key] then
+			return false
+		end
+	end
+	return true
+end
+
+local function Holds(held, state, object)
+	local button = held.button
+	return object == held.fonts[state.key] or object == button[state.get](button)
+end
+
+local function StateOf(held, object)
+	if object == nil then
+		return nil
+	end
+	for _, state in ipairs(BUTTON_STATES) do
+		if Holds(held, state, object) then
+			return state.key
+		end
+	end
+	return nil
+end
+
+local function EnabledState(button)
+	local enabled = button:IsEnabled()
+	return not IsSecret(enabled) and enabled == false and "disabled" or "normal"
+end
+
+local function ShownState(text, held)
+	return StateOf(held, text:GetFontObject()) or held.shown or EnabledState(held.button)
+end
+
+local function Remember(text, held)
+	held.shown = StateOf(held, text:GetFontObject()) or held.shown
+end
+
+local function SettledFont(held, key)
+	local button, state = held.button, STATE_OF_KEY[key]
+	local live = button[state.get](button)
+	if live == nil or ownFonts[live] then
+		return held.blizzard[key]
+	end
+	return live
+end
+
+local function ShowsFont(text, font)
+	if text:GetFontObject() ~= font then
+		return false
+	end
+	local path, size = text:GetFont()
+	local wantPath, wantSize = font:GetFont()
+	return AnySecret(path, size) or path == wantPath and size == wantSize
+end
+
+local function GiveBackShownLabel(held, text)
+	local button = held.button
+	local font = SettledFont(held, ShownState(text, held))
+	if type(font) == "table" and not ShowsFont(text, font) then
+		if button:GetFontString() ~= text then
+			return false
+		end
+		text:SetFontObject(font)
+	end
+	painted[text] = false
+	return button:GetFontString() == text
+end
+
+local function ButtonOf(text)
+	local parent = type(text.GetParent) == "function" and text:GetParent()
+	if type(parent) ~= "table" or Forbidden(parent) or type(parent.GetFontString) ~= "function" then
+		return nil
+	end
+	return parent:GetFontString() == text and parent or nil
+end
+
+local function SettleOld(held, old)
+	if not painted[old] then
+		return
+	end
+	local font = held.blizzard[StateOf(held, old:GetFontObject()) or held.shown or "normal"]
+	if ButtonOf(old) == nil and painted[old] then
+		painted[old] = false
+		if type(font) == "table" then
+			old:SetFontObject(font)
+		end
+	end
+end
+
+local function SettleStale(held)
+	local settled = true
+	for old in pairs(held.stale) do
+		if K.Call(SettleOld, held, old) then
+			held.stale[old] = nil
+		else
+			settled = false
+		end
+	end
+	return settled
+end
+
+local function MoveLabel(held, text)
+	local old = held.text
+	roles[text], sizes[text] = roles[old], sizes[old]
+	held.text, held.source = text, nil
+	stateFonts[text], stateFonts[old] = held, nil
+	held.stale[old] = true
+end
+
+local function GiveBackStateFonts(held)
+	local button = held.button
+	for _, state in ipairs(BUTTON_STATES) do
+		ReconcileSlot(held, state)
+	end
+	local done = true
+	for _, state in ipairs(BUTTON_STATES) do
+		if held.blizzard[state.key] and ownFonts[button[state.get](button)] then
+			done = false
+		end
+	end
+	local text = button:GetFontString()
+	if type(text) ~= "table" then
+		return done
+	end
+	if text ~= held.text then
+		MoveLabel(held, text)
+	end
+	return GiveBackShownLabel(held, text) and done
+end
+
+local function HoldButtonFont(text, button, owner, stock)
+	local held = {
+		button = button, owner = owner, text = text, blizzard = ButtonFonts(button, stock),
+		writing = {}, nested = {}, yielded = {}, stale = setmetatable({}, WEAK),
+	}
+	held.fonts = NewStateFonts(held)
+	heldButtons[button], stateFonts[text] = held, held
+	for _, state in ipairs(BUTTON_STATES) do
+		hooksecurefunc(button, state.set, function(_, font)
+			SlotSet(held, state, font)
+		end)
+	end
+	MatchStateFonts(text, held)
+end
+
+local function LiveHeld(text)
+	local held = stateFonts[text]
+	return held and held.text == text and held or nil
+end
+
+local function TakesStateFonts(button)
+	for _, state in ipairs(BUTTON_STATES) do
+		if button[state.get](button) then
+			return true
+		end
+	end
+	return false
+end
+
+local function RootOf(frame)
+	for _ = 1, OWNER_DEPTH do
+		if owners[frame] then
+			return frame
+		end
+		frame = type(frame.GetParent) == "function" and frame:GetParent()
+		if type(frame) ~= "table" or Forbidden(frame) then
+			return nil
+		end
+	end
+	return nil
+end
+
+local function HoldOf(text)
+	local button = ButtonOf(text)
+	if button then
+		return heldButtons[button], button
+	end
+	return LiveHeld(text), nil
+end
+
+local function LabelOffNow(text, painter)
+	if painter and painted[text] ~= nil and painter:GetFontString() ~= text then
+		return true
+	end
+	local held, button = HoldOf(text)
+	if held then
+		return not IsOn(held.owner)
+	end
+	if button and TakesStateFonts(button) then
+		local owner = RootOf(button)
+		if owner then
+			return not IsOn(owner)
+		end
+	end
+	return painted[text] ~= nil
+end
+
+local function LabelOff(text, painter)
+	local ok, off = K.Call(LabelOffNow, text, painter)
+	if not ok then
+		pending[text] = true
+	end
+	return not ok or off
+end
+
+local function FitButtonFontNow(text)
+	local held, button = HoldOf(text)
+	if held then
+		if held.text ~= text and painted[text] == nil then
+			Style.KeepButtonFont(button, held.owner, stocks[held.owner])
+			return
+		end
+		if held.text ~= text then
+			MoveLabel(held, text)
+		end
+		MatchStateFonts(text, held)
+		SettleStale(held)
+		return
+	end
+	if not button or not TakesStateFonts(button) then
+		return
+	end
+	local owner = RootOf(button)
+	if owner then
+		unowned[text] = nil
+		Style.KeepButtonFont(button, owner, stocks[owner])
+	else
+		unowned[text] = button
+	end
+end
+
+local function FitButtonFont(text)
+	if not K.Call(FitButtonFontNow, text) then
+		pending[text] = true
+	end
+end
+
+function Style.Own(frame, active, stock)
+	owners[frame] = owners[frame] or {}
+	stocks[frame] = stock or stocks[frame]
+	for _, known in ipairs(owners[frame]) do
+		if known == active then
+			return
+		end
+	end
+	table.insert(owners[frame], active)
+	for text in pairs(unowned) do
+		FitButtonFont(text)
+	end
+end
+
+Style.IsOn = IsOn
+Style.LabelOff = LabelOff
+
+function Style.SkipChildren(parent, skips)
+	childSkips[parent] = skips
+end
+
+function Style.SkipsChild(parent, child)
+	local skips = childSkips[parent]
+	return skips ~= nil and skips(child) == true
+end
+
+function Style.KeepButtonFont(button, root, stock)
+	local text = button:GetFontString()
+	if type(text) ~= "table" or type(CreateFont) ~= "function" or not IsOn(root) then
+		return
+	end
+	local held = heldButtons[button]
+	if not held then
+		HoldButtonFont(text, button, root, stock)
+	elseif held.text ~= text then
+		MoveLabel(held, text)
+		Style.Text(text)
+	elseif not HasStateFonts(held) then
+		Style.Text(text)
+	end
+end
+
 function Style.Text(text, role, colorName, size)
+	if LabelOff(text) then
+		return text
+	end
 	if role then
 		sizes[text] = size
 	end
@@ -214,6 +689,10 @@ function Style.Text(text, role, colorName, size)
 	if type(wanted) == "function" then
 		wanted = wanted()
 	end
+	local held = LiveHeld(text)
+	if held then
+		Remember(text, held)
+	end
 	if not Style.ApplyFont(text, role, wanted, true) then
 		text:SetFontObject(FALLBACK_FONT)
 	end
@@ -221,6 +700,7 @@ function Style.Text(text, role, colorName, size)
 		Widgets.TextColor(text, colorName)
 		if section then text:SetTextColor(Tokens.Color("capsGold")) end
 	end
+	FitButtonFont(text)
 	return text
 end
 
@@ -382,10 +862,6 @@ local YELLOW_MIN_R, YELLOW_MIN_G, YELLOW_MAX_G, YELLOW_MAX_B = 0.9, 0.7, 0.95, 0
 local SWEEP_COLOR = "text"
 local swept = setmetatable({}, WEAK)
 
-local function Forbidden(object)
-	return type(object.IsForbidden) == "function" and object:IsForbidden() == true
-end
-
 local function IsFontString(region)
 	return type(region) == "table" and not Forbidden(region) and type(region.GetObjectType) == "function" and region:GetObjectType() == "FontString"
 end
@@ -414,7 +890,7 @@ end
 local caps = setmetatable({}, WEAK)
 
 local function PaintSwept(text, entry)
-	if entry.busy then
+	if entry.busy or LabelOff(text) then
 		return
 	end
 	entry.busy = true
@@ -433,10 +909,11 @@ local function PaintSwept(text, entry)
 		Log("a swept text could not take the skin face: " .. tostring(err))
 	end
 	entry.busy = false
+	FitButtonFont(text)
 end
 
 local function RecolorSwept(text, entry, r, g, b)
-	if entry.busy then
+	if entry.busy or LabelOff(text) then
 		return
 	end
 	if r == nil or IsBlizzardYellow(r, g, b) then
@@ -463,7 +940,17 @@ local function OnSweptColor(text, r, g, b)
 end
 
 local function SweepText(text, otherAddon)
-	if swept[text] or roles[text] then
+	if pending[text] then
+		pending[text] = nil
+		if swept[text] then
+			PaintSwept(text, swept[text])
+			return false
+		elseif roles[text] then
+			Style.Text(text)
+			return false
+		end
+	end
+	if swept[text] or roles[text] or LabelOff(text) then
 		return false
 	end
 	local path, size, flags = text:GetFont()
@@ -491,6 +978,10 @@ local function SweepText(text, otherAddon)
 	return true
 end
 
+local function SweepRegion(region, otherAddon)
+	return IsFontString(region) and SweepText(region, otherAddon)
+end
+
 local function SweepFrame(frame, skip, depth, otherAddon)
 	if depth > SWEEP_DEPTH or (skip and skip[frame]) or Forbidden(frame) then
 		return 0
@@ -504,14 +995,15 @@ local function SweepFrame(frame, skip, depth, otherAddon)
 	local count = 0
 	if type(frame.GetRegions) == "function" then
 		for _, region in ipairs({ frame:GetRegions() }) do
-			if IsFontString(region) and SweepText(region, otherAddon) then
+			local ok, took = K.Call(SweepRegion, region, otherAddon)
+			if ok and took then
 				count = count + 1
 			end
 		end
 	end
 	if type(frame.GetChildren) == "function" then
 		for _, child in ipairs({ frame:GetChildren() }) do
-			if type(child) == "table" then
+			if type(child) == "table" and not Style.SkipsChild(frame, child) then
 				count = count + SweepFrame(child, skip, depth + 1, otherAddon)
 			end
 		end
@@ -521,7 +1013,7 @@ end
 
 local function SweepAgainOnShow(frame)
 	local entry = swept[frame]
-	if entry and (not entry.active or entry.active()) then
+	if entry and (owners[frame] == nil or IsOn(frame)) then
 		Style.Sweep(frame, { skip = entry.skip })
 	end
 end
@@ -537,8 +1029,11 @@ function Style.Sweep(frame, opts)
 		return 0
 	end
 	if opts.onShow and not Forbidden(frame) and type(frame.HookScript) == "function" and not swept[frame] then
-		swept[frame] = { skip = opts.skip, active = opts.active }
+		swept[frame] = { skip = opts.skip }
 		frame:HookScript("OnShow", SweepAgainOnShow)
+	end
+	if opts.onShow and opts.active and not Forbidden(frame) then
+		Style.Own(frame, opts.active)
 	end
 	return count
 end
@@ -553,6 +1048,9 @@ function Style.KeepPitch(text)
 end
 
 function Style.MetricText(text, title, cap)
+	if LabelOff(text) then
+		return
+	end
 	local role = roles[text]
 	if kept[text] or not title and (role == "number" or role == "caps" or role == "display") then
 		return
@@ -572,6 +1070,53 @@ function Style.MetricText(text, title, cap)
 	if type(text.SetSpacing) == "function" then
 		text:SetSpacing(cap and 0 or math.max(0, Widgets.Snap(text, 16 * K.Theme.FontScale()) - Widgets.LineHeight(text)))
 	end
+	local held = LiveHeld(text)
+	if held then
+		MatchStateFonts(text, held)
+	end
+end
+
+local function Repaint(text)
+	local entry = swept[text]
+	if entry then
+		PaintSwept(text, entry)
+	else
+		Style.Text(text)
+	end
+end
+
+local function GiveBackOnce(held)
+	if not givenBack[held] then
+		local ok, done = K.Call(GiveBackStateFonts, held)
+		givenBack[held] = ok and done or nil
+	end
+	SettleStale(held)
+end
+
+local function SyncHeld(held)
+	if not IsOn(held.owner) then
+		GiveBackOnce(held)
+		if not IsOn(held.owner) then
+			return
+		end
+	end
+	givenBack[held] = nil
+	local text = held.button:GetFontString()
+	if type(text) == "table" and (text ~= held.text or not HasStateFonts(held)) then
+		Repaint(text)
+	end
+end
+
+function Style.SyncButtonFonts()
+	for _, held in pairs(heldButtons) do
+		K.Call(SyncHeld, held)
+	end
+end
+
+local function RestyleSwept(text, entry)
+	if IsFontString(text) then
+		PaintSwept(text, entry)
+	end
 end
 
 function Style.RestyleAll()
@@ -579,9 +1124,7 @@ function Style.RestyleAll()
 		K.Call(Style.Text, text)
 	end
 	for text, entry in pairs(swept) do
-		if IsFontString(text) then
-			K.Call(PaintSwept, text, entry)
-		end
+		K.Call(RestyleSwept, text, entry)
 	end
 	for bar in pairs(bars) do
 		K.Call(Style.StatusBar, bar)
@@ -601,6 +1144,7 @@ local function FontOptions()
 end
 
 Style.SIZE_MIN, Style.SIZE_MAX, Style.SIZE_STEP = SIZE_MIN, SIZE_MAX, SIZE_STEP
+Style.BUTTON_TEXT_COLORS = BUTTON_TEXT_COLORS
 
 function Style.Rows()
 	return {

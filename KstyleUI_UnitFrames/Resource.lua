@@ -38,11 +38,23 @@ local function PlayerClass()
 	return file
 end
 
-local function Build()
+function Resource.Spec()
 	local element = K.Setup.Layouts.Element(KEY)
-	local position = K.Setup.Layouts.Default(KEY)
+	return KEY, K.Setup.Layouts.Default(KEY), {
+		label = element.label,
+		module = Settings.MODULE,
+		resizable = true,
+		minWidth = LIMITS.minWidth,
+		minHeight = LIMITS.minHeight,
+		maxWidth = LIMITS.maxWidth,
+		maxHeight = LIMITS.maxHeight,
+	}, element.width, element.height
+end
+
+local function Build()
+	local _, position, opts, width, height = Resource.Spec()
 	local holder = CreateFrame("Frame", nil, K.Scale.Root())
-	holder:SetSize(element.width, element.height)
+	holder:SetSize(width, height)
 	holder:SetPoint(position.anchor, K.Scale.Root(), position.anchor, position.x, position.y)
 	local content = CreateFrame("Frame", nil, holder)
 	content:SetAllPoints(holder)
@@ -61,15 +73,7 @@ local function Build()
 	end)
 	state.built = true
 	if K.Layout and K.Layout.Register then
-		K.Layout.Register(holder, KEY, position, {
-			label = element.label,
-			module = Settings.MODULE,
-			resizable = true,
-			minWidth = LIMITS.minWidth,
-			minHeight = LIMITS.minHeight,
-			maxWidth = LIMITS.maxWidth,
-			maxHeight = LIMITS.maxHeight,
-		})
+		K.Layout.Register(holder, KEY, position, opts)
 	end
 end
 

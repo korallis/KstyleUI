@@ -129,6 +129,7 @@ These are the panels KstyleUI places when every module is on, at the default set
 | `minimap.main` | Minimap | Minimap | can change | fixed | `anchor`, `x`, `y`, `scale` |
 | `nameplates.plate` | Nameplate size | Nameplates | can change | fixed | nothing |
 | `qol.lootfeed` | Loot feed | QoL | fixed | fixed | nothing |
+| `qol.range` | Target distance | QoL | fixed | 0.5 to 2 | `anchor`, `x`, `y`, `scale` |
 | `tooltips.anchor` | Tooltip anchor | Tooltips | fixed | 0.5 to 2 | nothing |
 | `unitframes.boss` | Boss frames | UnitFrames | can change | fixed | `anchor`, `x`, `y`, `width`, `height`, `scale` |
 | `unitframes.castbar.player` | Player cast bar | UnitFrames | can change | fixed | `anchor`, `x`, `y`, `width`, `height`, `scale` |

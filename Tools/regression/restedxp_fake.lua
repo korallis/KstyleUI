@@ -19,6 +19,7 @@
 -- The addon table counts each ReloadTheme that redrew the windows in rxp.reloads, each RenderFrame in rxp.renders
 -- and each LoadActiveTheme in rxp.loads. Install runs LoadActiveTheme once, as RestedXP's OnInitialize does before
 -- any other addon can register a theme.
+local ButtonFonts = dofile("Tools/regression/skins_button_fonts.lua")
 local Fake = {}
 
 local WHITE = "Interface/BUTTONS/WHITE8X8"
@@ -394,32 +395,13 @@ local function Maker(env)
 	end
 	-- open(frame) and close(frame) show or hide a frame as RestedXP or a library does, then run its scripts and, as
 	-- the game does when a frame's visibility changes with its parent's, those of every shown frame under it.
-	local function Cascade(frame, script)
-		local fn = frame:GetScript(script)
-		if fn then
-			fn(frame)
-		end
-		for _, child in ipairs({ frame:GetChildren() }) do
-			if child:IsShown() then
-				Cascade(child, script)
-			end
-		end
-	end
-	-- The game runs OnShow and OnHide only when a frame's visibility changes: hiding a frame under a hidden parent,
-	-- or showing one, runs neither.
+	-- The stub runs OnShow and OnHide on the frame and its shown children only when its visibility changes, as the
+	-- game does: hiding a frame under a hidden parent, or showing one, runs neither.
 	function m.open(frame)
-		local seen = frame:IsVisible()
 		m.trust(frame.Show)(frame)
-		if not seen and frame:IsVisible() then
-			Cascade(frame, "OnShow")
-		end
 	end
 	function m.close(frame)
-		local seen = frame:IsVisible()
 		m.trust(frame.Hide)(frame)
-		if seen then
-			Cascade(frame, "OnHide")
-		end
 	end
 	return m
 end
@@ -475,6 +457,8 @@ local function ScrollBar(m, parent, name)
 	return bar
 end
 
+-- PanelButton(m, parent, name, label) is a button on Forever's UIPanelButtonTemplate, whose state fonts are
+-- GameFontNormal, GameFontHighlight and GameFontDisable (SharedUIPanelTemplates.xml at the pinned commit).
 local function PanelButton(m, parent, name, label)
 	local button = m.frame("Button", parent, name, "UIPanelButtonTemplate")
 	for _, key in ipairs({ "Left", "Middle", "Right" }) do
@@ -482,6 +466,9 @@ local function PanelButton(m, parent, name, label)
 	end
 	local text = m.text(button)
 	button:SetFontString(text)
+	button:SetNormalFontObject(ButtonFonts.Font(m.env, "GameFontNormal"))
+	button:SetHighlightFontObject(ButtonFonts.Font(m.env, "GameFontHighlight"))
+	button:SetDisabledFontObject(ButtonFonts.Font(m.env, "GameFontDisable"))
 	button:SetText(label or "Button")
 	return button
 end
@@ -2356,6 +2343,8 @@ function Fake.Windows(env, rxp, opts)
 		if rxp.cleanupBtn then return rxp.cleanupBtn end
 		local button = PanelButton(m, questMap.DetailsFrame, "RXPQuestLogCleanupButton", "Clean up")
 		button:SetSize(200, 22)
+		-- The one RestedXP frame inside a Blizzard window: the client names RestedXP's folder as its source.
+		button.GetSourceLocation = function() return "Interface/AddOns/RXPGuides/QuestLog.lua:1" end
 		rxp.cleanupBtn = button
 		return button
 	end)

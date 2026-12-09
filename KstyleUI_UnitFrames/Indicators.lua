@@ -222,13 +222,17 @@ local function TimerSize(s)
 	return TIMER_EM * size, size
 end
 
+local function IconSettings(view, s, key)
+	return Settings.CanShow(view.kind, key) and s or Settings.defaults[view.kind]
+end
+
 local function Put(view, s, g, spots, key, x, dir, size, gap)
-	local rim = view.rim or 0
-	if rim > 0 and not s[key] and key ~= "marker" and key ~= "resting" then
+	local rim, cfg = view.rim or 0, IconSettings(view, s, key)
+	if rim > 0 and not cfg[key] and key ~= "marker" and key ~= "resting" then
 		spots[key] = { x = x, y = g.glass.y, size = 0 }
 		return x
 	end
-	local own = key == "marker" and g.marker.w or s[key .. "Size"] or 0
+	local own = key == "marker" and g.marker.w or cfg[key .. "Size"] or 0
 	local w, left, right = own > 0 and Snap(view, own) or size, 0, 0
 	local place = key == "pvp" and view.kind == "player" and s.pvpTimer and s.pvpTimerPlace
 	if place == "LEFT" or place == "RIGHT" then
@@ -255,7 +259,8 @@ local function Corners(view, g, s, spots, dir, rowStart, size, gap)
 		local start = side > 0 and lo + ICON_INSET or hi - ICON_INSET
 		local x, edge, most, run = start, top and high or low, 0, {}
 		for _, key in ipairs(PLACED) do
-			if s[key .. "Place"] == name and (key == "marker" and g.marker or s[key] == true) then
+			local cfg = IconSettings(view, s, key)
+			if cfg[key .. "Place"] == name and (key == "marker" and g.marker or cfg[key] == true) then
 				x = Put(view, s, g, spots, key, x, side, size, gap)
 				run[#run + 1], most = spots[key], math.max(most, spots[key].size)
 			end
@@ -274,7 +279,8 @@ local function Corners(view, g, s, spots, dir, rowStart, size, gap)
 			local from, h = run[1] and x or rowStart, 0
 			x = from
 			for _, key in ipairs(SLOTS) do
-				if (s[key .. "Place"] or "") == "" or s[key] ~= true then
+				local cfg = IconSettings(view, s, key)
+				if (cfg[key .. "Place"] or "") == "" or cfg[key] ~= true then
 					x = Put(view, s, g, spots, key, x, dir, size, gap)
 					h = math.max(h, spots[key].size)
 				end
@@ -353,12 +359,12 @@ function Indicators.Layout(view, g, s)
 	view.rim = g.form == "slab" and g.medal and s.fittedSlabs and view.rimSnap or nil
 	local inset = ICON_INSET + (view.rim and view.rowClear or 0)
 	local spots, x = {}, fromRight and (panel.x + panel.w - inset) or (panel.x + inset)
-	if s.leaderPlace ~= "" or s.pvpPlace ~= "" or s.combatPlace ~= "" or s.markerPlace ~= "" or (s.elitePlace or "") ~= "" then Corners(view, g, s, spots, dir, x, size, gap) end
+	if IconSettings(view, s, "leader").leaderPlace ~= "" or s.pvpPlace ~= "" or s.combatPlace ~= "" or s.markerPlace ~= "" or (s.elitePlace or "") ~= "" then Corners(view, g, s, spots, dir, x, size, gap) end
 	for _, key in ipairs(SLOTS) do
 		if not spots[key] then x = Put(view, s, g, spots, key, x, dir, size, gap) end
-		local icon, p = view.icons[key], spots[key]
+		local icon, p, cfg = view.icons[key], spots[key], IconSettings(view, s, key)
 		icon:ClearAllPoints()
-		icon:SetPoint("CENTER", view.parent, "TOPLEFT", Snap(view, p.x + (s[key .. "X"] or 0)), -Snap(view, p.y - (s[key .. "Y"] or 0)))
+		icon:SetPoint("CENTER", view.parent, "TOPLEFT", Snap(view, p.x + (cfg[key .. "X"] or 0)), -Snap(view, p.y - (cfg[key .. "Y"] or 0)))
 		local side = (key ~= "resting" or not s.resting) and p.size or 0
 		icon:SetSize(side, side)
 		if key == "resting" then

@@ -74,7 +74,7 @@ end
 
 local function RefreshSlab()
 	ns.slabHeld = false
-	local main = ns.bars.bar1
+	local main = ns.bars.bar1 or ns.bars.bar2
 	if main then
 		main:RefreshSlab(true)
 	end
@@ -94,6 +94,9 @@ local function ApplyBars(geometryOnly)
 		local bar = ns.bars[def.key]
 		if bar then
 			bar:Apply(geometryOnly)
+			for _, b in ipairs(bar.buttons) do
+				ns.Slab.Dress(b)
+			end
 		elseif ns.running and ns.Config(def.key).enabled then
 			Build(def)
 		end
@@ -379,11 +382,15 @@ end
 
 local function OnTransition()
 	local gamepad = ns.IsGamepad()
-	if gamepad ~= ns.gamepad then
+	local changed = gamepad ~= ns.gamepad
+	if changed then
 		ns.gamepad = gamepad
 		ns.Log(gamepad and "gamepad interface on: KstyleUI's bars hide and drop their bindings" or "gamepad interface off: KstyleUI's bars return")
 	end
 	ApplyAll()
+	if changed then
+		K.Callbacks.Fire("RowRulesChanged")
+	end
 end
 
 local SHAPE_FIELDS = { perRow = "rows", rows = "perRow", buttons = true, orientation = true }

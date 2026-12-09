@@ -280,16 +280,16 @@ assert(not mark:IsShown(), "turning the target highlight off hides it")
 local player = ns.Frames.Get("player").views[1]
 write("unitTooltip", "never")
 W.Enter(player.button)
-assert(env._tooltip == nil, "never shows no unit tooltip")
+assert(U.Tooltip(env) == nil, "never shows no unit tooltip")
 W.Leave(player.button)
 write("unitTooltip", "noCombat")
 env.SetCombat(true)
 W.Enter(player.button)
-assert(env._tooltip == nil, "out of combat only hides the tooltip in combat")
+assert(U.Tooltip(env) == nil, "out of combat only hides the tooltip in combat")
 W.Leave(player.button)
 env.SetCombat(false)
 W.Enter(player.button)
-assert(env._tooltip == "player", "and shows it out of combat")
+assert(U.Tooltip(env) == "player", "and shows it out of combat")
 W.Leave(player.button)
 write("unitTooltip", "always")
 
@@ -338,9 +338,12 @@ end
 -- Cast bars: fill opacity, layering, on the Medallions player cast bar (on Frames, icon side first).
 local cb = (frames and ns.CastBars.Get or ns.CastBars.Inline)("player")[1]
 if frames then
-	local geometry = ns.CastBars.Geometry(200, 20, true, true, 10, nil, true)
+	local function Side(right)
+		return ns.CastBars.SideIcon("player", 200, 20, K.Scale.Root(), { castbarIcon = true, castbarIconSize = 0, castbarIconRight = right, castbarIconX = 0, castbarIconY = 0 })
+	end
+	local geometry = ns.CastBars.Geometry(200, 20, Side(true), true, 10)
 	assert(geometry.icon.x == 180 and geometry.panel.x == 0 and geometry.panel.x + geometry.panel.w <= geometry.icon.x, "the icon sits at the right end, clear of the bar")
-	geometry = ns.CastBars.Geometry(200, 20, true, true, 10)
+	geometry = ns.CastBars.Geometry(200, 20, Side(false), true, 10)
 	assert(geometry.icon.x == 0 and geometry.panel.x > 0, "the default keeps the icon on the left")
 	write("player.castbarIconRight", true)
 	local icon = cb.geometry.icon

@@ -123,7 +123,7 @@ The APIs, proved in the 70862 source (`Blizzard_APIDocumentationGenerated/`): `M
 | Stealth | 30 | `schoolShadow`, and the emblem dims to 0.55 |
 | Shadowform | 28 | `schoolShadow` |
 | Ghost Wolf | 16 | `totemSpirit` (pale blue) |
-| Any other form | | The class colour |
+| Any other form | | The player's class colour, also when the crest shows a target |
 
 No form (0) leaves today's band. A worn mantle tints the band's turning glyphs (`hub.runes`) and lifts them from 0.25 to 0.7, and lights a rim on the band's inner edge (`ringLine32` 122 units across, at full alpha). Every glyph layer turns together: the tide's lit layers and the old ink join the band's own turn (Rotation animations on its group, `SetTarget`), so lit and unlit stay in phase. A change of form ID (Bear to Dire Bear too) turns the whole band one notch, 30 degrees in 0.3 s easing out, and keeps the angle (`SetRotation` on every layer when the turn ends; an interrupted turn lands first); cross-fades the old ink (a copy of the band in the old tint) out as the new fades in over 0.25 s easing in and out; lifts the old rim off as a ripple 10 units outward that fades in 0.35 s easing out (in the new tint when there was none); and fades the new rim and the emblem's dimming in over 0.25 s. The first paint after a reload moves nothing; Motion Off stops every effect in flight and shows each end state, the notch included. Switching the mantle off turns the band back to no notch. Under Frames the active stance button's rim takes the tint (`Button.SetAccent` honours `b.mantle`), and every other button keeps the accent. With both on, the band shows the stance's tint above the tide line and the power's colour below it.
 

@@ -706,6 +706,7 @@ function Plates.RestyleAll()
 	for i = 1, #samples do
 		Restyle(samples[i])
 	end
+	ns.Preview.Restack()
 end
 
 function Plates.Start()

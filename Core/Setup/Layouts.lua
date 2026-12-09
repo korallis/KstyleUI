@@ -1,4 +1,4 @@
--- Layouts.lua: the element keys modules register with Layout, the Lumen DPS, Tank and Healer layouts and the Birg layout (its own places under Medallions) the first-run setup writes: positions, footprints, the bars and meters each switches on, the story slot on the right rail under the map, which stays free yet still sets how large the automatic size may grow, with the quest card in the column beside it, the guide card (RestedXP or Zygor) in the top left corner above the party frames, a place it shares with the raid frames, and each layout class's own places.
+-- Layouts.lua: the element keys modules register with Layout, the Lumen DPS, Tank and Healer layouts and the Birg layout (its own places under Medallions) the first-run setup writes: positions, footprints, the bars and meters each switches on, the story slot on the right rail under the map, which stays free yet still sets how large the automatic size may grow, with the quest card in the column beside it, the guide card (RestedXP or Zygor) in the top left corner above the party frames, a place it shares with the raid frames, each layout class's own places, and QoL's target distance just above the target frame under Medallions, linked to it, over the target's disc on Birg's thin line by a point link to the frame's right end.
 local _, ns = ...
 
 local Setup = ns.Setup or {}
@@ -817,22 +817,41 @@ function Layouts.SlabJoined(saved)
 	return saved.slab ~= false
 end
 
+local function BarOn(bar)
+	return type(bar) ~= "table" or bar.enabled ~= false
+end
+
+function Layouts.CrestFlanked(saved)
+	return BarOn(saved.bar1) or BarOn(saved.bar2)
+end
+
+function Layouts.CrestBuilt(saved)
+	return saved.crest ~= false and Layouts.CrestFlanked(saved)
+end
+
 function Layouts.CrestFree(saved)
 	if not (ns.Store.IsLoaded() and ns.Store.Defaults("Crest")) then return false end
 	saved = saved or ns.Store.Defaults("ActionBars") and ns.Store.Module("ActionBars") or {}
-	return ns.Store.Module("Crest").placement == "free" and saved.crest ~= false and Layouts.SlabJoined(saved)
+	return ns.Store.Module("Crest").placement == "free" and Layouts.CrestBuilt(saved) and Layouts.SlabJoined(saved)
 end
+
+local COMPACT = { minimal = true, light = true }
 
 function Layouts.CrestLook(saved)
 	local loaded = ns.Store.IsLoaded()
 	saved = saved or loaded and ns.Store.Module("ActionBars") or {}
 	if saved.crest == false then return "off" end
-	if loaded and ns.Store.Defaults("Crest") and ns.Store.Module("Crest").look == "minimal" then return "minimal" end
+	local look = loaded and ns.Store.Defaults("Crest") and ns.Store.Module("Crest").look
+	if COMPACT[look] then return look end
 	return "full"
 end
 
+function Layouts.CrestCompact(look)
+	return COMPACT[look] == true
+end
+
 function Layouts.CrestScale(saved)
-	return Layouts.CrestLook(saved) == "minimal" and Layouts.CREST_MINIMAL or 1
+	return COMPACT[Layouts.CrestLook(saved)] and Layouts.CREST_MINIMAL or 1
 end
 
 function Layouts.CrestSide(saved)
@@ -842,7 +861,7 @@ end
 function Layouts.HubGap(class, saved)
 	saved = saved or ns.Store.IsLoaded() and ns.Store.Module("ActionBars") or {}
 	if not Layouts.SlabJoined(saved) then return Layouts.MEDALLIONS_HUB_GAP end
-	if Layouts.CrestFree(saved) or Layouts.CrestLook(saved) == "off" then
+	if Layouts.CrestFree(saved) or not Layouts.CrestBuilt(saved) then
 		return select(4, Layouts.ActionBarGrid(class, "actionbars.bar1", nil, "medallions"))
 	end
 	return Layouts.CrestSide(saved)
@@ -1413,7 +1432,6 @@ function Layouts.DataBarBelowDock(name, key, class, style)
 end
 
 local DOCK_BAND, dockReach, dockHang = 15, 0, 0
-local barClock = false
 local hangLift, hangFrom, hangQueued = 0, 0, false
 Layouts.DOCK_DROP = 15
 local HUNG = { "databars.xp", "databars.strip", "cooldowns.utility", "actionbars.bar3", "actionbars.bar1", "actionbars.bar2", "actionbars.pet", "actionbars.stance", "actionbars.bar4", "actionbars.bar5" }
@@ -1437,15 +1455,39 @@ function Layouts.DockHang()
 	return dockHang
 end
 
-function Layouts.BarClock()
-	return barClock
+do
+	local barClock, announced = false, false
+	local function Announce()
+		if barClock == announced then return end
+		announced = barClock
+		ns.Callbacks.Fire("BarClockChanged", barClock)
+	end
+
+	function Layouts.BarClock()
+		return announced
+	end
+
+	function Layouts.SetBarClock(onBar)
+		onBar = onBar == true
+		if onBar == barClock then return end
+		barClock = onBar
+		ns.Callbacks.Settle(Announce, Announce, "state")
+	end
 end
 
-function Layouts.SetBarClock(onBar)
-	onBar = onBar == true
-	if onBar == barClock then return end
-	barClock = onBar
-	ns.Callbacks.Fire("BarClockChanged", onBar)
+do
+	local trayFramed = false
+
+	function Layouts.TrayFramed()
+		return trayFramed
+	end
+
+	function Layouts.SetTrayFramed(framed)
+		framed = framed == true
+		if framed == trayFramed then return end
+		trayFramed = framed
+		ns.Callbacks.Fire("TrayChanged", framed)
+	end
 end
 
 local function Rehang()
@@ -1462,11 +1504,14 @@ end
 function Layouts.SetDockHang(units)
 	if type(units) ~= "number" or units ~= units or units < 0 or units == dockHang then return end
 	local name = ns.Layout.Setting("preset")
-	if not hangQueued and Layouts.IsOwn(name) then
+	local rehang = not hangQueued and Layouts.IsOwn(name)
+	if rehang then
 		hangQueued, hangFrom = true, OWN_KIT.LineLift(name)
-		C_Timer.After(0, Rehang)
 	end
 	dockHang = units
+	if rehang then
+		ns.Callbacks.Settle(Rehang, Rehang, "layout")
+	end
 end
 
 local SLAB_PLACED = { ["actionbars.bar1"] = true, ["actionbars.bar2"] = true, ["databars.xp"] = true, ["actionbars.pet"] = true, ["actionbars.stance"] = true }
@@ -1476,8 +1521,22 @@ function Layouts.CrestMapPlace(pixel)
 	return { anchor = "TOPRIGHT", x = -(EDGE + overhang), y = -(EDGE + overhang + 20) }
 end
 
+function Layouts.TargetDistance(name, style)
+	if style ~= "medallions" or not layouts[name] then return nil end
+	local key, class, gap = "unitframes.target", ns.Scale.Aspect(), ns.Tokens.Size("gapSmall")
+	local target = Layouts.Aspect(class, style, name, key) or Layouts.Style(name, key, style)
+	local y = target.y + Layouts.BarLift(class, key, style, true, name)
+	local disc = OWN[name] and OWN_KIT.Lined(key) and OWN[name].metrics.disc
+	if disc then
+		local lift = disc / 2 + gap
+		return { anchor = target.anchor, x = target.x + target.width / 2, y = y + target.height / 2 + lift, attachTo = key, side = "above", offset = gap, link = { point = "BOTTOM", target = "RIGHT", y = lift } }
+	end
+	return { anchor = target.anchor, x = target.x, y = y + target.height + gap, attachTo = key, side = "above", offset = gap }
+end
+
 function Layouts.Style(name, key, style)
 	style = style or ns.HudStyle.Current()
+	if key == "qol.range" then return Layouts.TargetDistance(name, style) end
 	if OWN[name] then
 		local own = Own(name, ns.Scale.Aspect(), key, style)
 		if own then return own end
@@ -2599,7 +2658,7 @@ function Layouts.PrepareFits(name, physicalWidth, physicalHeight, enabled, posit
 	end
 	state.groupHeight = groupHeight + state.hubLift
 	state.slab = Layouts.SlabJoined(bars)
-	state.hub = bars.crest ~= false
+	state.hub = Layouts.CrestBuilt(bars)
 	state.free = Layouts.CrestFree(bars)
 	state.ring = Layouts.MEDALLIONS_RING * Layouts.CrestScale(bars)
 	state.crestY = Layouts.CrestPlace(class, name, bars).y + Layouts.CrestSide(bars) / 2

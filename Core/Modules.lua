@@ -69,7 +69,7 @@ end
 local function apply(entry)
 	if loggedIn then
 		ns.Combat.Queue(function()
-			reconcile(entry)
+			ns.Callbacks.Change(reconcile, entry)
 		end)
 	end
 end

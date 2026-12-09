@@ -89,6 +89,34 @@ The auras spike needs a boss pull: aura data turns secret around `ENCOUNTER_STAR
 
 The pull spikes stop on their own after 15 minutes. `/kspike stop` ends them sooner.
 
+## Check button state fonts
+
+The `statefont` spike asks the client what a window button's label draws in as the button changes state, which the regression harness can only guess. Run it once with KstyleUI's Skins module on and once with it off, out of combat.
+
+1. Type `/kspike statefont`. Chat says `statefont started.`
+2. Press **Esc** to open the game menu, then move the pointer over **Settings** and each other button, one at a time.
+3. Open each window you can (the character sheet, the spellbook, the world map, the mail, a merchant, a trainer, the friends list and the rest), wait a second, and move the pointer over each of its buttons.
+4. Type `/reload`. The spike turns each button's highlight, pushed and enabled state on and off from addon code to read the label, and the reload saves the results and clears that.
+5. Type `/kstyle`, switch the Skins module off (or on), `/reload`, and repeat steps 1 to 4.
+
+To probe a window the list leaves out, name its frame: `/kspike statefont SettingsPanel`.
+
+To run it from a pull request's worktree before it merges, link that worktree instead of `~/KstyleUI`, then quit and restart the game:
+
+```bash
+KSTYLEUI_LIVE=~/KstyleUI-wt/<worktree> bash ~/KstyleUI-wt/<worktree>/Tools/dev/link-addons.sh --spike
+```
+
+Link `~/KstyleUI` again afterwards with `bash ~/KstyleUI/Tools/dev/link-addons.sh --spike`.
+
+The agent compares the saved runs with the harness's prediction:
+
+```bash
+lua5.1 Tools/spikes/statefont_report.lua "/Applications/World of Warcraft/_forever_/WTF/Account/<ACCOUNT>/SavedVariables/KstyleUI_Spike.lua"
+```
+
+It lists each difference, says whether the client runs a label's Lua hooks when it swaps the font (the harness's `stateFontHooks` mode) or not (its default), and exits 1 on any difference. `Tools/regression/test-spike-statefont.lua` runs the spike and the report offline in both harness modes.
+
 ## Hand back the results
 
 After a `/reload` or a logout, the game has written two things:
@@ -110,6 +138,7 @@ Tell the agent the spikes are done. The agent reads both and writes the answers 
 | `/kspike pull` | Starts the pull group at once: `combat`, `auras`, `meters` and `cdm`. |
 | `/kspike <name>` | Runs one spike, for example `/kspike fonts`. |
 | `/kspike scale <n>` | Runs the scale spike at user scale `n`, from 0.75 to 1.5. |
+| `/kspike statefont [frame ...]` | Probes the button labels of each open window, and of each frame named, for 15 minutes. |
 | `/kspike shot` | Takes a screenshot now. |
 | `/kspike status` | Prints how many runs are logged and which spikes are still running. |
 | `/kspike stop` | Ends every running spike, marks it finished, and stops `paging` from rebuilding at login. |
@@ -133,6 +162,7 @@ Each run is a row in `KstyleUISpikeDB.runs` with `spike`, `time` (server time), 
 | `combat` | Which units fire `UNIT_COMBAT`, and which arguments are secret in and out of restriction? | `units`: per unit token, the event count and a secret count per argument, in and out of combat. `nameplateFired`, `kinds` and `instanceType`. |
 | `auras` | When does `C_Secrets.ShouldAurasBeSecret()` turn true relative to `ENCOUNTER_START` and `InCombatLockdown()`? Are combo points secret outside restriction? | `flips` (each change of `ShouldAurasBeSecret()` with the combat and encounter state), `events` (encounter, regen and restriction changes), `initial`, and `comboPoints` secret and plain counts in and out of combat. |
 | `meters` | Do `C_DamageMeter` values go secret in combat? Which power types are never secret? | `powerTypes` (each type's `GetPowerTypeSecrecy` level), `available`, and `samples` of the current session: which fields are secret, in and out of combat. |
+| `statefont` | What does a window button's label draw in as the button changes state, and does a hook on the label see the swap? | `skins` (`on`, `off` or `KstyleUI not loaded`), `buttons` (per button: `window`, `path`, `label`, its `stateFonts`, and the label's font object, face and size at `rest`, after `lock`, `unlock`, `pushed`, `released`, `disabled` and `enabled`, and on the first `hover` and `leave` of the pointer, each with the `fired` count of the label's `SetFontObject` and `SetFont` hooks), `measurements` (a fresh FontString's, Font's and EditBox's look; what `SetFontObject` does to a string's own look; whether `CopyFontObject` keeps a family's `russian` member), `userScaled` (the game's text-scale fonts' sizes) and `absentWindows`. |
 | `cdm` | Can `C_CooldownViewer` data and duration objects drive KstyleUI's own cooldown icons in combat? | `categories` and `cooldowns` (the Cooldown Manager's data and its secret fields), `icons`, `builtInCombat`, `calls` (duration objects, secret durations and `SetCooldownFromDurationObject` errors), `setCooldownProbe` (whether plain `SetCooldown` accepts the values), and `samples` comparing the mirror with `EssentialCooldownViewer`. |
 
 ### Read the panels

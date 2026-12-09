@@ -102,23 +102,26 @@ write("player.textBarPlace", "BOTTOM")
 write("player.textBar", false)
 
 -- 3. Every corner on every frame and HUD style, and at the four test screens, with every icon switched on: placed icons never
--- cross the frame's text and no two icons overlap, with the PvP timer's room beside the badge.
+-- cross the frame's text and no two icons overlap, with the PvP timer's room beside the badge. Only icons the frame can
+-- show are placed, by the rule its rows use: the pet and boss frames hide their leader rows and lay the leader slot out
+-- from their defaults (Settings.CanShow, Codex round 2 #1 to #6).
 local function sweep(e, k, n, label)
 	local W2 = function(key, value) k.Options.Write("UnitFrames", key, value) end
+	local function placed(view, key) return n.Settings.defaults[view.kind][key .. "Place"] ~= nil and n.Settings.CanShow(view.kind, key) end
 	for _, view in ipairs(views(n)) do
 		n.Indicators.Extra(view, nil, view.kind == "pet" and 3 or "elite")
 		for _, key in ipairs({ "leader", "pvp", "combat", "elite" }) do
-			if n.Settings.defaults[view.kind][key .. "Place"] ~= nil then W2(view.kind .. "." .. key, true) end
+			if placed(view, key) then W2(view.kind .. "." .. key, true) end
 		end
 		for _, corner in ipairs(CORNERS) do
 			for _, key in ipairs(PLACED) do
-				if n.Settings.defaults[view.kind][key .. "Place"] ~= nil then W2(view.kind .. "." .. key .. "Place", corner) end
+				if placed(view, key) then W2(view.kind .. "." .. key .. "Place", corner) end
 			end
 			e.RunTimers()
 			local g, boxes = view.geometry, {}
 			for _, key in ipairs(PLACED) do
 				local r = region(view, key)
-				if r and view.spots[key] and n.Settings.defaults[view.kind][key .. "Place"] ~= nil then
+				if r and view.spots[key] and placed(view, key) then
 					local box = rect(r)
 					for _, lane in ipairs(LANES) do
 						assert(not (g[lane] and g[lane].w > 0 and overlaps(box, g[lane])), label .. " " .. view.kind .. " " .. corner .. ": " .. key .. " crosses the " .. lane)
@@ -136,7 +139,7 @@ local function sweep(e, k, n, label)
 			end
 		end
 		for _, key in ipairs(PLACED) do
-			if n.Settings.defaults[view.kind][key .. "Place"] ~= nil then W2(view.kind .. "." .. key .. "Place", "") end
+			if placed(view, key) then W2(view.kind .. "." .. key .. "Place", "") end
 		end
 	end
 	e.RunTimers()

@@ -37,7 +37,8 @@ local function Block(env, what)
 	end
 end
 
--- Protect(env, frame) marks a frame protected and records protected calls on it in combat.
+-- Protect(env, frame) marks a frame protected and records protected calls on it in combat. A method the frame
+-- inherits is looked up when called, so AB.Hiding's OnHide model reaches protected frames such as the addon root.
 function AB.Protect(env, frame)
 	if frame._protectedWrap then
 		return
@@ -47,11 +48,11 @@ function AB.Protect(env, frame)
 		return true, true
 	end
 	for _, method in ipairs(PROTECTED_METHODS) do
-		local original = frame[method]
-		if original then
+		local own = rawget(frame, method)
+		if own or frame[method] then
 			frame[method] = function(self, ...)
 				Block(env, (self:GetName() or "frame") .. ":" .. method)
-				return original(self, ...)
+				return (own or getmetatable(self).__index(self, method))(self, ...)
 			end
 		end
 	end
@@ -153,8 +154,9 @@ local function Handle(env, frame)
 end
 AB.Handle = Handle
 
--- Hidden(frame) runs OnHide below a frame that just hid; set by AB.Hiding's section.
-local Hidden
+-- HideWraps(frame) runs the secure OnHide wraps of a frame that just hid and of each shown frame under it; set by
+-- AB.Hiding's section.
+local HideWraps
 
 -- RunSnippet(env, args, body, header, self, ...) runs a wrapped-script body as the restricted environment does.
 local function RunSnippet(env, args, body, header, selfFrame, ...)
@@ -659,10 +661,9 @@ local function InstallGame(env, opts)
 			local hide = frame.Hide
 			frame.Hide = function(self)
 				local wrap = self._wraps and self._wraps.OnHide
-				local shown, visible = self:IsShown(), env._hiding and self:IsVisible()
+				local shown = self:IsShown()
 				hide(self)
-				if shown and wrap then RunSnippet(env, "self", wrap.pre, wrap.header, self) end
-				if visible and not self:IsVisible() then Hidden(self) end
+				if shown and wrap and not env._hiding then RunSnippet(env, "self", wrap.pre, wrap.header, self) end
 			end
 		end
 		return frame
@@ -673,16 +674,16 @@ end
 -- the module's files are not), and the widget_env options.
 AB.InstallGame = InstallGame
 
--- The shared stub's Hide runs no OnHide. With AB.Hiding(env) a shown frame that hides, by Hide or SetShown(false), runs OnHide on
--- itself and every shown descendant, as the client does, so a test reaches a hide handler only through the code that hides it.
--- A descendant's secure OnHide wrap runs too; a secure frame's own wrap already ran in its Hide.
-Hidden = function(frame, below)
-	local fn = frame._scripts and frame._scripts.OnHide
-	if fn then fn(frame) end
-	local wrap = below and frame._wraps and frame._wraps.OnHide
+-- The shared stub's Hide runs OnHide, once, on a visible frame that hides and on every shown frame under it, as the
+-- client does. With AB.Hiding(env) such a hide, by Hide or SetShown(false), then runs the secure OnHide wrap of each of
+-- those frames, once, so a test reaches a hide handler and its wrap only through the code that hides it. The wraps run
+-- after the frames are hidden, so a wrap that hides another of them finds it hidden already. This is the only place the
+-- wraps run while hiding is on.
+HideWraps = function(frame)
+	local wrap = frame._wraps and frame._wraps.OnHide
 	if wrap then RunSnippet(rawget(frame, "_env"), "self", wrap.pre, wrap.header, frame) end
 	for _, kid in ipairs(frame._kids or {}) do
-		if kid._shown then Hidden(kid, true) end
+		if kid._shown then HideWraps(kid) end
 	end
 end
 
@@ -695,7 +696,7 @@ function AB.Hiding(env)
 			wrapped[key] = function(self, shown, ...)
 				local visible = self:IsVisible()
 				index(self, key)(self, shown, ...)
-				if visible and not self:IsVisible() then Hidden(self) end
+				if visible and not self:IsVisible() then HideWraps(self) end
 			end
 		end
 		meta.__index = function(object, key)
@@ -865,6 +866,37 @@ function AB.PressKey(env, key, down)
 		return true
 	end
 	return false
+end
+
+-- Units(env, units) answers UnitRace, UnitClass, UnitSex, UnitLevel and UnitIsPlayer for each unit that exists from
+-- units[unit] = { race = token, class = file, sex, level, player }, player true unless set (false for an NPC, or a
+-- secret), as the crest's Crest shows reads its target. A unit with no entry, or a target not held, answers nothing.
+function AB.Units(env, units)
+	local function Unit(unit)
+		return env.UnitExists(unit) and units[unit] or nil
+	end
+	env.UnitRace = function(unit)
+		local u = Unit(unit)
+		if u and u.race then return u.race, u.race, 1 end
+	end
+	env.UnitClass = function(unit)
+		local u = Unit(unit)
+		if u then return u.class, u.class, 1 end
+	end
+	env.UnitSex = function(unit)
+		local u = Unit(unit)
+		return u and u.sex
+	end
+	env.UnitLevel = function(unit)
+		local u = Unit(unit)
+		return u and u.level
+	end
+	env.UnitIsPlayer = function(unit)
+		local u = Unit(unit)
+		if not u then return false end
+		if u.player == nil then return true end
+		return u.player
+	end
 end
 
 -- Used(env) -> the last action the game used, or nil.

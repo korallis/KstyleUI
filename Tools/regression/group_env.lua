@@ -771,23 +771,16 @@ local function makeHeader(env, header)
 	env._headers[#env._headers + 1] = header
 end
 
--- OnAttributeChanged fires even when SetAttribute repeats a value; OnShow/OnHide require a visibility change.
+-- OnAttributeChanged fires even when SetAttribute repeats a value; the stub runs OnShow and OnHide on a visibility change.
 local function makeAttributeScripts(env, button)
 	local base = getmetatable(button).__index
-	local setAttribute, hide = base(button, "SetAttribute"), base(button, "Hide")
+	local setAttribute = base(button, "SetAttribute")
 	rawset(button, "SetAttribute", function(self, key, value)
 		setAttribute(self, key, value)
 		if self._wrapped and not tostring(key):match("^_") then
 			self._wrapped(key, value)
 		end
 		runScript(env, self, "OnAttributeChanged", key, value)
-	end)
-	rawset(button, "Hide", function(self)
-		local was = self._shown
-		hide(self)
-		if was then
-			runScript(env, self, "OnHide")
-		end
 	end)
 end
 
@@ -877,8 +870,16 @@ end
 -- Blizzard's group frames and the tooltip, as plain frames, so hiding and restoring them can be seen.
 local function installBlizzard(env)
 	env.PartyFrame = env.CreateFrame("Frame", "PartyFrame", env.UIParent)
+	-- Blizzard's raid manager and container, where its XML and Edit Mode put them (Gethe/wow-ui-source 9dc84f0): the
+	-- manager 222 by 140 at UIParent's top left, 7 right and 140 down
+	-- (Blizzard_CompactRaidFrames/Mainline/Blizzard_CompactRaidFrameManager.xml:112-119), and the container's top left at
+	-- the manager's top right, 5 down (Blizzard_EditMode/Mainline/EditModePresetLayouts.lua:333-339). The container sizes
+	-- itself to the raid frames in it (ResizeLayoutFrame), which the stand-in has none of.
 	env.CompactRaidFrameContainer = env.CreateFrame("Frame", "CompactRaidFrameContainer", env.UIParent)
 	env.CompactRaidFrameManager = env.CreateFrame("Frame", "CompactRaidFrameManager", env.UIParent)
+	env.CompactRaidFrameManager:SetSize(222, 140)
+	env.CompactRaidFrameManager:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 7, -140)
+	env.CompactRaidFrameContainer:SetPoint("TOPLEFT", env.CompactRaidFrameManager, "TOPRIGHT", 0, -5)
 	env.GameTooltip = env.CreateFrame("GameTooltip", "GameTooltip", env.UIParent)
 	env.GameTooltip_SetDefaultAnchor = function(tooltip, owner)
 		tooltip._owner = owner

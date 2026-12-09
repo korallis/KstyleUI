@@ -23,4 +23,5 @@
 	<Script file="Auras.lua"/>
 	<Script file="Meters.lua"/>
 	<Script file="Cooldowns.lua"/>
+	<Script file="StateFonts.lua"/>
 </Ui>

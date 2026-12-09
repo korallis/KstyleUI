@@ -202,11 +202,11 @@ assert(U.Shown(env, boss.views[1].name) == "MAGMATUS", "bosses update on INSTANC
 assert(U.Shown(env, boss.views[1].levelText) == "??", "a level of -1 shows ??")
 noErrors("other units")
 
--- Tooltips use Blizzard's unit frame helpers.
+-- Hovering a frame opens its unit's tooltip, and leaving closes it.
 W.Enter(player.button)
-assert(env._tooltip == "player", "hovering a frame shows the unit tooltip")
+assert(U.Tooltip(env) == "player", "hovering a frame shows the unit tooltip")
 W.Leave(player.button)
-assert(env._tooltip == nil, "leaving hides it")
+assert(U.Tooltip(env) == nil, "leaving hides it")
 
 -- Settings: switching the portrait off gives the panel the whole frame.
 K.Options.Write("UnitFrames", "player.portrait", false)

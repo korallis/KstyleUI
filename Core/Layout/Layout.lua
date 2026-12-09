@@ -1,4 +1,4 @@
--- Layout.lua: the Layout registry: each element's per-profile position, size, scale, strata, shown rule and opacity, applied in whole pixels, and Layout Mode sessions with undo.
+-- Layout.lua: the Layout registry: each element's per-profile position, size, scale, strata, shown rule and opacity, applied in whole pixels, the owner-off state (Park) that takes an element out of its rule, and Layout Mode sessions with undo.
 local addonName, ns = ...
 
 local Layout = ns.Layout
@@ -496,11 +496,17 @@ function Layout.CanAttach(key, target)
 	return true
 end
 
-local function LinkTarget(el)
-	local key = el.settings.attachTo
-	local target = key ~= "" and elements[key]
-	if target and Layout.Live(key) and target.settings.shown ~= "never" and Layout.CanAttach(el.key, key) then
+local function Registered(key)
+	local target = elements[key]
+	if target and IsLive(target) and target.settings.shown ~= "never" then
 		return target
+	end
+end
+
+local function LinkTarget(el, find)
+	local key = el.settings.attachTo
+	if key ~= "" and Layout.CanAttach(el.key, key) then
+		return (find or Registered)(key)
 	end
 end
 
@@ -571,22 +577,22 @@ local function LinkedRect(el, w, h, offset)
 end
 
 local MATCH = { width = "matchWidth", height = "matchHeight" }
-local function MatchTarget(el, field)
+local function MatchTarget(el, field, find)
 	local s = el.settings
 	if not s[MATCH[field]] then return end
 	local key = s.link and s.link[field]
-	local target = key and elements[key]
-	if target and target ~= el and Layout.Live(key) and target.settings.shown ~= "never" then return target end
-	return LinkTarget(el)
+	local target = key and (find or Registered)(key)
+	if target and target.key ~= el.key then return target end
+	return LinkTarget(el, find)
 end
 
-local function SizeSource(el, field)
-	local target = MatchTarget(el, field)
+local function SizeSource(el, field, find)
+	local target = MatchTarget(el, field, find)
 	local at = target
 	for _ = 1, 32 do
 		if at == el then return end
 		if not at then return target end
-		at = MatchTarget(at, field)
+		at = MatchTarget(at, field, find)
 	end
 	return target
 end
@@ -660,8 +666,10 @@ local function StyleDefault(el)
 		end
 	end
 	el.style = over and style or nil
-	el.styled, el.presetLink, el.clear, el.clearLive = {}, nil, nil, nil
-	presetLinked[el.key] = over and over.attachTo and el or nil
+	el.styled, el.presetLink, el.presetPoint, el.clear, el.clearLive = {}, nil, nil, nil, nil
+	if elements[el.key] == el then
+		presetLinked[el.key] = over and over.attachTo and el or nil
+	end
 	if over then
 		for field, always in pairs(STYLED) do
 			local applies = PresetSets(el, over, field)
@@ -674,6 +682,9 @@ local function StyleDefault(el)
 		el.presetLink = over.attachTo and not (saved and saved.anchor) and not PresetLoops(el.key, over.attachTo, style, layouts) or nil
 		if el.presetLink then
 			d.attachTo, d.side, d.offset = over.attachTo, over.side, over.offset
+			local own = Entry(el.key)
+			local linked = own and (own.attachTo ~= nil or own.side ~= nil or own.offset ~= nil or own.link ~= nil)
+			el.presetPoint = over.link and not linked and CHECK.link(el, over.link) or nil
 			el.clear, el.clearPad, el.clearGap = over.clear, over.clearPad or 0, over.clearGap or 0
 		elseif over.clearLive and not over.attachTo then
 			local own = Entry(style .. ":" .. el.key)
@@ -714,7 +725,7 @@ local function Resolve(el)
 	for i = 1, #FIELDS do
 		s[FIELDS[i]] = d[FIELDS[i]]
 	end
-	s.link = nil
+	s.link = el.presetPoint and Copy(el.presetPoint) or nil
 	for _, key in ipairs({ el.key, el.style and StoreKey(el, "anchor") or nil }) do
 		local entry = Entry(key)
 		if entry and entry.link ~= nil and key == el.key then s.link = CHECK.link(el, entry.link) end
@@ -735,10 +746,14 @@ local function Resolve(el)
 		if el.aspect then
 			s.width, s.height = AspectFit(el, s.width)
 		end
-	else
+	elseif el.frame then
 		s.width, s.height = FrameSize(el.frame)
+	else
+		s.width, s.height = el.base.width, el.base.height
 	end
-	links[el.key] = (s.attachTo ~= "" or el.clearLive or s.link and (s.link.width or s.link.height)) and el or nil
+	if elements[el.key] == el then
+		links[el.key] = (s.attachTo ~= "" or el.clearLive or s.link and (s.link.width or s.link.height)) and el or nil
+	end
 	if el.key == "databars.strip" and Store.IsLoaded() and (Store.Module("DataBars").strip or {}).enabled == false then s.shown = "never" end
 	el.seated = el.style and ns.Setup.Layouts.SlabSeated(el.key) or nil
 	if el.seated and ns.Setup.Layouts.SlabJoined(Store.Module("ActionBars")) then
@@ -800,7 +815,7 @@ local function Place(el, anchor, x, y, w, h, f, pixel)
 	if el.clearLive then bottom = Cleared(el, left, bottom, w, h) end
 	left, bottom = Layout.Clamp(el.key, left, bottom, w, h)
 	left, bottom = G.Align(left, pixel), G.Align(bottom, pixel)
-	el.left, el.bottom = left, bottom
+	el.left, el.bottom, el.width, el.height = left, bottom, w, h
 	local _, ax, ay = G.Position(left, bottom, w, h, rw, rh, anchor)
 	local frame = el.frame
 	frame:ClearAllPoints()
@@ -853,7 +868,79 @@ local function ApplyStrata(el)
 	end
 end
 
-local function ApplyGeometry(el, quiet)
+local revision = 0
+
+local function AnnounceApplied()
+	ns.Callbacks.Fire("LayoutApplied")
+end
+
+local function Moved(el)
+	local s, mark, live = el.settings, el.mark, IsLive(el)
+	if mark and mark[1] == el.left and mark[2] == el.bottom and mark[3] == el.width and mark[4] == el.height
+		and mark[5] == s.shown and mark[6] == s.alphaIdle and mark[7] == live then
+		return false
+	end
+	mark = mark or {}
+	mark[1], mark[2], mark[3], mark[4] = el.left, el.bottom, el.width, el.height
+	mark[5], mark[6], mark[7] = s.shown, s.alphaIdle, live
+	el.mark = mark
+	return true
+end
+
+local function Applied(el)
+	if el and not Moved(el) then
+		return
+	end
+	revision = revision + 1
+	ns.Callbacks.Settle(SECTION, AnnounceApplied, "state")
+end
+
+local AxisSize
+local EXTRA = { width = "extraWidth", height = "extraHeight" }
+local LIMIT = { width = { "minWidth", "maxWidth" }, height = { "minHeight", "maxHeight" } }
+
+local function SourceSize(target, field, pixel, find, busy)
+	if not find or elements[target.key] == target and ModuleRunning(target) then
+		local _, _, w, h = Layout.Rect(target.key)
+		return field == "width" and w or h
+	end
+	local f = target.frame and Factor(target.frame) or target.opts.scalable and target.settings.scale or 1
+	if not target.opts.resizable or busy[target] then
+		return target.settings[field] * f
+	end
+	busy[target] = true
+	local size = AxisSize(target, field, f, pixel, find, busy)
+	busy[target] = nil
+	return size * f
+end
+
+local function Matched(el, field, f, pixel, find, busy)
+	local source = el.settings[MATCH[field]] and SizeSource(el, field, find)
+	if source then
+		local limits = LIMIT[field]
+		return Clamp((SourceSize(source, field, pixel, find, busy) + el.settings[EXTRA[field]]) / f, el.limits[limits[1]], el.limits[limits[2]])
+	end
+end
+
+AxisSize = function(el, field, f, pixel, find, busy)
+	local own = Matched(el, field, f, pixel, find, busy)
+	local size = own or el.settings[field]
+	if el.aspect then
+		local wide = field == "width" and own or Matched(el, "width", f, pixel, find, busy)
+		local tall = field == "height" and own or Matched(el, "height", f, pixel, find, busy)
+		if wide or tall then
+			local width, height = AspectFit(el, wide or tall * el.aspect)
+			size = field == "width" and width or height
+		end
+	end
+	return G.SnapSize(size, f, pixel)
+end
+
+local function DrawnSize(el, f, pixel)
+	return AxisSize(el, "width", f, pixel), AxisSize(el, "height", f, pixel)
+end
+
+local function PlaceGeometry(el, quiet)
 	local frame, s = el.frame, el.settings
 	if el.docked then
 		ApplyStrata(el)
@@ -875,18 +962,7 @@ local function ApplyGeometry(el, quiet)
 	local pixel = Scale.Pixel(1)
 	local w, h
 	if el.opts.resizable then
-		local width, height = s.width, s.height
-		local wide, tall = s.matchWidth and SizeSource(el, "width"), s.matchHeight and SizeSource(el, "height")
-		if wide then
-			local _, _, tw = Layout.Rect(wide.key)
-			width = Clamp((tw + s.extraWidth) / f, el.limits.minWidth, el.limits.maxWidth)
-		end
-		if tall then
-			local _, _, _, th = Layout.Rect(tall.key)
-			height = Clamp((th + s.extraHeight) / f, el.limits.minHeight, el.limits.maxHeight)
-		end
-		if el.aspect and (wide or tall) then width, height = AspectFit(el, wide and width or height * el.aspect) end
-		w, h = G.SnapSize(width, f, pixel), G.SnapSize(height, f, pixel)
+		w, h = DrawnSize(el, f, pixel)
 		frame:SetSize(w, h)
 		el.snapWidth, el.snapHeight = nil, nil
 	else
@@ -905,6 +981,11 @@ local function ApplyGeometry(el, quiet)
 	end
 	ApplyStrata(el)
 	el.placing = false
+end
+
+local function ApplyGeometry(el, quiet)
+	PlaceGeometry(el, quiet)
+	Applied(el)
 end
 
 local function LogDriver(el, driver)
@@ -963,6 +1044,9 @@ local function ApplyVisibility(el)
 		ApplySecureVisibility(el)
 		return
 	end
+	if el.parked then
+		return
+	end
 	if el.driver then
 		if type(UnregisterStateDriver) == "function" then
 			UnregisterStateDriver(el.frame, "visibility")
@@ -981,6 +1065,9 @@ local function ApplyVisibility(el)
 end
 
 local function ApplyAlpha(el, instant, duration)
+	if el.parked then
+		return
+	end
 	local s = el.settings
 	local alpha = Watch.Alpha(el)
 	local calm, rest = Layout.Calm, Layout.Rest
@@ -1010,15 +1097,16 @@ local function Queue(el)
 	end
 end
 
-local function OnElementSize(frame)
-	local el = byFrame[frame]
-	if not el or el.placing then return end
+local function FollowSize(el, frame)
+	local f = Factor(frame)
+	local w, h = FrameSize(frame)
+	el.width, el.height = w * f, h * f
+	Applied(el)
 	RefreshLinks(el.key)
 	if el.opts.resizable then
 		return
 	end
-	local f, pixel = Factor(frame), Scale.Pixel(1)
-	local w, h = FrameSize(frame)
+	local pixel = Scale.Pixel(1)
 	if w <= 0 or h <= 0 or (abs(G.SnapSize(w, f, pixel) - w) * f < pixel / 1000 and abs(G.SnapSize(h, f, pixel) - h) * f < pixel / 1000) then
 		return
 	end
@@ -1027,6 +1115,12 @@ local function OnElementSize(frame)
 	else
 		ApplyGeometry(el, true)
 	end
+end
+
+local function OnElementSize(frame)
+	local el = byFrame[frame]
+	if not el or el.placing then return end
+	ns.Callbacks.Change(FollowSize, el, frame)
 end
 
 local function LogPath(el)
@@ -1045,6 +1139,7 @@ local function Apply(el, instant)
 		LogPath(el)
 	else
 		Queue(el)
+		Applied(el)
 	end
 	ApplyAlpha(el, instant)
 	RefreshLinks(el.key)
@@ -1074,11 +1169,16 @@ local function TopInset()
 	return setup and setup.TopInset() or 0
 end
 
-local function ApplyAll(instant)
+local function ApplyEach(instant)
+	Applied()
 	state.topInset = TopInset()
 	for i = 1, #order do
 		ns.Call(Apply, elements[order[i]], instant)
 	end
+end
+
+local function ApplyAll(instant)
+	ns.Callbacks.Change(ApplyEach, instant)
 end
 
 local function LeaveForCombat()
@@ -1097,7 +1197,7 @@ Watch.Bind({
 	ApplyVisibility = ApplyVisibility, ApplyAlpha = ApplyAlpha, LeaveForCombat = LeaveForCombat,
 })
 
-local function Changed(el)
+local function FollowChange(el)
 	Resolve(el)
 	for _, other in pairs(presetLinked) do
 		local linked = other.presetLink
@@ -1116,6 +1216,10 @@ local function Changed(el)
 	if state.active then
 		Mode("Changed", el.key)
 	end
+end
+
+local function Changed(el)
+	ns.Callbacks.Change(FollowChange, el)
 end
 
 local function Record(changes, merge)
@@ -1177,7 +1281,7 @@ local function Owner(key)
 	return elements[key] or elements[key:match("^%a+:(.+)$") or ""]
 end
 
-local function WriteEntries(entries)
+local function WriteEach(entries)
 	local keys = {}
 	for key in pairs(entries) do
 		keys[#keys + 1] = key
@@ -1189,6 +1293,10 @@ local function WriteEntries(entries)
 			Changed(el)
 		end
 	end
+end
+
+local function WriteEntries(entries)
+	ns.Callbacks.Change(WriteEach, entries)
 end
 
 local CLEAR = {}
@@ -1231,10 +1339,7 @@ local OPTION_CHECK = {
 	maxHeight = function(v) return IsFinite(v) and v > 0 end,
 }
 
-local function CheckRegister(frame, key, position, opts)
-	if type(frame) ~= "table" or type(frame.SetPoint) ~= "function" then
-		return "frame must be a frame, got " .. type(frame)
-	end
+local function CheckSpec(key, position, opts)
 	if type(key) ~= "string" or key == "" or #key > MAX_KEY then
 		return "key must be text of 1 to 64 characters, got " .. tostring(key)
 	end
@@ -1260,6 +1365,13 @@ local function CheckRegister(frame, key, position, opts)
 	end
 end
 
+local function CheckRegister(frame, key, position, opts)
+	if type(frame) ~= "table" or type(frame.SetPoint) ~= "function" then
+		return "frame must be a frame, got " .. type(frame)
+	end
+	return CheckSpec(key, position, opts)
+end
+
 local function OnShow(frame)
 	local el = byFrame[frame]
 	if not el then
@@ -1275,7 +1387,14 @@ local function OnShow(frame)
 	end
 end
 
-local function Defaults(el, frame, position, opts)
+local function Measured(frame, width, height)
+	if frame then
+		return FrameSize(frame)
+	end
+	return IsFinite(width) and width > 0 and width or 0, IsFinite(height) and height > 0 and height or 0
+end
+
+local function Defaults(el, frame, position, opts, width, height)
 	local limits = {
 		minWidth = opts.minWidth or DEFAULT_MIN_SIZE,
 		minHeight = opts.minHeight or DEFAULT_MIN_SIZE,
@@ -1285,7 +1404,7 @@ local function Defaults(el, frame, position, opts)
 	limits.maxWidth = max(limits.minWidth, limits.maxWidth)
 	limits.maxHeight = max(limits.minHeight, limits.maxHeight)
 	el.limits = limits
-	local w, h = FrameSize(frame)
+	local w, h = Measured(frame, width, height)
 	if opts.resizable then
 		w = Clamp(w > 0 and w or DEFAULT_SIZE, limits.minWidth, limits.maxWidth)
 		h = Clamp(h > 0 and h or DEFAULT_SIZE, limits.minHeight, limits.maxHeight)
@@ -1296,11 +1415,11 @@ local function Defaults(el, frame, position, opts)
 		w, h = AspectFit(el, w)
 	end
 	local scale = 1
-	if opts.scalable then
+	if opts.scalable and frame then
 		local own = frame:GetScale()
 		scale = IsFinite(own) and Clamp(own, SCALE_MIN, SCALE_MAX) or 1
 	end
-	local strata = frame:GetFrameStrata()
+	local strata = frame and frame:GetFrameStrata()
 	if IsSecret(strata) or type(strata) ~= "string" or strata == "" then
 		strata = DEFAULT_STRATA
 	end
@@ -1374,6 +1493,69 @@ function Layout.Register(frame, key, defaultPosition, opts)
 	end
 end
 
+local function Unregistered(key, position, opts, width, height)
+	local el = { key = key, settings = {}, opts = Copy(opts or {}) }
+	el.base = Defaults(el, nil, position, el.opts, width, height)
+	Resolve(el)
+	return el
+end
+
+local function Configured(el, specs)
+	local found, missing = { [el.key] = el }, nil
+	local function find(key)
+		if found[key] ~= nil then return found[key] or nil end
+		local position, opts, width, height, live
+		if specs then position, opts, width, height, live = specs(key) end
+		if position == nil then
+			if not elements[key] then
+				missing = missing or key
+				return nil
+			end
+			found[key] = Registered(key) or false
+		elseif live and not CheckSpec(key, position, opts) then
+			local target = elements[key] or Unregistered(key, position, opts, width, height)
+			found[key] = target.settings.shown ~= "never" and target or false
+		else
+			found[key] = false
+		end
+		return found[key] or nil
+	end
+	local function missed()
+		local key = missing
+		missing = nil
+		return key
+	end
+	return find, missed
+end
+
+function Layout.Resolved(key, defaultPosition, opts, width, height, specs)
+	local el = elements[key]
+	if not el then
+		local problem = CheckSpec(key, defaultPosition, opts)
+		if problem then
+			error("KstyleUI.Layout.Resolved: " .. problem, 2)
+		end
+		el = Unregistered(key, defaultPosition, opts, width, height)
+	end
+	local w, h = el.settings.width, el.settings.height
+	local unresolved
+	if el.opts.resizable then
+		local f, pixel = el.frame and Factor(el.frame) or 1, Scale.Pixel(1)
+		if elements[key] == el and ModuleRunning(el) then
+			w, h = DrawnSize(el, f, pixel)
+		else
+			local find, missed = Configured(el, specs)
+			local busy = { [el] = true }
+			w = AxisSize(el, "width", f, pixel, find, busy)
+			local wide = missed()
+			h = AxisSize(el, "height", f, pixel, find, busy)
+			local tall = missed()
+			w, h, unresolved = not wide and w or nil, not tall and h or nil, wide or tall
+		end
+	end
+	return Copy(el.settings), Copy(el.default), w, h, unresolved
+end
+
 function Layout.Elements()
 	local out = {}
 	for i, key in ipairs(order) do
@@ -1422,6 +1604,16 @@ function Layout.Live(key)
 	return el ~= nil and IsLive(el)
 end
 
+local function FollowLive(el)
+	Applied(el)
+	RefreshLinks(el.key)
+	Watch.Update()
+	if state.active then
+		Mode("Changed", el.key)
+	end
+	ns.Callbacks.Fire("LayoutChanged", el.key)
+end
+
 function Layout.SetLive(key, live)
 	local el = elements[key]
 	if not el then
@@ -1432,12 +1624,29 @@ function Layout.SetLive(key, live)
 		return true
 	end
 	el.live = live
-	RefreshLinks(key)
-	Watch.Update()
-	if state.active then
-		Mode("Changed", key)
+	ns.Callbacks.Change(FollowLive, el)
+	return true
+end
+
+function Layout.Park(key, parked)
+	local el = elements[key]
+	if not el then
+		return false
 	end
-	ns.Callbacks.Fire("LayoutChanged", key)
+	parked = parked == true
+	if (el.parked == true) == parked then
+		return true
+	end
+	el.parked = parked or nil
+	if parked then
+		el.hidden = false
+		Motion.Stop(el.alphaTween)
+		el.alphaTween, el.alphaTarget = nil, nil
+	end
+	Watch.Update()
+	if not parked then
+		ns.Call(Apply, el, true)
+	end
 	return true
 end
 
@@ -1531,6 +1740,10 @@ function Layout.Update(key, values, merge, frames)
 	return true
 end
 
+function Layout.Revision()
+	return revision
+end
+
 function Layout.Rect(key)
 	local el = elements[key]
 	if not el then
@@ -1588,6 +1801,14 @@ function Layout.SavedField(key, field, style)
 	end
 end
 
+function Layout.SavedScale(key, base)
+	local style, layouts = Style()
+	local over = style and layouts.Style(Layout.Setting("preset"), key, style)
+	local entry = Entry(over and style .. ":" .. key or key)
+	local saved = entry and entry.scale ~= nil and CHECK.scale({ key = key, opts = { scalable = true } }, entry.scale, false)
+	return saved or over and over.scale or base
+end
+
 function Layout.Preview(key, left, bottom, w, h, scale)
 	local el = elements[key]
 	local frame = el.frame
@@ -1619,18 +1840,22 @@ function Layout.Restore(key)
 	end
 end
 
+local function RefreshElement(el)
+	Resolve(el)
+	Watch.Update()
+	ns.Call(Apply, el, true)
+	ns.Callbacks.Fire("LayoutChanged", el.key)
+	if state.active then
+		Mode("Refresh")
+	end
+end
+
 function Layout.Refresh(key)
 	local el = elements[key]
 	if not el then
 		return false
 	end
-	Resolve(el)
-	Watch.Update()
-	ns.Call(Apply, el, true)
-	ns.Callbacks.Fire("LayoutChanged", key)
-	if state.active then
-		Mode("Refresh")
-	end
+	ns.Callbacks.Change(RefreshElement, el)
 	return true
 end
 
@@ -1665,6 +1890,12 @@ function Layout.Reset(key)
 	return true
 end
 
+local function ChangeEach(moved)
+	for _, el in ipairs(moved) do
+		Changed(el)
+	end
+end
+
 function Layout.ResetAll()
 	if not Store.IsLoaded() then
 		return false
@@ -1679,9 +1910,7 @@ function Layout.ResetAll()
 	if #moved > 0 then
 		Record(changes)
 	end
-	for _, el in ipairs(moved) do
-		Changed(el)
-	end
+	ns.Callbacks.Change(ChangeEach, moved)
 	return true
 end
 
@@ -1910,7 +2139,9 @@ function Layout.CapturePositions()
 	end
 	for _, key in ipairs(order) do
 		local el = elements[key]
-		positions[StoreKey(el, "anchor")] = { anchor = el.settings.anchor, x = el.settings.x, y = el.settings.y }
+		if not el.presetLink then
+			positions[StoreKey(el, "anchor")] = { anchor = el.settings.anchor, x = el.settings.x, y = el.settings.y }
+		end
 	end
 	return positions
 end

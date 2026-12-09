@@ -1,5 +1,5 @@
 -- _ranged.lua: the hunter's, mage's and warlock's crest tracker stories (KstyleUI_ActionBars/SlabRanged.lua), and the warrior's,
--- paladin's, rogue's, priest's, druid's and shaman's rail story under RENDER_TRACKERS_BUILD=rail (one buffed seat pressed at 1 s with both rails full), the priest's rail_infusion and shaman's rail_tide builds and the rogue's vial builds, which
+-- paladin's, rogue's, priest's, druid's and shaman's rail story under RENDER_TRACKERS_BUILD=rail (one buffed seat pressed at 1 s with both rails full), the druid's light build (Eclipse at three charges and Clearcasting, the Light crest's two readouts), the priest's rail_infusion and shaman's rail_tide builds and the rogue's vial builds, which
 -- _trackers.lua plays for those classes under RENDER_TRACKERS: steel (every piece known, nothing up, no pet, empty
 -- bags), lit (the story at its LIT time, every piece up) or moment, the story RENDER_TRACKERS_T seconds in (6 when
 -- unset). Blizzard's aura slots (Tools/regression/aura_slots.lua) and the addon's own bag and pet handlers take every
@@ -307,7 +307,9 @@ local STORIES = {
 		known = { 22812, 22842, 29166, 20748, 9863, 17116, 5229, 5209, 17329, 9821, 17007, 1259799 },
 		cooling = { [22812] = { 1, 60 } }, casts = { { 1, 22812 } }, trinket = { item = 5002, spell = 9002, used = 1000, cooldown = 120 },
 		auras = { { unit = "player", id = 22812, icon = 136097, at = 1.5, duration = 15 } },
-		builds = { rail = {} },
+		builds = { rail = {},
+			light = { auras = { { unit = "player", id = 408255, icon = 236151, at = 1.5, duration = 15, count = 3 },
+				{ unit = "player", id = 16870, icon = 136170, at = 2, duration = 15 } } } },
 	},
 	SHAMAN = {
 		railOnly = true, lit = 5, icons = {}, race = "Troll",

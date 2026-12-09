@@ -69,18 +69,26 @@ function Remote:Group(index, label)
 	return group
 end
 
-local function Record(entry)
-	return {
-		empty = false, itemID = entry.id, name = entry.name, icon = entry.icon, count = entry.count,
-		quality = entry.quality, junk = entry.quality == 0, locked = false, isNew = false,
-	}
+local function Matches(entry, query)
+	for _, copy in ipairs(entry.copies) do
+		if Data.Matches(Data.SavedRecord(copy), query) then
+			return true
+		end
+	end
+	return false
+end
+
+local function Drawn(entry)
+	local record = Data.SavedRecord(entry)
+	record.isNew = false
+	return record
 end
 
 local function Groups(view, data)
 	local list = {}
 	local byCat = {}
 	for _, entry in ipairs(data.bags) do
-		local key = entry.cat or "other"
+		local key = entry.cat
 		if not byCat[key] then
 			byCat[key] = {}
 		end
@@ -96,23 +104,12 @@ local function Groups(view, data)
 		group.entries, group.status = entries, status
 		list[#list + 1] = group
 	end
-	local listed = {}
 	for _, category in ipairs(Data.Categories()) do
 		local entries = byCat[category.key]
 		if entries then
-			listed[category.key] = true
 			Add(category.label, entries)
 		end
 	end
-	local rest = {}
-	for key, entries in pairs(byCat) do
-		if not listed[key] then
-			for _, entry in ipairs(entries) do
-				rest[#rest + 1] = entry
-			end
-		end
-	end
-	Add(L["Other"], rest)
 	Add(L["Bank"], data.bank, #data.bank == 0 and (data.bankTotal and string.format(L["Empty (%d slots)"], data.bankTotal) or L["Not visited"]))
 	for i = index + 1, #view.groups do
 		local group = view.groups[i]
@@ -186,8 +183,7 @@ function Remote:Layout(data, parent, top, width, geometry, capBlock, gap, room)
 			button:SetPoint("TOPLEFT", group.frame, "TOPLEFT", x, dy)
 			Slot.Style(tile)
 			Slot.Layout(tile, size, true)
-			local record = Record(entry)
-			Slot.Update(tile, record, nil, Data.Matches(record, query))
+			Slot.Update(tile, Drawn(entry), nil, Matches(entry, query))
 			button:Show()
 		end
 		for i = #group.entries + 1, #group.tiles do
@@ -221,7 +217,7 @@ function Remote:SetQuery(query)
 	for i = 1, self.shown do
 		local tile = self.tiles[i]
 		if tile.entry then
-			Slot.SetMatch(tile, Data.Matches(Record(tile.entry), query))
+			Slot.SetMatch(tile, Matches(tile.entry, query))
 		end
 	end
 end

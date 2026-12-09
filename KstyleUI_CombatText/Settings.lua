@@ -53,6 +53,7 @@ local defaults = {
 	fieldDistance = 48,
 	fieldDistanceMedallions = 40,
 	clearLanes = true,
+	clearLanesFrames = false,
 	calmNumbers = true,
 	framePoint = "CENTER",
 	distance = 40,
@@ -79,9 +80,10 @@ local MEDALLIONS = {
 	maxPerFrame = 6,
 	damageColor = { r = 0xff / 255, g = 0xd2 / 255, b = 0x3f / 255 },
 	critTint = { r = 0xff / 255, g = 0xf1 / 255, b = 0xa8 / 255 },
-	healColor = { r = 0x62 / 255, g = 0xd5 / 255, b = 0x8d / 255 },
 }
-Settings.MEDALLIONS = MEDALLIONS
+for key, value in pairs(MEDALLIONS) do
+	defaults[key .. "Medallions"] = value
+end
 Settings.UNIT_KEYS = UNIT_KEYS
 
 local BLIZZARD_OPTIONS = {
@@ -129,6 +131,22 @@ local OUTLINE_FLAGS = { NONE = "", OUTLINE = "OUTLINE", THICKOUTLINE = "THICKOUT
 
 local Medallions = K.Widgets.Medallions
 
+local function ByStyle(schema)
+	local out = { preview = schema.preview }
+	for _, row in ipairs(schema) do
+		out[#out + 1] = row
+		if MEDALLIONS[row.key] then
+			local shown, styled = row.showWhen, {}
+			for field, value in pairs(row) do styled[field] = value end
+			styled.key = row.key .. "Medallions"
+			styled.showWhen = function(settings) return Medallions() and (not shown or shown(settings)) end
+			row.showWhen = function(settings) return not Medallions() and (not shown or shown(settings)) end
+			out[#out + 1] = styled
+		end
+	end
+	return out
+end
+
 function Settings.Schema()
 	local function WorldFontOn(settings)
 		return settings.worldFont == true
@@ -167,6 +185,12 @@ function Settings.Schema()
 		{
 			type = "toggle", key = "clearLanes", label = L["Keep combat text clear"],
 			help = L["In Medallions, places your numbers above the cast bars and target numbers above the debuffs."],
+			showWhen = Medallions,
+		},
+		{
+			type = "toggle", key = "clearLanesFrames", label = L["Keep combat text clear"],
+			help = L["Starts numbers on the target frame above it, so they never cover its name, health or cast bar."],
+			showWhen = function() return not Medallions() and ns.Anchors.BindsKeptClear() end,
 		},
 		{
 			type = "dropdown", key = "style", label = L["Animation"],
@@ -298,6 +322,7 @@ function Settings.Schema()
 			min = SIZE_MIN, max = SIZE_MAX, step = SIZE_STEP,
 		},
 	}
+	Settings.schema = ByStyle(Settings.schema)
 	Settings.schema.preview = ns.Preview.Build
 	Settings.schema[#Settings.schema + 1] = { type = "header", label = L["Combat messages"] }
 	Settings.schema[#Settings.schema + 1] = { type = "toggle", key = "combat", label = L["Show combat enter and leave"], help = L["Show a short message when you enter or leave combat."] }
@@ -361,22 +386,8 @@ local function Formatter(format)
 	return short or full
 end
 
-local function Same(a, b)
-	if type(a) == "table" and type(b) == "table" then
-		if IsSecret(a.r) or IsSecret(a.g) or IsSecret(a.b) then
-			return false
-		end
-		return a.r == b.r and a.g == b.g and a.b == b.b
-	end
-	return a == b
-end
-
-local function Styled(values, key, medallions)
-	local value = values[key]
-	if medallions and not IsSecret(value) and (value == nil or Same(value, defaults[key])) then
-		return MEDALLIONS[key]
-	end
-	return value
+local function Styled(key, medallions)
+	return medallions and key .. "Medallions" or key
 end
 
 function Settings.Values()
@@ -408,10 +419,12 @@ function Settings.Snapshot(values, cfg)
 	cfg.neutral = cfg.damage or cfg.heals
 	cfg.format = Choice(values.format, FORMATS, d.format)
 	cfg.formatter = Formatter(cfg.format)
-	cfg.duration = Number(Styled(values, "duration", medallions), DURATION_MIN, DURATION_MAX, d.duration)
-	cfg.maxPerFrame = Number(Styled(values, "maxPerFrame", medallions), PER_FRAME_MIN, PER_FRAME_MAX, d.maxPerFrame, true)
+	local duration, perFrame = Styled("duration", medallions), Styled("maxPerFrame", medallions)
+	cfg.duration = Number(values[duration], DURATION_MIN, DURATION_MAX, d[duration])
+	cfg.maxPerFrame = Number(values[perFrame], PER_FRAME_MIN, PER_FRAME_MAX, d[perFrame], true)
 	cfg.fontPath = FontPath(values.font, medallions and Tokens.FontPath("BarlowBold") or (Tokens.Font("number")))
-	cfg.size = Number(Styled(values, "size", medallions), SIZE_MIN, SIZE_MAX, d.size)
+	local size = Styled("size", medallions)
+	cfg.size = Number(values[size], SIZE_MIN, SIZE_MAX, d[size])
 	cfg.fadeTime = medallions and MEDALLIONS_FADE or nil
 	local travel = medallions and "fieldDistanceMedallions" or "fieldDistance"
 	cfg.rise = Number(values[travel], DISTANCE_MIN, DISTANCE_MAX, d[travel])
@@ -421,14 +434,17 @@ function Settings.Snapshot(values, cfg)
 	local shadow = Choice(values.shadow, { style = true, show = true, hide = true }, d.shadow)
 	if shadow ~= "style" then cfg.shadow = shadow == "show" end
 	cfg.colorMode = Choice(values.colorMode, COLOR_MODES, d.colorMode)
-	cfg.damageR, cfg.damageG, cfg.damageB = Color(Styled(values, "damageColor", medallions), d.damageColor)
-	cfg.healR, cfg.healG, cfg.healB = Color(Styled(values, "healColor", medallions), d.healColor)
+	local damage = Styled("damageColor", medallions)
+	cfg.damageR, cfg.damageG, cfg.damageB = Color(values[damage], d[damage])
+	cfg.healR, cfg.healG, cfg.healB = Color(values.healColor, d.healColor)
 	cfg.missR, cfg.missG, cfg.missB = Color(values.missColor, d.missColor)
-	cfg.critScale = Number(Styled(values, "critScale", medallions), CRIT_MIN, CRIT_MAX, d.critScale)
+	local critScale, critTint = Styled("critScale", medallions), Styled("critTint", medallions)
+	cfg.critScale = Number(values[critScale], CRIT_MIN, CRIT_MAX, d[critScale])
 	cfg.critColor = Bool(values.critColor, d.critColor)
-	cfg.critR, cfg.critG, cfg.critB = Color(Styled(values, "critTint", medallions), d.critTint)
+	cfg.critR, cfg.critG, cfg.critB = Color(values[critTint], d[critTint])
 	cfg.playerPlacement = Choice(values.playerPlacement, PLACEMENTS, d.playerPlacement)
-	cfg.clearLanes = Bool(values.clearLanes, d.clearLanes)
+	local clear = medallions and "clearLanes" or "clearLanesFrames"
+	cfg.clearLanes = Bool(values[clear], d[clear])
 	cfg.calmNumbers = Bool(values.calmNumbers, d.calmNumbers)
 	cfg.framePoint = Choice(values.framePoint, POINTS, d.framePoint)
 	cfg.distance = Number(values.distance, DISTANCE_MIN, DISTANCE_MAX, d.distance)

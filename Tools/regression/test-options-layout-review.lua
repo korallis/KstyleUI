@@ -58,7 +58,8 @@ assert(not Box(), "an element set to Never leaves the map")
 layout.Reset("Review.Box")
 env.RunTimers()
 
--- One Reset All redraws the map once, and a hidden map does no work on a restyle.
+-- One Reset All measures the layout once and draws the map once: each listed element's rect is read once and each box
+-- anchored once (r4.5), and a hidden map does no work on a restyle.
 for i = 1, 20 do
 	local frame = env.CreateFrame("Frame", nil, K.Scale.Root())
 	frame:SetSize(30, 20)
@@ -66,15 +67,54 @@ for i = 1, 20 do
 	layout.Set("Review." .. i, "x", i)
 end
 env.RunTimers()
-local refresh, redraws = map.Refresh, 0
-map.Refresh = function(...)
-	redraws = redraws + 1
-	return refresh(...)
+do
+	local elements = #ns.Pages.Elements()
+	local function Count(action)
+		local rect, reads = layout.Rect, 0
+		layout.Rect = function(...)
+			reads = reads + 1
+			return rect(...)
+		end
+		local first, points = map.boxes[1], 0
+		local setPoint = first.SetPoint
+		first.SetPoint = function(...)
+			points = points + 1
+			return setPoint(...)
+		end
+		action()
+		layout.Rect, first.SetPoint = rect, setPoint
+		return reads, points
+	end
+	local reads, points = Count(function()
+		layout.ResetAll()
+		env.RunTimers()
+	end)
+	assert(elements > 20 and reads == elements, "one Reset All reads each of the " .. elements .. " elements' rects once, read " .. reads)
+	assert(points == 1, "one Reset All anchors each box once, the first " .. points .. " times")
+
+	-- A restyle of the shown map is a style pass: at the theme and scale it last drew at it draws nothing; after a scale
+	-- change it draws the boxes it last measured again, at the new scale, and reads no layout.
+	local shownBoxes = 0
+	for _, b in ipairs(map.boxes) do
+		if b:IsShown() then shownBoxes = shownBoxes + 1 end
+	end
+	assert(map:IsVisible() and shownBoxes > 20, "the map shows the review's boxes, shows " .. shownBoxes)
+	reads, points = Count(function() map:Restyle() end)
+	assert(reads == 0 and points == 0, "a restyle of the shown map at the scale and theme it drew at does nothing, read " .. reads .. " rects and anchored " .. points)
+	local scale = map:GetScale()
+	reads, points = Count(function()
+		map:SetScale(scale * 0.9)
+		map:Restyle()
+	end)
+	map:SetScale(scale)
+	map:Restyle()
+	local restyledBoxes = 0
+	for _, b in ipairs(map.boxes) do
+		if b:IsShown() then restyledBoxes = restyledBoxes + 1 end
+	end
+	assert(points == 1 and restyledBoxes == shownBoxes, "a restyle of the shown map at a new scale draws its boxes again")
+	assert(reads == 0, "a restyle of the shown map reads no layout, read " .. reads .. " rects")
 end
-layout.ResetAll()
-env.RunTimers()
-map.Refresh = refresh
-assert(redraws == 1, "one Reset All redraws the map once, not " .. redraws .. " times")
 account.optionsPreviewAll = false
 K.Options.Open("About")
 K.Options.Open("Elements")

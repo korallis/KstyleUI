@@ -154,10 +154,10 @@ local function Layout(f, parts)
 	end
 	Listen(f, on)
 	if on then
-		local tile, d, bar = f.reminder.tile, Settings.current.dispel, Style.PinRoom(f)
-		local size, shift = Widgets.Snap(f, math.min(cfg.size, bar)), 0
+		local tile, d = f.reminder.tile, Settings.current.dispel
+		local size, shift = Style.PinSize(f, cfg.size), 0
 		if d.icon == cfg.place then
-			local gap, other = Widgets.Snap(f, Tokens.Size("gapTiny")), Widgets.Snap(f, math.min(d.iconSize, bar))
+			local gap, other = Widgets.Snap(f, Tokens.Size("gapTiny")), Style.PinSize(f, d.iconSize)
 			shift = cfg.place:find("RIGHT") and -(other + gap) or cfg.place:find("LEFT") and other + gap or Widgets.Snap(f, (other + size) / 2) + gap
 		end
 		Style.Pin(f, f.reminder, cfg.place, size, shift + cfg.x, cfg.y)

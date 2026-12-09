@@ -217,12 +217,16 @@ end
 
 local function OnEnter(frame)
 	local parts = Parts(frame)
-	W().Hover(parts, true)
+	if not parts.callerHover then
+		W().Hover(parts, true)
+	end
 end
 
 local function OnLeave(frame)
 	local parts = Parts(frame)
-	W().Hover(parts, false)
+	if not parts.callerHover then
+		W().Hover(parts, false)
+	end
 end
 
 local function OnState(frame)
@@ -246,7 +250,21 @@ local function HookPointer(frame, parts)
 end
 
 local function Enabled(frame)
-	return type(frame.IsEnabled) ~= "function" or frame:IsEnabled() ~= false
+	if type(frame.IsEnabled) ~= "function" then
+		return true
+	end
+	local enabled = frame:IsEnabled()
+	return W().IsSecret(enabled) or enabled ~= false
+end
+
+local labelOff
+
+function Skin.SetLabelOff(isOff)
+	labelOff = isOff
+end
+
+function Skin.PaintsLabel(text, painter)
+	return text ~= nil and not (labelOff and labelOff(text, painter))
 end
 
 local function Insets(frame, inset)
@@ -327,7 +345,7 @@ local function PaintTab(parts)
 	Widgets.Tint(parts.underline, "accent")
 	parts.wash:SetShown(parts.selected == true)
 	parts.wash:SetVertexColor(Widgets.Rgba("accent", TAB_WASH_ALPHA))
-	if not text then
+	if not Skin.PaintsLabel(text, tab) then
 		return
 	end
 	if tab.isDisabled then
@@ -640,7 +658,7 @@ local function PaintButton(parts)
 	end
 	parts:PaintMaterial()
 	local text = parts.text
-	if text then
+	if Skin.PaintsLabel(text, parts.frame) then
 		if enabled then
 			text:SetTextColor(Widgets.MixTokens("text", 1, "textHover", 1, hover))
 		else
@@ -665,11 +683,24 @@ local function PaintButtonMaterial(parts)
 	W().Tint(parts.topLine, "medTopLine")
 end
 
+local function DrawInView(texture)
+	local visible = texture:IsVisible()
+	if not W().IsSecret(visible) and visible then
+		W().ReanchorRegion(texture)
+	end
+end
+
 function Skin.SetButtonMaterial(on)
 	Skin.buttonMaterial = W().IsSecret(on) or on ~= false
 	for frame in pairs(watched) do
 		local parts = ns.Safe.Side(frame).skin
-		if parts and parts.kinds.Button then Restyle(parts) end
+		if parts and parts.kinds.Button then
+			Restyle(parts)
+			if W().MayMove(parts.backdrop) then
+				DrawInView(parts.material)
+				DrawInView(parts.topLine)
+			end
+		end
 	end
 end
 
@@ -680,6 +711,9 @@ end
 local function Button(button, opts)
 	opts = opts or {}
 	local parts = Parts(button)
+	if opts.hover == false then
+		parts.callerHover = true
+	end
 	if parts.kinds.Button then
 		return parts.backdrop
 	end
@@ -698,7 +732,9 @@ local function Button(button, opts)
 	end
 	parts.Paint, parts.Restyle = PaintButton, Restyle
 	parts.kinds.Button = true
-	HookPointer(button, parts)
+	if not parts.callerHover then
+		HookPointer(button, parts)
+	end
 	button:HookScript("OnMouseDown", function()
 		parts.pressed = true
 		parts:Paint()

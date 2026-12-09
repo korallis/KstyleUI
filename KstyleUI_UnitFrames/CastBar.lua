@@ -8,7 +8,7 @@ local Snap, Nudge, Caption, Elapsed, ShowLock, Spark = CastForms.Snap, CastForms
 
 local CastBars = {}
 ns.CastBars = CastBars
-CastBars.Geometry = CastForms.Geometry
+CastBars.Geometry, CastBars.SideIcon = CastForms.Geometry, CastForms.SideIcon
 
 local MODULE = Settings.MODULE
 local HOLD = 0.6
@@ -201,7 +201,7 @@ local function StopTimer(cb)
 	cb.frame:SetScript("OnUpdate", nil)
 end
 
-local StopRange, Who, Cues, Repaint, Fit, Tint
+local StopRange, Who, StyleWho, Cues, Repaint, Fit, Tint
 local casting = {}
 
 local function Release(cb)
@@ -364,8 +364,16 @@ local function Reaction(cb)
 	return reaction
 end
 
+function CastBars.ReadsCaster(kind)
+	return CASTER_KINDS[kind] == true and Settings.Module().castCaster ~= false
+end
+
+function CastBars.NamesTarget(kind)
+	return CastBars.ReadsCaster(kind) or Settings.Value(kind, "castbarTarget") == true
+end
+
 local function Caster(cb)
-	return cb.caster and Settings.Module().castCaster ~= false
+	return cb.caster and CastBars.ReadsCaster(cb.kind)
 end
 
 local function Waiting(cb)
@@ -389,7 +397,7 @@ local function BarColor(cb)
 		local c = Settings.Value(cb.kind, "castbarCustom")
 		return c.r, c.g, c.b
 	elseif source == "gold" then
-		return Lumen.Color(Caption(cb) and "gold" or "cast")
+		return Lumen.Color(Caption(cb.kind, cb.attached) and "gold" or "cast")
 	elseif source == "reaction" then
 		local reaction = Reaction(cb)
 		if type(reaction) == "number" then
@@ -405,6 +413,13 @@ local function StyleText(text, path, size, flags)
 	end
 end
 
+local function ShapeTarget(cb)
+	local t, text = cb.targetText, cb.text
+	t:SetSize(cb.targetW, text:GetHeight())
+	t:SetJustifyV(text:GetJustifyV())
+	t:SetJustifyH(cb.targetOn)
+end
+
 local function StyleTarget(cb)
 	local t, own, path, size, flags = cb.targetText, Settings.Value(cb.kind, "castbarTargetSize"), cb.text:GetFont()
 	StyleText(t, path, own > 0 and own * K.Theme.FontScale() or size, flags)
@@ -412,6 +427,7 @@ local function StyleTarget(cb)
 	t:SetShadowOffset(cb.text:GetShadowOffset())
 	local c = Settings.Value(cb.kind, "castbarTargetColor")
 	t:SetTextColor(c.r, c.g, c.b)
+	if cb.targetOn then ShapeTarget(cb) end
 end
 
 local function Inked(cb)
@@ -426,6 +442,7 @@ local function Ink(cb, r, g, b)
 		Widgets.InkText(cb.text, r, g, b)
 	end
 	if cb.targetText then StyleTarget(cb) end
+	StyleWho(cb)
 end
 
 local function Reink(cb)
@@ -460,7 +477,7 @@ local function Paint(cb, r, g, b, a)
 end
 
 local function PlaceTarget(cb)
-	local place = not cb.line and Settings.Value(cb.kind, "castbarTarget") and Settings.Value(cb.kind, "castbarTargetPlace")
+	local place = not cb.line and CastBars.NamesTarget(cb.kind) and Settings.Value(cb.kind, "castbarTargetPlace")
 	local t, text = cb.targetText, cb.text
 	local w, point, rel, relPoint, x, y = place and place ~= "" and text:GetWidth()
 	if w then point, rel, relPoint, x, y = text:GetPoint(1) end
@@ -476,15 +493,13 @@ local function PlaceTarget(cb)
 		cb.ornament.texts[#cb.ornament.texts + 1] = t
 		StyleTarget(cb)
 	end
-	cb.targetOn = place
 	local pad = Snap(cb, TEXT_PAD)
 	local half = Snap(cb, (w - TEXT_PAD) / 2)
+	cb.targetOn, cb.targetW = place, half
 	local tx, ty = Nudge(cb, "castbarTarget")
 	text:SetWidth(half)
 	t:ClearAllPoints()
-	t:SetSize(half, text:GetHeight())
-	t:SetJustifyV(text:GetJustifyV())
-	t:SetJustifyH(place)
+	ShapeTarget(cb)
 	if place == "RIGHT" then
 		t:SetPoint("LEFT", text, "RIGHT", pad + tx, ty)
 	else
@@ -603,7 +618,7 @@ local function StyleLike(t, source)
 	t:SetShadowOffset(source:GetShadowOffset())
 end
 
-local function StyleWho(cb)
+function StyleWho(cb)
 	if cb.whoText then
 		StyleLike(cb.whoText, cb.text)
 		StyleLike(cb.youText, cb.text)
@@ -679,6 +694,8 @@ function Who(cb, name, class, me)
 	FromFlag(who, me, 0, 1)
 	FromFlag(you, me, 1, 0)
 end
+
+CastBars.Who = Who
 
 local function Orient(cb)
 	local o = ORIENTATION[Settings.Value(cb.kind, "castbarOrientation")] or ORIENTATION.RIGHT
@@ -1282,24 +1299,28 @@ local function Owner(cb)
 	return MODULE .. ":cast:" .. cb.unit .. (cb.inline and ":frame" or "")
 end
 
-local function Enabled(cb)
-	local kind = cb.kind
-	if not (running and Settings.Value(kind, "castbar")) then
-		return false
-	end
-	if onFrame[kind] then
-		return (cb.inline == true) == Settings.Value(kind, "enabled")
+local function Picked(kind, inlined, onTheFrame)
+	if onTheFrame then
+		return (inlined == true) == Settings.Value(kind, "enabled")
 	end
 	local form = Settings.Form(kind)
 	local plate = form == "plate"
 	local separate = kind == "player" and form == "column" or form == "bar" or Settings.MEDAL[form] and Settings.CAST_ELEMENTS[kind] ~= nil
-	if cb.inline then
+	if inlined then
 		return not plate and not separate and Settings.Value(kind, "enabled")
 	end
 	if Settings.CAST_ELEMENTS[kind] then
 		return plate or separate or not Settings.Value(kind, "enabled")
 	end
 	return Settings.Value(kind, "enabled")
+end
+
+local function Enabled(cb)
+	local kind = cb.kind
+	if not (running and Settings.Value(kind, "castbar")) then
+		return false
+	end
+	return Picked(kind, cb.inline, onFrame[kind])
 end
 
 local NONE = {}
@@ -1339,10 +1360,135 @@ function CastBars.Resume(cb)
 	end
 end
 
+local function Spec(kind)
+	local key = Settings.CAST_ELEMENTS[kind]
+	local element = K.Setup.Layouts.Element(key)
+	return key, K.Setup.Layouts.Default(key), {
+		label = element.label,
+		module = MODULE,
+		resizable = true,
+		minWidth = LIMITS.minWidth,
+		minHeight = LIMITS.minHeight,
+		maxWidth = LIMITS.maxWidth,
+		maxHeight = LIMITS.maxHeight,
+	}, element.width, element.height
+end
+
+function CastBars.Placement(kind)
+	return K.Layout.Resolved(Spec(kind))
+end
+
+local FRAME_KINDS, CAST_KINDS = {}, {}
+for kind, key in pairs(Settings.ELEMENTS) do FRAME_KINDS[key] = kind end
+for kind, key in pairs(Settings.CAST_ELEMENTS) do CAST_KINDS[key] = kind end
+
+function CastBars.Owned(key)
+	local kind = FRAME_KINDS[key]
+	if kind then
+		local _, position, opts, width, height = ns.Frames.Spec(kind)
+		return position, opts, width, height, Settings.Value(kind, "enabled") == true
+	end
+	kind = CAST_KINDS[key]
+	if kind then
+		local _, position, opts, width, height = Spec(kind)
+		return position, opts, width, height, Settings.Value(kind, "castbar") == true and Picked(kind, nil, Settings.CastOnFrame(kind))
+	end
+end
+
+function CastBars.ElementSize(kind)
+	local key, position, opts, width, height = Spec(kind)
+	local _, _, drawnW, drawnH, unresolved = K.Layout.Resolved(key, position, opts, width, height, CastBars.Owned)
+	if unresolved then
+		LogOnce("unresolved:" .. key .. ":" .. unresolved, key .. " matches the size of " .. unresolved
+			.. ", which nothing has registered and Unit Frames cannot describe, so its size is unknown and its Spell icon settings are greyed")
+	end
+	return drawnW, drawnH, unresolved
+end
+
+function CastBars.Slot(kind)
+	if not Settings.Value(kind, "castbar") then
+		return false
+	end
+	local onTheFrame, element = Settings.CastOnFrame(kind), Settings.CAST_ELEMENTS[kind] ~= nil
+	if Picked(kind, element or nil, onTheFrame) then
+		local width, height = ns.Frames.CastSlot(kind)
+		if width == "unknown" then
+			return "unknown", height
+		end
+		return width and { attached = true, inline = element or nil, width = width, height = height } or false
+	end
+	if element and Picked(kind, nil, onTheFrame) then
+		local width, height, unresolved = CastBars.ElementSize(kind)
+		if unresolved then
+			return "unknown", unresolved
+		end
+		return { attached = false, width = width, height = height }
+	end
+	return false
+end
+
 function CastBars.Lined(kind)
-	local lined = false
-	Each(kind, function(cb) lined = lined or cb.line == true and Enabled(cb) end)
-	return lined
+	local slot = CastBars.Slot(kind)
+	return type(slot) == "table" and select(3, CastForms.Path(kind, slot.attached)) == true
+end
+
+local probes, stamp, watching = {}, 0, false
+local PROBE_EVENTS = { "SettingChanged", "LayoutChanged", "LayoutApplied", "ProfileChanged", "ModuleChanged", "HudStyleChanged",
+	"ThemeChanged", "ScaleChanged", "ReadabilityChanged" }
+
+local function Stale()
+	stamp = stamp + 1
+end
+
+local function ArtKey(icon)
+	local art = icon and icon.art
+	return art and string.format("%.4f %.4f %.4f %.4f", art.x, art.y, art.w, art.h) or "none"
+end
+
+local function Probe(kind)
+	local slot, source = CastBars.Slot(kind)
+	local out = { stamp = stamp }
+	if slot == "unknown" then
+		out.unknown, out.source = true, source
+		return out
+	end
+	if not slot then
+		return out
+	end
+	local grid = K.Scale.Root()
+	local function art(over)
+		return ArtKey(CastForms.Icon(kind, slot.attached, slot.inline, slot.width, slot.height, grid, over))
+	end
+	out.castbarIcon = art({ castbarIcon = true }) ~= "none"
+	out.castbarIconRight = art({ castbarIconRight = false }) ~= art({ castbarIconRight = true })
+	for _, axis in ipairs({ "castbarIconX", "castbarIconY" }) do
+		local low, high = Settings.Range(axis)
+		out[axis] = art({ [axis] = low }) ~= art({ [axis] = high })
+	end
+	local low, high = Settings.Range("castbarIconSize")
+	local first = art({ castbarIconSize = low })
+	for size = low + Settings.CAST_ICON_STEP, high, Settings.CAST_ICON_STEP do
+		if art({ castbarIconSize = size }) ~= first then
+			out.castbarIconSize = true
+			break
+		end
+	end
+	return out
+end
+
+function CastBars.IconRows(kind)
+	if not watching then
+		watching = true
+		for _, event in ipairs(PROBE_EVENTS) do
+			K.Callbacks.Register(event, MODULE .. ":iconRows", Stale)
+		end
+	end
+	local probe = probes[kind]
+	if not (probe and probe.stamp == stamp) then
+		probe = Probe(kind)
+		probes[kind] = probe
+	end
+	return probe
 end
 
 local function Listen(cb)
@@ -1383,11 +1529,9 @@ local function Listen(cb)
 end
 
 local function Element(kind)
-	local key = Settings.CAST_ELEMENTS[kind]
-	local element = K.Setup.Layouts.Element(key)
-	local position = K.Setup.Layouts.Default(key)
+	local key, position, opts, width, height = Spec(kind)
 	local holder = CreateFrame("Frame", nil, K.Scale.Root())
-	holder:SetSize(element.width, element.height)
+	holder:SetSize(width, height)
 	holder:SetPoint(position.anchor, K.Scale.Root(), position.anchor, position.x, position.y)
 	local cb = New(holder, kind, kind)
 	cb.frame:SetAllPoints(holder)
@@ -1398,15 +1542,7 @@ local function Element(kind)
 		CastBars.LayoutElement(kind)
 	end)
 	if K.Layout and K.Layout.Register then
-		K.Layout.Register(holder, key, position, {
-			label = element.label,
-			module = MODULE,
-			resizable = true,
-			minWidth = LIMITS.minWidth,
-			minHeight = LIMITS.minHeight,
-			maxWidth = LIMITS.maxWidth,
-			maxHeight = LIMITS.maxHeight,
-		})
+		K.Layout.Register(holder, key, position, opts)
 	end
 	return cb
 end

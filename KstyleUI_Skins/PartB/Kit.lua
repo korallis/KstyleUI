@@ -64,6 +64,8 @@ local function Locked(frame)
 	return IsSecret(protected) or protected == true
 end
 
+Kit.Locked = Locked
+
 local function Guard(name, fn)
 	return function(frame, ...)
 		if not Kit.Have(frame, name) then
@@ -122,16 +124,24 @@ function Kit.Rehover(frame, widget)
 end
 
 local function Enabled(frame)
-	return type(frame.IsEnabled) ~= "function" or frame:IsEnabled() ~= false
+	if type(frame.IsEnabled) ~= "function" then
+		return true
+	end
+	local enabled = frame:IsEnabled()
+	return IsSecret(enabled) or enabled ~= false
+end
+
+local function ButtonState(parts)
+	return parts.enabledState or (Enabled(parts.frame) and "enabled" or "disabled")
 end
 
 local function PaintButton(parts)
 	local Widgets = K.Widgets
-	local enabled = Enabled(parts.frame)
+	local state = ButtonState(parts)
 	local hover = parts.hoverT or 0
 	local chrome = parts.backdrop and parts.backdrop.chrome
 	if chrome then
-		if enabled then
+		if state ~= "disabled" then
 			chrome:SetEdgeRGBA(MixAccent(K.Skin.buttonMaterial == false and "edgeInner" or "medGunLit", 1, hover))
 		else
 			chrome:SetEdge(K.Skin.buttonMaterial == false and "edgeInner" or "medRimLit")
@@ -141,11 +151,12 @@ local function PaintButton(parts)
 		parts:PaintMaterial()
 	end
 	local text = parts.text
-	if text then
-		if enabled then
-			text:SetTextColor(Widgets.MixTokens("text", 1, "textHover", 1, hover))
+	if text and state ~= "unknown" and not ns.Style.LabelOff(text, parts.frame) then
+		local colors = ns.Style.BUTTON_TEXT_COLORS
+		if state == "enabled" then
+			text:SetTextColor(Widgets.MixTokens(colors.normal, 1, colors.highlight, 1, hover))
 		else
-			Widgets.TextColor(text, "textDisabled")
+			Widgets.TextColor(text, colors.disabled)
 		end
 	end
 end
@@ -173,7 +184,7 @@ local function PaintTab(parts)
 		local r, g, b = ns.Style.Accent()
 		parts.wash:SetVertexColor(r, g, b, K.Skin.TAB_WASH_ALPHA)
 	end
-	if not text then
+	if not text or ns.Style.LabelOff(text, tab) then
 		return
 	end
 	if tab.isDisabled then
@@ -874,8 +885,8 @@ local function Window(frame, opts)
 	return panel
 end
 
-local function Button(button)
-	local backdrop = K.Skin.Button(button)
+local function Button(button, opts)
+	local backdrop = K.Skin.Button(button, opts)
 	Kit.Accent(button)
 	local text = type(button.GetFontString) == "function" and button:GetFontString() or nil
 	if type(text) == "table" and type(text.SetFont) == "function" then

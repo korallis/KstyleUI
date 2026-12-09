@@ -31,6 +31,22 @@ env._units.player.cast = { name = "Lightning Bolt", texture = 136048, start = 10
 env.FireEvent("UNIT_SPELLCAST_START", "player", "Cast-1", 188196)
 W.Tick(env, 0.1)
 
+-- The first cast after login already paints the pale steel spark. Staging's code drew it white until a restyle placed
+-- the cursor again (Codex round 1 #26, kept by the crew's 03:58 decision).
+local firstSparks = 0
+for _, list in ipairs({ CastBars.Get("player") or {}, CastBars.Inline("player") or {} }) do
+	for _, cast in ipairs(list) do
+		local cursor = cast.bar.fillCursor
+		if cast.frame:IsVisible() and cursor and cursor:IsVisible() then
+			local painted = W.LastCall(cursor, "SetColorTexture")
+			assert(painted and near(painted[1], SPARK[1]) and near(painted[2], SPARK[2]) and near(painted[3], SPARK[3]),
+				"the first cast's spark is pale steel, got " .. (painted and table.concat({ painted[1], painted[2], painted[3] }, " ") or "no colour"))
+			firstSparks = firstSparks + 1
+		end
+	end
+end
+assert(firstSparks > 0, "positive control: the first cast shows a spark")
+
 K.Options.Write("UnitFrames", "castbarOnFrame", false)
 W.Tick(env, 0.1)
 assert(element.medal == true and element.mode == nil and element.line == false, "Medallions is its own form, not a caption or a line")

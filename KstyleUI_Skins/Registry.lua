@@ -11,7 +11,7 @@ local MODULE = "Skins"
 local MAX_HELP = 100
 
 local order, byKey = {}, {}
-local applied, waiting, hooked, failed, switched = {}, {}, {}, {}, {}
+local applied, waiting, hooked, failed, switched, stillOn = {}, {}, {}, {}, {}, {}
 local closed, running, reporting = false, false, false
 
 local function Log(message)
@@ -129,9 +129,12 @@ function Skins.IsApplied(key)
 end
 
 function Skins.StillOn(key)
-	return function()
-		return running and Skins.IsOn(key)
+	if not stillOn[key] then
+		stillOn[key] = function()
+			return running and Skins.IsOn(key)
+		end
 	end
+	return stillOn[key]
 end
 
 local function Resolve(frame, path)
@@ -177,7 +180,7 @@ local function Run(def)
 		K.Call(Sweep, def)
 		if def.metrics then
 			for _, name in ipairs(type(def.metrics) == "table" and def.metrics or { def.frame }) do
-				K.Call(ns.WindowMetrics.Apply, _G[name])
+				K.Call(ns.WindowMetrics.Apply, _G[name], Skins.StillOn(def.key))
 			end
 		end
 		Log(def.key .. ": applied")
@@ -274,7 +277,17 @@ local function Arm(def)
 	end
 end
 
+local function ClaimAll()
+	for _, def in ipairs(order) do
+		local frame = def.sweep ~= false and def.frame and _G[def.frame]
+		if running and type(frame) == "table" then
+			ns.Style.Own(frame, Skins.StillOn(def.key))
+		end
+	end
+end
+
 local function OnAddonLoaded(_, name)
+	ClaimAll()
 	for _, def in ipairs(order) do
 		if waiting[def.key] and def.addon == name then
 			waiting[def.key] = nil
@@ -316,7 +329,8 @@ local function OnSetting(_, module, key, value)
 		end
 		return
 	end
-	if value == true then
+	ns.Style.SyncButtonFonts()
+	if Skins.IsOn(def.key) then
 		Switch(def, true)
 		Arm(def)
 	elseif applied[def.key] then
@@ -341,6 +355,7 @@ local function PromptSwitchedOff()
 end
 
 local function ArmAll()
+	ClaimAll()
 	for _, def in ipairs(order) do
 		Arm(def)
 	end
@@ -350,6 +365,7 @@ function Skins.Start()
 	running = true
 	if ns.Style.metricsChoice == nil then ns.Style.metricsChoice = ns.Style.MetricsEnabled() end
 	K.Skin.SetButtonMaterial(K.Store.Module(MODULE).steelButtons)
+	K.Skin.SetLabelOff(ns.Style.LabelOff)
 	if not reporting then
 		reporting = true
 		K.DevTest.AddCheck("skin windows", Report)
@@ -365,6 +381,7 @@ function Skins.Start()
 			K.Widgets.ReloadPrompt(L["Reload to apply the window spacing choice."])
 		end
 		ns.Style.RestyleAll()
+		ns.Style.SyncButtonFonts()
 		for _, def in ipairs(order) do
 			Switch(def, Skins.IsOn(def.key))
 			if applied[def.key] and type(def.OnSetting) == "function" then
@@ -380,6 +397,7 @@ function Skins.Start()
 		Switch(def, Skins.IsOn(def.key))
 	end
 	ArmAll()
+	ns.Style.SyncButtonFonts()
 end
 
 function Skins.Stop()
@@ -388,4 +406,5 @@ function Skins.Stop()
 	for _, def in ipairs(order) do
 		Switch(def, false)
 	end
+	ns.Style.SyncButtonFonts()
 end

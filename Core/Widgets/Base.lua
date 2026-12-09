@@ -2088,11 +2088,15 @@ local function SetPress(widget, t)
 	widget:Paint()
 end
 
+function Widgets.TweenHover(widget, on)
+	return Motion.Tween(widget, SetHover, widget.hoverT or 0, on and 1 or 0, Tokens.Duration("hover"), Tokens.Easing("hover"))
+end
+
 function Widgets.Hover(widget, on)
 	if widget.AnimateHover then
 		return widget:AnimateHover(on)
 	end
-	return Motion.Tween(widget, SetHover, widget.hoverT or 0, on and 1 or 0, Tokens.Duration("hover"), Tokens.Easing("hover"))
+	return Widgets.TweenHover(widget, on)
 end
 
 function Widgets.Press(widget, down)
@@ -2166,6 +2170,8 @@ local function ReanchorRegion(region)
 		end
 	end
 end
+
+Widgets.ReanchorRegion = ReanchorRegion
 
 local SLICE_ORDER = { 1, 3, 7, 9, 2, 4, 6, 8, 5 }
 function Widgets.ReanchorSlice(slice)
@@ -2312,11 +2318,23 @@ local function RestyleTexts()
 	end
 end
 
+local styleRevision = 0
+
+function Widgets.StyleRevision()
+	return styleRevision
+end
+
+function Widgets.StyleStamp(frame)
+	return styleRevision .. ":" .. tostring(frame:GetEffectiveScale())
+end
+
 ns.Callbacks.Register("ThemeChanged", SECTION, function()
+	styleRevision = styleRevision + 1
 	RestyleTexts()
 	Widgets.RestyleAll()
 end)
 ns.Callbacks.Register("ScaleChanged", SECTION, function()
+	styleRevision = styleRevision + 1
 	InvalidateScale()
 	RestyleTexts()
 	Widgets.RestyleAll()

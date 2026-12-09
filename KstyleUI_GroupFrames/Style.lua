@@ -182,6 +182,43 @@ function Style.PinRoom(f)
 	return parts.pinRoom or parts.health.height
 end
 
+function Style.PinSize(f, size)
+	return Widgets.Snap(f, math.min(size, Style.PinRoom(f)))
+end
+
+function Style.EachShown(fn)
+	local function Visit(f)
+		if f.parts and f:IsVisible() then fn(f) end
+	end
+	ns.Unit.ForEach(Visit)
+	ns.Preview.ForEachSample(Visit)
+end
+
+function Style.PinSizesVary(low, high)
+	local vary = false
+	Style.EachShown(function(f)
+		vary = vary or Style.PinSize(f, low) ~= Style.PinSize(f, high)
+	end)
+	return vary
+end
+
+local pinsVary, lineFits, rulesPending = nil, nil, false
+local function CheckLiveRules()
+	rulesPending = false
+	local pins = Settings.PIN_SIZES
+	local vary, fits = Style.PinSizesVary(pins.min, pins.max), ns.Line.Fits()
+	if vary ~= pinsVary or fits ~= lineFits then
+		pinsVary, lineFits = vary, fits
+		K.Callbacks.Fire("RowRulesChanged")
+	end
+end
+
+function Style.LiveRulesMayChange()
+	if rulesPending then return end
+	rulesPending = true
+	if C_Timer and C_Timer.After then C_Timer.After(0, CheckLiveRules) else CheckLiveRules() end
+end
+
 local function PlaceBar(f, bar, rect)
 	bar.opts.width, bar.opts.height = Widgets.Snap(f, rect.width), Widgets.Snap(f, rect.height)
 	Place(f, bar, rect)
@@ -199,11 +236,21 @@ function Style.Accent()
 end
 
 function Style.MemberWidth(kind)
-	local k = Settings.current[kind]
 	if kind == "party" then
-		return Geometry.MemberWidth(k)
+		return (ns.Headers.PartyFrameSize())
 	end
-	return k.width
+	return Settings.current[kind].width
+end
+
+local function PortraitPlace(fits, k)
+	if not fits then return nil end
+	return k.roleRing and "ring" or "portrait"
+end
+
+function Style.PartyPortraitPlace()
+	local k = Settings.current.party
+	local width, height = ns.Headers.PartyFrameSize()
+	return PortraitPlace(k.portrait == true and Geometry.PortraitFits(width, height), k)
 end
 
 local POWER_ROLES = { TANK = "tanks", HEALER = "healers", DAMAGER = "damagers" }
@@ -316,13 +363,14 @@ end
 
 local function LayoutPortrait(f, parts, k)
 	local rect = parts.portrait
-	local shown = rect ~= nil
+	local place = PortraitPlace(rect ~= nil, k)
 	f.showRoleRing = false
 	f.roleText:Hide()
-	if shown and k.roleRing then
+	if place == "ring" then
 		LayoutRoleRing(f, rect)
 		return
 	end
+	local shown = place == "portrait"
 	f.portrait:SetShown(shown)
 	f.ring:SetShown(shown)
 	f.badge:SetShown(shown)
@@ -613,6 +661,7 @@ end
 
 function Style.Apply(f, width, height)
 	f.stylePass = pass
+	Style.LiveRulesMayChange()
 	local cfg = Settings.current
 	local k = cfg[f.kind]
 	width = width or f.width or Widgets.Snap(f, Style.MemberWidth(f.kind))
@@ -717,7 +766,7 @@ function Style.Apply(f, width, height)
 		Widgets.LayoutSlice(f.hoverLine, f.text, f.chrome:Chamfer(), -Widgets.Border(f.text))
 		Widgets.ShowSlice(f.hoverLine, hoverLine)
 	end
-	f.tileless = parts.overlay == true or (f.kind == "party" and k.roleRing == true)
+	f.tileless = parts.overlay == true or f.showRoleRing
 	if not f.chromeHooked then
 		f.chromeHooked = true
 		local restyle = f.chrome.Restyle

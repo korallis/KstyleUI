@@ -193,6 +193,9 @@ do
 	assert(fired == 2, "the revert fires BundleChanged once")
 	AllDefault(K, "Birg, then DPS")
 end
+-- Part 1's whole suite is garbage now. Collected here, the journeys below start from a small heap instead of stacking
+-- on it until the collector's next cycle, which part 1's size had set late.
+collectgarbage("collect")
 
 -- Part 2, the core with the modules' real defaults: the journeys.
 

@@ -172,6 +172,9 @@ local function LevelFromLocation(record)
 end
 
 function Data.ItemLevel(record)
+	if record.savedLevel then
+		return record.savedLevel
+	end
 	if record.empty or not record.link then
 		return nil
 	end
@@ -253,6 +256,14 @@ function Data.Categories()
 		list[#list + 1] = category
 	end
 	return list
+end
+
+function Data.SavedRecord(entry)
+	return {
+		empty = false, itemID = entry.id, name = entry.name, icon = entry.icon, count = entry.count,
+		quality = entry.quality, noValue = entry.noValue == true, junk = Data.IsJunk(entry), locked = false, isNew = entry.isNew == true,
+		bound = entry.bound == true, savedLevel = Plain(entry.level, "number"),
+	}
 end
 
 function Data.Category(record)

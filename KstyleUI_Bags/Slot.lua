@@ -176,6 +176,7 @@ function Mark:Start()
 	end
 	self.playing = true
 	self.texture:SetAlpha(NEW_HIGH)
+	self.mask:Show()
 	self.texture:Show()
 	self:Restyle()
 end
@@ -187,6 +188,7 @@ function Mark:Stop()
 	self.playing = false
 	self.pulse:Stop()
 	self.texture:Hide()
+	self.mask:Hide()
 end
 
 local function NewMark(slot)
@@ -205,6 +207,7 @@ local function NewMark(slot)
 	mask:SetAllPoints(icon)
 	texture:AddMaskTexture(mask)
 	texture:Hide()
+	mask:Hide()
 	local pulse = texture:CreateAnimationGroup()
 	pulse:SetLooping("BOUNCE")
 	local fade = pulse:CreateAnimation("Alpha")

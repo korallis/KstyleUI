@@ -1,0 +1,8 @@
+-- test-settings-effect-unitframes-cast-spell-target-focus-saved-off.lua: on the focus cast bar with Spell target saved off, the spell target rows as test-settings-effect-unitframes-cast-spell-target-saved-off.lua checks them on the target; -focus-preview.lua checks the focus's settings preview.
+local U = dofile("Tools/regression/unitframes_env.lua")
+local Effect = dofile("Tools/regression/settings_effect_lib.lua")
+
+local results, problems = U.SweepAll(Effect, { U.SpellTargetWho("focus", false) })
+Effect.Print(results)
+Effect.Assert(results, problems)
+print("unit frames focus spell target saved off settings effect ok")

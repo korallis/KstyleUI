@@ -136,12 +136,22 @@ local function run(frame, script, ...)
 	end
 end
 
+-- Enter and Leave run the frame's script, then let the stub's client rules swap a button's state font.
+local function pointer(frame, over)
+	local env = rawget(frame, "_env")
+	if env and env.PointerOver then
+		env.PointerOver(frame, over)
+	end
+end
+
 function W.Enter(frame)
 	run(frame, "OnEnter", false)
+	pointer(frame, true)
 end
 
 function W.Leave(frame)
 	run(frame, "OnLeave", false)
+	pointer(frame, false)
 end
 
 function W.Down(frame, button)
@@ -152,11 +162,17 @@ function W.Up(frame, button)
 	run(frame, "OnMouseUp", button or "LeftButton")
 end
 
--- Click(frame) presses and releases the left button over the frame, then runs OnClick.
+local function takesClick(frame, button)
+	local env = rawget(frame, "_env")
+	return not (env and env.TakesClick) or env.TakesClick(frame, button)
+end
+
+-- Click(frame) presses and releases the left button over the frame, then runs OnClick if the frame is enabled and takes
+-- that click.
 function W.Click(frame, button)
 	W.Down(frame, button)
 	W.Up(frame, button)
-	if frame:IsEnabled() ~= false then
+	if frame:IsEnabled() ~= false and takesClick(frame, button) then
 		run(frame, "OnClick", button or "LeftButton", false)
 	end
 end

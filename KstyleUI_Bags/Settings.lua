@@ -204,8 +204,13 @@ for _, key in pairs(Settings.AUTO) do
 	CHOICES[key] = { both = true, open = true, none = true }
 end
 
-function Settings.Sections()
-	return Settings.Get("compactBags") and Settings.Get("layout") == "categories"
+function Settings.Sections(settings)
+	settings = settings or Settings.All()
+	return settings.compactBags == true and settings.layout ~= "grid"
+end
+
+function Settings.CategoryView(view, settings)
+	return view ~= "grid" and view ~= "bags" and Settings.Sections(settings)
 end
 
 function Settings.ReagentApart()
@@ -232,9 +237,7 @@ function Settings.Schema()
 		return settings.compactBags == true
 	end
 
-	local function sectionsOn(settings)
-		return settings.compactBags == true and settings.layout ~= "grid"
-	end
+	local sectionsOn = Settings.Sections
 	local function notSections(settings) return not sectionsOn(settings) end
 	local function recentOn(settings) return sectionsOn(settings) and settings.recentItems == true end
 	local function listOn(settings) return settings.listView == true end
@@ -243,8 +246,10 @@ function Settings.Schema()
 	local function warbandOn(settings) return settings.warbandGold == true end
 	local function currenciesOn(settings) return settings.currencies == true end
 	local function pinsOn(settings) return settings.pins == true end
+	local function pinsSections(settings) return pinsOn(settings) and sectionsOn(settings) end
 	local function pinsGrid(settings) return settings.pins == true and settings.pinsInGrid == true end
 	local function sidebarOn(settings) return settings.sidebar == true end
+	local function categoriesListed(settings) return sidebarOn(settings) and ns.Window.CategoriesListed(settings) end
 	local AUTO_OPTIONS = { { value = "both", label = L["Open and close bags"] }, { value = "open", label = L["Open bags"] }, { value = "none", label = L["Leave bags alone"] } }
 	local function currencies()
 		local list, seen = { { value = 0, label = L["Tracked on the backpack"] } }, { [0] = true }
@@ -334,17 +339,17 @@ function Settings.Schema()
 		{ type = "header", label = L["Category list"] },
 		{ type = "dropdown", key = "openTo", label = L["Opens to"], help = L["What the bag window shows each time it opens."], options = Settings.VIEWS, disableWhen = isOff },
 		{ type = "toggle", key = "sidebar", label = L["Category list"], help = L["List the window's sections down its side. Click one to show only it."], disableWhen = isOff },
-		{ type = "toggle", key = "sidebarEmpty", label = L["Empty categories"], help = L["Also list categories that hold no items."], disableWhen = isOff, showWhen = sidebarOn },
-		{ type = "toggle", key = "sidebarAdd", label = L["Add category entry"], help = L["End the list with an entry that opens these settings at your custom categories."], disableWhen = isOff, showWhen = sidebarOn },
+		{ type = "toggle", key = "sidebarEmpty", label = L["Empty categories"], help = L["Also list categories that hold no items."], disableWhen = isOff, showWhen = categoriesListed },
+		{ type = "toggle", key = "sidebarAdd", label = L["Add category entry"], help = L["End the list with an entry that opens these settings at your custom categories."], disableWhen = isOff, showWhen = categoriesListed },
 		{ type = "toggle", key = "sidebarHide", label = L["Hide the folded list"], help = L["A folded list hides completely; the arrow beside the window's title unfolds it."], disableWhen = isOff, showWhen = sidebarOn },
 		{ type = "toggle", key = "sidebarTabs", label = L["Bank tabs in the list"], help = L["List each bank tab, to show one tab at a time."], disableWhen = isOff, showWhen = sidebarOn },
 		{ type = "header", label = L["Pinned items"] },
 		{ type = "toggle", key = "pins", label = L["Pinned items"], help = L["Alt-click an item to pin it. Pinned items also show in a Pinned section at the top."], disableWhen = isOff },
-		{ type = "toggle", key = "pinsOnly", label = L["Only in Pinned"], help = L["In sections, pinned items leave their own section and Recent items."], disableWhen = isOff, showWhen = pinsOn },
+		{ type = "toggle", key = "pinsOnly", label = L["Only in Pinned"], help = L["In sections, pinned items leave their own section and Recent items."], disableWhen = isOff, showWhen = pinsSections },
 		{ type = "toggle", key = "pinsInGrid", label = L["Pinned in grids"], help = L["Show the Pinned section above one grid and bag by bag too."], disableWhen = isOff, showWhen = pinsOn },
 		{ type = "toggle", key = "pinsDim", label = L["Dim pinned in grids"], help = L["Dim pinned items in their bag slots, since they also show in Pinned."], disableWhen = isOff, showWhen = pinsGrid },
 		{ type = "toggle", key = "pinsPerCharacter", label = L["Pins per character"], help = L["Each character keeps its own pins, starting from the shared ones."], disableWhen = isOff, showWhen = pinsOn },
-		{ type = "header", label = L["Custom categories"] },
+		{ type = "header", label = L["Custom categories"], showWhen = sectionsOn },
 		{ type = "header", label = L["Slot text"] },
 		{ type = "toggle", key = "separateFigures", label = L["Separate item figures"], help = L["Put item levels above stack counts. Off keeps item levels at the lower left."] },
 		{ type = "toggle", key = "readableHeaders", label = L["Readable bag headings"], help = L["Use a full title band and smaller category headings. Off restores the previous headings."] },
@@ -441,12 +446,12 @@ function Settings.Schema()
 			table.insert(Settings.schema, at + 1, {
 				type = "text", key = key .. ".rule", label = L["Rule"], maxLetters = CUSTOM_LETTERS,
 				help = L["Items this search matches fill the section: & both, | either, ! not, type:, ilvl>30, junk, bound."],
-				disableWhen = isOff,
+				disableWhen = isOff, showWhen = sectionsOn,
 			})
 			table.insert(Settings.schema, at + 1, {
 				type = "text", key = key .. ".name", label = CUSTOM_LABELS[i], maxLetters = CUSTOM_LETTERS,
 				help = L["The section's name. A named category with a rule sorts before the built-in sections."],
-				disableWhen = isOff,
+				disableWhen = isOff, showWhen = sectionsOn,
 			})
 		end
 	end
@@ -461,6 +466,9 @@ end
 function Settings.Custom()
 	local all = Settings.All()
 	local list = {}
+	if not Settings.Sections(all) then
+		return list
+	end
 	for _, key in ipairs(Settings.CUSTOM) do
 		local entry = all[key]
 		local name = type(entry) == "table" and Plain(entry.name, "string") or nil

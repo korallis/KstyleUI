@@ -49,8 +49,7 @@ local function Apply(row, value, control)
 		return
 	end
 	row.pending = nil
-	K.Call(item.set, value)
-	ns.Changed()
+	ns.Commit(item.set, value)
 end
 
 local function Flush(row)
@@ -61,8 +60,7 @@ local function Flush(row)
 	row.pending = nil
 	local item = row.item
 	if item and item.set then
-		K.Call(item.set, value)
-		ns.Changed()
+		ns.Commit(item.set, value)
 	end
 end
 
@@ -192,8 +190,7 @@ function MAKERS.order(row)
 		local delta = direction == "up" and -1 or 1
 		local button = Widgets.Button(holder, { width = 24, tooltip = direction == "up" and K.L["Move up"] or K.L["Move down"], onClick = function()
 			if not row.updating and row.item and row.item.move then
-				K.Call(row.item.move, delta)
-				ns.Changed()
+				ns.Commit(row.item.move, delta)
 			end
 		end })
 		local glyph = button:CreateTexture(nil, "ARTWORK")
@@ -275,8 +272,7 @@ function MAKERS.color(row)
 			if item.hasAlpha then
 				value.a = a
 			end
-			K.Call(item.set, value)
-			ns.Changed()
+			ns.Commit(item.set, value)
 		end,
 	})
 	local open = holder.swatch.onClick
@@ -309,8 +305,7 @@ function MAKERS.button(row)
 			onClick = function(self)
 				local spec = self.spec
 				if spec and spec.onClick and not row.updating then
-					K.Call(spec.onClick, row.item)
-					ns.Changed()
+					ns.Commit(spec.onClick, row.item)
 				end
 			end,
 		})
@@ -1014,8 +1009,7 @@ function Rows.Create(list, measuring)
 	row:SetScript("OnMouseUp", function(self, button)
 		local item = self.item
 		if K.Store.Module("OptionControls").changedSettings and button == "RightButton" and item and item.module and item.key and not Model.IsDisabled(item) then
-			K.Options.Write(item.module, item.key, K.Options.Default(item.module, item.key))
-			ns.Changed()
+			ns.Commit(K.Options.Write, item.module, item.key, K.Options.Default(item.module, item.key))
 		elseif button == "LeftButton" and item and ns.Window.Taking(item) then
 			ns.Window.GoTo(item)
 		end

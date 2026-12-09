@@ -28,6 +28,7 @@ local function OnShow(button)
 	if f and f.unit and Unit.running then
 		Unit.Refresh(f)
 	end
+	Style.LiveRulesMayChange()
 end
 
 local issecretvalue = issecretvalue or function()
@@ -142,6 +143,7 @@ function Button.Adopt(button, kind)
 	Unit.Track(f)
 	button:HookScript("OnAttributeChanged", OnAttributeChanged)
 	button:HookScript("OnShow", OnShow)
+	button:HookScript("OnHide", Style.LiveRulesMayChange)
 	button:HookScript("OnEnter", OnEnter)
 	button:HookScript("OnLeave", OnLeave)
 	if InCombatLockdown() then

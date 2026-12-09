@@ -11,13 +11,14 @@ local Fake = dofile("Tools/regression/restedxp_fake.lua")
 local W = S.W
 
 -- Methods KstyleUI may replace on RestedXP's objects with hooksecurefunc.
-local HOOKED = { SetColorTexture = true, SetAlpha = true, SetVertexColor = true, SetChecked = true, SetFont = true, SetFontObject = true, SetText = true, Show = true, Hide = true, SetShown = true, SetStatusBarColor = true, UpdateVisuals = true, SetMinMaxValues = true, DoLayout = true, SetScale = true, StopMovingOrSizing = true, SetTexture = true, SetRotation = true, SetTexCoord = true }
+local HOOKED = { SetColorTexture = true, SetAlpha = true, SetVertexColor = true, SetChecked = true, SetFont = true, SetFontObject = true, SetText = true, Show = true, Hide = true, SetShown = true, SetStatusBarColor = true, UpdateVisuals = true, SetMinMaxValues = true, DoLayout = true, SetScale = true, StopMovingOrSizing = true, SetTexture = true, SetRotation = true, SetTexCoord = true, SetNormalFontObject = true, SetHighlightFontObject = true, SetDisabledFontObject = true }
 local THIN_SPACE = "\226\128\137"
 
 local function Boot(opts)
 	opts = opts or {}
 	local rxp
 	local env, K, ns = S.New({
+		stateFontHooks = opts.stateFontHooks,
 		setup = function(env)
 			rxp = Fake.Install(env, opts)
 		end,
@@ -958,6 +959,62 @@ do
 	Clean(env, rxp)
 end
 
+-- RestedXP's buttons keep the skin's face and size in every state ----------------------------------------------------
+
+-- Kit.Button sets a RestedXP button's label in the body face, and the button draws the label in its template's
+-- normal, highlight or disabled font as its state changes (UIPanelButtonTemplate's GameFontNormal, GameFontHighlight
+-- and GameFontDisable). While the RestedXP switch is on the button holds the skin's state fonts, so its label keeps one
+-- face and size; switched off, it shows the template's fonts again. Both of the stub's state-font rules run.
+local function Face(object)
+	local path, size = object:GetFont()
+	return tostring(path) .. " " .. tostring(size)
+end
+
+local function Walk(env, button, want, where)
+	local label = button:GetFontString()
+	local function Same(state, font)
+		local expected = font and Face(font) or want
+		assert(Face(label) == expected, where .. ", " .. state .. ": the label draws in " .. Face(label) .. ", expected " .. expected)
+	end
+	local blizzard = want == nil
+	Same("rest", blizzard and button:GetNormalFontObject())
+	W.Enter(button)
+	Same("hover", blizzard and button:GetHighlightFontObject())
+	W.Leave(button)
+	Same("leave", blizzard and button:GetNormalFontObject())
+	button:Disable()
+	Same("disabled", blizzard and button:GetDisabledFontObject())
+	button:Enable()
+	Same("enabled", blizzard and button:GetNormalFontObject())
+end
+
+for _, hooks in ipairs({ false, true }) do
+	local mode = hooks and "with label hooks" or "without label hooks"
+	local env, K, ns, rxp = Boot({ stateFontHooks = hooks })
+	env.FireEvent("PLAYER_ENTERING_WORLD", true, false)
+	env.RunTimers()
+	local buttons = { cleanup = rxp.cleanupBtn, level = rxp.tracker.ui.CharacterFrame.levelButton.frame }
+	for name, button in pairs(buttons) do
+		local face = Face(button:GetFontString())
+		assert(face:find(ns.Style.Font("body"), 1, true) == 1, mode .. ": the " .. name .. " button's label is in the body face, got " .. face)
+		Walk(env, button, face, mode .. ", the " .. name .. " button with the switch on")
+	end
+	K.Options.Write("Skins", "restedXP.enabled", false)
+	env.RunTimers()
+	for name, button in pairs(buttons) do
+		assert(not tostring(button:GetNormalFontObject():GetName()):find("^KstyleUI"), mode .. ": switched off, the " .. name .. " button has its template's fonts back")
+		Walk(env, button, nil, mode .. ", the " .. name .. " button with the switch off")
+	end
+	K.Options.Write("Skins", "restedXP.enabled", true)
+	env.RunTimers()
+	for name, button in pairs(buttons) do
+		local face = Face(button:GetFontString())
+		assert(face:find(ns.Style.Font("body"), 1, true) == 1, mode .. ": switched on again, the " .. name .. " button's label is in the body face, got " .. face)
+		Walk(env, button, face, mode .. ", the " .. name .. " button switched on again")
+	end
+	Clean(env, rxp)
+end
+
 -- Switched off before the quest log button appears, the skin stops waiting for it; switched on, it waits again ---------
 
 do
@@ -999,6 +1056,28 @@ do
 	assert(S.Logged(env, "restedXP: targeting is missing"), "a missing part is logged")
 	assert(S.Logged(env, "restedXP: tracker is missing"))
 	assert(Glass(K, rxp.RXPFrame), "the rest still skins")
+	Clean(env, rxp)
+end
+
+-- A ring check reads its button's enabled flag, which Forever answers with a secret under the ButtonState aspect: every
+-- read is checked with issecretvalue before any compare, as RestedXP ticks the step and the pointer passes ----------
+
+do
+	local env, _, ns, rxp = Boot()
+	rxp.SetStep(2)
+	local check = rxp.RXPFrame.CurrentStepFrame.framePool[1].elements[1].button
+	assert(ns.Lumen.RingOf(check), "positive control: the step's check is a Lumen ring check")
+	local Reads = S.SecretEnabled(env, { check })
+	check:SetChecked(true)
+	W.Enter(check)
+	W.Leave(check)
+	env.RunTimers()
+	local reads, checks = Reads()
+	assert((reads["KstyleUI_Skins/Lumen.lua"] or 0) > 0, "positive control: the ring reads the flag")
+	for file, n in pairs(reads) do
+		assert((checks[file] or 0) == n, file .. " read a secret enabled flag " .. n .. " times and checked it first " .. (checks[file] or 0) .. " times")
+	end
+	rawset(check, "IsEnabled", nil)
 	Clean(env, rxp)
 end
 

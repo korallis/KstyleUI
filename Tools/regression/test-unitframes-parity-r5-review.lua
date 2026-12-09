@@ -202,23 +202,26 @@ set("target.style", "column")
 hud("medallions")
 clean("wide bar")
 
--- 7. The preview: the slab cooldown, the detached bar inside its pane and each aura group's own capacity.
+-- 7. The preview: the slab cooldown, the detached bar inside its pane and each aura group's own capacity. The preview
+-- draws the frame's configured cast bar in every style, so with the cooldown off it shows its sample cast again: the
+-- spell's name marks the sample, and the cooldown fill names no spell.
 set("edit", "player")
 local pane = ns.Preview.Build(env.UIParent)
+local function Sampled(sample) return sample.frame:IsShown() and (sample.text:GetText() or "") ~= "" end
 set("player.castbarGcd", true)
 pane:Refresh()
-assert(ns.Settings.Form("player") == "slab" and pane.casts.player.frame:IsShown(), "the slab preview shows the cooldown fill")
+assert(ns.Settings.Form("player") == "slab" and pane.casts.player.frame:IsShown() and not Sampled(pane.casts.player), "the slab preview shows the cooldown fill")
 set("player.castbarGcd", false)
 pane:Refresh()
-assert(not pane.casts.player.frame:IsShown(), "off, the slab preview has no cast bar again")
+assert(Sampled(pane.casts.player), "off, the slab preview shows its sample cast again")
 hud("frames")
 set("player.style", "column")
 set("player.castbarGcd", true)
 pane:Refresh()
-assert(ns.Settings.Form("player") == "column" and pane.casts.player.frame:IsShown(), "the Frames column preview shows the cooldown fill")
+assert(ns.Settings.Form("player") == "column" and pane.casts.player.frame:IsShown() and not Sampled(pane.casts.player), "the Frames column preview shows the cooldown fill")
 set("player.castbarGcd", false)
 pane:Refresh()
-assert(not pane.casts.player.frame:IsShown(), "off, the column preview has no cast bar again")
+assert(Sampled(pane.casts.player), "off, the column preview shows its sample cast again")
 set("player.style", "lumen")
 hud("medallions")
 set("player.style", "plate")

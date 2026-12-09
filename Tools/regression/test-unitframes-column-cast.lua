@@ -213,7 +213,13 @@ do
 	CastBars.Layout(element, 20, 26.5)
 	local narrowW = env.Look(element.bar:GetSize())
 	local _, _, _, narrowX = env.Look(element.bar:GetPoint(1))
-	assert(not element.iconFrame:IsShown() and near(narrowX, 0) and near(narrowW, 20, 0.6), "a bar narrower than its icon tile drops the tile and keeps its own width")
+	local tile = element.iconFrame:IsShown() and element.geometry.icon
+	assert(tile and near(tile.w, 12) and narrowX > tile.x + tile.w and narrowX + narrowW <= 20 + 0.6,
+		"a bar too narrow for a tile its height draws the largest tile that fits beside its 7-unit gap, and the bar after it")
+	CastBars.Layout(element, 8, 26.5)
+	narrowW = env.Look(element.bar:GetSize())
+	_, _, _, narrowX = env.Look(element.bar:GetPoint(1))
+	assert(not element.iconFrame:IsShown() and near(narrowX, 0) and near(narrowW, 8, 0.6), "a bar with no room for any tile beside its gap drops the tile and keeps its own width")
 	K.Options.Write("UnitFrames", "player.fonts.cast.size", 12)
 	settle()
 	noErrors("cast room")

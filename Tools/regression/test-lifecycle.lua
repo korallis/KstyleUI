@@ -88,6 +88,200 @@ do
 	assert(table.concat(order, ",") == "first,third,late", "got " .. table.concat(order, ","))
 end
 
+-- Settle and Change: work asked for during a change runs once when the change returns, by phase and then in the order
+-- first asked, and at once outside a change. A change is the outermost Fire, or a Change block.
+do
+	local env, K = CoreEnv.New()
+	local C = K.Callbacks
+	local ran = {}
+	local function Note(name)
+		return function(owner) ran[#ran + 1] = name .. ":" .. tostring(owner) end
+	end
+	C.Settle("now", Note("now"))
+	assert(table.concat(ran, ",") == "now:now", "outside a change, settled work runs at once")
+
+	ran = {}
+	C.Register("ThemeChanged", "outer", function()
+		C.Settle("a", Note("a"))
+		C.Fire("ScaleChanged")
+		C.Settle("a", Note("a2"))
+		assert(#ran == 0, "nothing settles while the change runs, nested dispatches included")
+	end)
+	C.Register("ScaleChanged", "inner", function()
+		C.Settle("b", Note("b"))
+	end)
+	C.Fire("ThemeChanged")
+	assert(table.concat(ran, ",") == "a2:a,b:b", "each owner's work runs once as the outermost dispatch returns, in the order first asked, with its last function: " .. table.concat(ran, ","))
+
+	-- Work asked for while settling runs in the same settle, once per owner.
+	ran = {}
+	C.Change(function()
+		C.Settle("first", function()
+			ran[#ran + 1] = "first"
+			C.Fire("ScaleChanged")
+			C.Settle("first", Note("again"))
+		end)
+	end)
+	assert(table.concat(ran, ",") == "first,b:b,again:first", "work asked for while settling runs before the settle ends: " .. table.concat(ran, ","))
+
+	-- Change returns the block's results; a failing block still settles what it asked for, and its error reaches the caller.
+	ran = {}
+	local sum, word = C.Change(function(p, q)
+		C.Settle("c", Note("c"))
+		return p + q, "done"
+	end, 1, 2)
+	assert(sum == 3 and word == "done" and table.concat(ran, ",") == "c:c", "Change returns the block's results and settles after it")
+	ran = {}
+	Raises(function()
+		C.Change(function()
+			C.Settle("d", Note("d"))
+			error("bad block")
+		end)
+	end, "bad block", "a failing Change")
+	assert(table.concat(ran, ",") == "d:d", "work asked for before the block failed still settles")
+	C.Settle("after", Note("after"))
+	assert(ran[#ran] == "after:after", "after a failing Change, settled work runs at once again")
+
+	-- A failing settled function goes to the error handler, and the next one still runs.
+	ran = {}
+	local errors = #env._errors
+	C.Change(function()
+		C.Settle("bad", function() error("settle boom") end)
+		C.Settle("good", Note("good"))
+	end)
+	assert(table.concat(ran, ",") == "good:good", "the work after a failing one runs")
+	assert(#env._errors == errors + 1 and tostring(env._errors[#env._errors]):find("settle boom", 1, true), "the failure goes to the error handler")
+
+	-- Work that keeps asking for itself is stopped and reported, so a settle always ends.
+	local passes = 0
+	local function Again(owner)
+		passes = passes + 1
+		C.Settle(owner, Again)
+	end
+	errors = #env._errors
+	C.Change(function() C.Settle("loop", Again) end)
+	assert(passes > 1 and passes <= 20, "a settle ends after a bounded number of passes, ran " .. passes)
+	assert(#env._errors == errors + 1 and tostring(env._errors[#env._errors]):find("loop", 1, true), "the owner that kept asking is reported")
+	C.Settle("later", Note("later"))
+	assert(ran[#ran] == "later:later", "after the stopped settle, settled work runs at once again")
+
+	-- Outside a change, settled work runs at once through the same settle as a change's: what it asks for runs after it,
+	-- not inside it, and work that keeps asking for itself is stopped and reported there too.
+	ran = {}
+	C.Settle("p", function()
+		ran[#ran + 1] = "p"
+		C.Settle("q", Note("q"))
+		ran[#ran + 1] = "p done"
+	end)
+	assert(table.concat(ran, ",") == "p,p done,q:q", "work asked for by work settled outside a change runs after it: " .. table.concat(ran, ","))
+	passes, errors = 0, #env._errors
+	C.Settle("direct loop", Again)
+	assert(passes > 1 and passes <= 20, "a settle outside a change ends after a bounded number of passes, ran " .. passes)
+	assert(#env._errors == errors + 1 and tostring(env._errors[#env._errors]):find("direct loop", 1, true), "the owner that kept asking outside a change is reported")
+
+	-- The settle stops only the owner that keeps asking: work it asks other owners for still runs, the last pass
+	-- included, and only the owner that kept asking is reported.
+	ran = {}
+	local greedy = 0
+	local function Greedy(owner)
+		greedy = greedy + 1
+		C.Settle("innocent " .. greedy, Note("innocent"))
+		C.Settle(owner, Greedy)
+	end
+	errors = #env._errors
+	C.Change(function() C.Settle("greedy", Greedy) end)
+	assert(greedy > 1 and greedy <= 20, "the owner that keeps asking is stopped, ran " .. greedy)
+	assert(#ran == greedy, "each owner it asked for once runs, the last included: " .. #ran .. " of " .. greedy)
+	local report = tostring(env._errors[#env._errors])
+	assert(#env._errors == errors + 1 and report:find("greedy", 1, true) and not report:find("innocent", 1, true), "only the owner that kept asking is reported: " .. report)
+
+	-- An owner the report cannot name still ends the settle with a report, and the next change settles.
+	local nameless = setmetatable({}, { __tostring = function() error("no name") end })
+	local function Spin(owner) C.Settle(owner, Spin) end
+	errors = #env._errors
+	assert(pcall(C.Change, function() C.Settle(nameless, Spin) end), "a change whose settle stops a nameless owner returns")
+	assert(#env._errors == errors + 1, "the nameless owner that kept asking is reported")
+	C.Change(function() C.Settle("next", Note("next")) end)
+	assert(ran[#ran] == "next:next", "the next change settles its work")
+
+	-- Work runs by phase, then in the order asked: what others read settles before what reads it, whoever asked first,
+	-- and work an earlier phase asks for while the settle runs goes ahead of later work already waiting.
+	ran = {}
+	C.Change(function()
+		C.Settle("view", Note("view"), "window")
+		C.Settle("map", Note("map"), "draw")
+		C.Settle("pane", Note("pane"), "preview")
+		C.Settle("clock", Note("clock"))
+		C.Settle("dock", Note("dock"), "layout")
+	end)
+	assert(table.concat(ran, ",") == "dock:dock,clock:clock,view:view,pane:pane,map:map", "each phase settles before the next, whoever asked first: " .. table.concat(ran, ","))
+	ran = {}
+	C.Change(function()
+		C.Settle("A", function()
+			ran[#ran + 1] = "A"
+			C.Settle("C", Note("C"), "layout")
+		end)
+		C.Settle("B", Note("B"))
+	end)
+	assert(table.concat(ran, ",") == "A,C:C,B:B", "work an earlier phase asks for during the settle runs ahead of later work already waiting: " .. table.concat(ran, ","))
+	ran = {}
+	C.Change(function()
+		C.Settle("pane", function()
+			ran[#ran + 1] = "pane"
+			C.Settle("clock", Note("clock"))
+			C.Settle("pane", Note("pane again"), "preview")
+		end, "preview")
+	end)
+	assert(table.concat(ran, ",") == "pane,clock:clock,pane again:pane", "state a view changes settles before the view looks again: " .. table.concat(ran, ","))
+
+	-- A chain that keeps asking new owners is stopped by the settle's own bound, reported, and the next change settles.
+	local chain = 0
+	local function Chain()
+		chain = chain + 1
+		C.Settle("link " .. chain, Chain)
+	end
+	errors = #env._errors
+	assert(pcall(C.Change, function() C.Settle("link 0", Chain) end), "a change whose settle stops a chain of new owners returns")
+	assert(chain > 20 and chain <= 1000, "a chain of new owners is stopped after a bounded number of runs, ran " .. chain)
+	assert(#env._errors == errors + 1 and tostring(env._errors[#env._errors]):find("link", 1, true), "the stopped chain is reported: " .. tostring(env._errors[#env._errors]))
+	C.Change(function() C.Settle("after chain", Note("after chain")) end)
+	assert(ran[#ran] == "after chain:after chain", "the next change settles its work after a stopped chain")
+
+	-- Naming an owner for a report runs none of its code, so a name that asks for more work cannot carry a chain past
+	-- the settle's bound.
+	local links, named = 0, 0
+	local function Link()
+		links = links + 1
+		C.Settle(setmetatable({}, { __tostring = function()
+			named = named + 1
+			C.Settle("asked by a name " .. named, Note("asked by a name"))
+			return "named link"
+		end }), Link)
+	end
+	errors = #env._errors
+	ran = {}
+	assert(pcall(C.Change, function() C.Settle("first link", Link) end), "a change whose settle stops a chain of named owners returns")
+	assert(links == 200, "a chain of named owners stops at the settle's bound of 200 runs, ran " .. links)
+	assert(named == 0 and #ran == 0, "the report names no owner by running its code: " .. named .. " names asked, " .. #ran .. " runs from them")
+	assert(#env._errors == errors + 1, "the stopped chain of named owners is reported")
+	C.Change(function() C.Settle("after names", Note("after names")) end)
+	assert(ran[#ran] == "after names:after names", "the next change settles its work after a stopped chain of named owners")
+
+	-- An owner no table can hold is refused at the call and leaves nothing behind: the next work still settles.
+	Raises(function() C.Settle(0 / 0, Note("x")) end, "an owner is required", "Settle with a NaN owner")
+	C.Settle("after NaN", Note("after NaN"))
+	assert(ran[#ran] == "after NaN:after NaN", "work asked for after a refused NaN owner runs")
+	Raises(function() C.Settle("x", Note("x"), "soon") end, "phase must be one of", "Settle with an unknown phase")
+	Raises(function() C.Settle("x", Note("x"), false) end, "phase must be one of", "Settle with a false phase")
+	C.Settle("after phase", Note("after phase"))
+	assert(ran[#ran] == "after phase:after phase", "work asked for after a refused phase runs")
+
+	Raises(function() C.Settle(false, Note("x")) end, "an owner is required", "Settle with a false owner")
+	Raises(function() C.Settle(nil, Note("x")) end, "an owner is required", "Settle without an owner")
+	Raises(function() C.Settle("x", 1) end, "fn must be a function", "Settle without a function")
+	Raises(function() C.Change(1) end, "fn must be a function", "Change without a function")
+end
+
 -- Events ---------------------------------------------------------------------------------------
 
 do

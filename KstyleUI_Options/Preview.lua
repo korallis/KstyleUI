@@ -1,4 +1,4 @@
--- Preview.lua: the live preview pane: a module's own preview builder or the typography sample for General, in a card sized to what it draws; a page with no preview hides the pane.
+-- Preview.lua: the live preview pane: a module's own preview builder or the typography sample for General, in a card sized to what it draws; a page with no preview hides the pane, and a shown preview redraws only when the theme, its scale, its own module's settings or the data its Model reports change, once per change as it returns; a kit restyle that changes none of them restyles its widgets in place and lays nothing out.
 local _, ns = ...
 
 local K = KstyleUI
@@ -35,70 +35,152 @@ function Preview.Sample(parent)
 	Widgets.SetText(samples[3], string.format("%d / %d", 2240, 4020))
 	Widgets.SetText(samples[4], L["Accent, font, size and motion changes show here at once."])
 	frame.body = samples[4]
-	frame.Refresh = function(self)
-		local width, gap = Widgets.Snap(self, SAMPLE_WIDTH), Tokens.Size("gapMedium")
-		local height = -gap
-		Widgets.Point(samples[1], "TOPLEFT", self, "TOPLEFT", Tokens.Size("gapLarge"), 0, true)
-		for i, text in ipairs(samples) do
-			Widgets.StyleText(text)
-			local row = Widgets.Snap(text, Widgets.WrappedHeight(text, width))
-			Widgets.Size(text, width, row)
-			if i > 1 then Widgets.Point(text, "TOPLEFT", samples[i - 1], "BOTTOMLEFT", 0, -gap, true) end
-			height = height + row + gap
-		end
-		Widgets.Size(self, width + 2 * Tokens.Size("gapLarge"), height)
+	local function Laid(self)
+		return Widgets.StyleStamp(self) .. ":" .. tostring(self:GetLeft()) .. ":" .. tostring(self:GetTop())
+	end
+	local function Style()
+		for _, text in ipairs(samples) do Widgets.StyleText(text) end
 		for i, key in pairs({ [2] = K.Theme.Class() or "", [3] = "MANA" }) do
 			local c = K.Theme.Palette(key)
 			if c then samples[i]:SetTextColor(c.r, c.g, c.b) else Widgets.TextColor(samples[i], i == 2 and "textEmphasis" or "text") end
 		end
 	end
-	frame.Restyle = frame.Refresh
+	frame.Refresh = function(self)
+		Style()
+		local width, gap = Widgets.Snap(self, SAMPLE_WIDTH), Tokens.Size("gapMedium")
+		local height = -gap
+		for _, text in ipairs(samples) do
+			local row = Widgets.Snap(text, Widgets.WrappedHeight(text, width))
+			Widgets.Size(text, width, row)
+			height = height + row + gap
+		end
+		Widgets.Size(self, width + 2 * Tokens.Size("gapLarge"), height)
+		Widgets.Point(samples[1], "TOPLEFT", self, "TOPLEFT", Tokens.Size("gapLarge"), 0, true)
+		for i = 2, #samples do
+			Widgets.Point(samples[i], "TOPLEFT", samples[i - 1], "BOTTOMLEFT", 0, -gap, true)
+		end
+		self.laidAt = Laid(self)
+	end
+	frame.Restyle = function(self)
+		if self:IsVisible() and self.laidAt ~= Laid(self) then self:Refresh() else Style() end
+	end
 	Widgets.Track(frame)
 	frame:Refresh()
 	return frame
+end
+
+local function ScreenBoxes()
+	local layout = K.Layout
+	if not (layout and layout.RootSize and layout.Rect) then
+		return nil
+	end
+	local rw, rh = layout.RootSize()
+	local boxes = {}
+	for _, el in ipairs(ns.Pages.Elements()) do
+		local l, b, w, h = layout.Rect(el.key)
+		local s = layout.Get(el.key)
+		if l and s.shown ~= "never" and not el.opts.window and el.opts.plate ~= false then
+			boxes[#boxes + 1] = { left = l, bottom = b, width = w, height = h, alpha = s.alphaIdle, section = ns.Pages.ModuleLabel(el.module or "Other") }
+		end
+	end
+	return rw, rh, boxes
+end
+
+local function MeasureScreen()
+	local rw, rh, boxes = ScreenBoxes()
+	return rw and { width = rw, height = rh, boxes = boxes } or nil
+end
+
+local function MarkScreen(measured, section)
+	if not measured then
+		return nil
+	end
+	local boxes = {}
+	for i, box in ipairs(measured.boxes) do
+		boxes[i] = { left = box.left, bottom = box.bottom, width = box.width, height = box.height, alpha = box.alpha, current = section ~= nil and box.section == section }
+	end
+	return { width = measured.width, height = measured.height, boxes = boxes }
+end
+
+local function ScreenModel(screen)
+	if not screen then
+		return ""
+	end
+	local parts = { screen.width, screen.height }
+	for _, box in ipairs(screen.boxes) do
+		parts[#parts + 1] = table.concat({ box.left, box.bottom, box.width, box.height, box.alpha, tostring(box.current) }, ",")
+	end
+	return table.concat(parts, ";")
+end
+
+local function DrawBoxes(frame)
+	local screen = frame.screen
+	local k = Widgets.Snap(frame, SCREEN_WIDTH) / screen.width
+	for n, spec in ipairs(screen.boxes) do
+		local box = frame.boxes[n] or frame:CreateTexture(nil, "ARTWORK")
+		frame.boxes[n] = box
+		box:Show()
+		box:SetColorTexture(Tokens.Color("white"))
+		box:ClearAllPoints()
+		box:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", spec.left * k, spec.bottom * k)
+		box:SetSize(math.max(1, spec.width * k), math.max(1, spec.height * k))
+		Widgets.Tint(box, spec.current and "accent" or "text", (spec.current and CURRENT_ALPHA or SCREEN_ALPHA) * spec.alpha)
+	end
+	for i = #screen.boxes + 1, #frame.boxes do
+		frame.boxes[i]:Hide()
+	end
+	frame.drawnAt = Widgets.StyleStamp(frame)
+end
+
+local function SizeScreen(frame, rootWidth, rootHeight)
+	local width = Widgets.Snap(frame, SCREEN_WIDTH)
+	Widgets.Size(frame, width, Widgets.Snap(frame, rootHeight * width / rootWidth))
+end
+
+local function PaintBoxes(frame)
+	if not K.Call(DrawBoxes, frame) then
+		frame:GetParent():MissedDraw()
+	end
+end
+
+local function DrawScreen(frame, screen)
+	frame.screen = screen
+	SizeScreen(frame, screen.width, screen.height)
+	K.Callbacks.Settle(frame, PaintBoxes, "draw")
 end
 
 function Preview.Screen(parent)
 	local frame = CreateFrame("Frame", nil, parent)
 	frame.chrome = Widgets.Chrome(frame, { shape = "tile", fill = "deep", shadow = false })
 	frame.boxes = {}
-	frame.Refresh = function(self)
-		local layout = K.Layout
-		if not (layout and layout.RootSize and layout.Rect) then
+	frame.Model = function(_, fresh)
+		local section, layout = parent:GetParent().section, K.Layout
+		local revision = tostring(layout and layout.Revision and layout.Revision())
+		if fresh or frame.measuredAt ~= revision then
+			frame.measuredAt, frame.geometry, frame.marked = revision, MeasureScreen(), false
+		end
+		if not frame.marked or frame.markedFor ~= section then
+			local screen = MarkScreen(frame.geometry, section)
+			frame.marked, frame.markedFor, frame.measured, frame.model = true, section, screen, ScreenModel(screen)
+		end
+		return frame.model, frame.measured
+	end
+	frame.Refresh = function(self, measured)
+		local screen = measured or select(2, self:Model())
+		if not screen then
 			return
 		end
-		local rw, rh = layout.RootSize()
-		local width = Widgets.Snap(self, SCREEN_WIDTH)
-		local k = width / rw
-		Widgets.Size(self, width, Widgets.Snap(self, rh * k))
-		local section = parent:GetParent().section
-		local n = 0
-		for _, el in ipairs(ns.Pages.Elements()) do
-			local l, b, w, h = layout.Rect(el.key)
-			local s = layout.Get(el.key)
-			if l and s.shown ~= "never" and not el.opts.window and el.opts.plate ~= false then
-				n = n + 1
-				local box = self.boxes[n] or self:CreateTexture(nil, "ARTWORK")
-				self.boxes[n] = box
-				box:SetColorTexture(Tokens.Color("white"))
-				box:ClearAllPoints()
-				box:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", l * k, b * k)
-				box:SetSize(math.max(1, w * k), math.max(1, h * k))
-				local current = section ~= nil and ns.Pages.ModuleLabel(el.module or "Other") == section
-				Widgets.Tint(box, current and "accent" or "text", (current and CURRENT_ALPHA or SCREEN_ALPHA) * s.alphaIdle)
-				box:Show()
-			end
-		end
-		for i = n + 1, #self.boxes do
-			self.boxes[i]:Hide()
-		end
+		DrawScreen(self, screen)
 	end
 	frame.Restyle = function(self)
-		if self:IsVisible() then self:Refresh() end
+		if self.screen and self:IsVisible() and self.drawnAt ~= Widgets.StyleStamp(self) then DrawScreen(self, self.screen) end
 	end
-	frame:HookScript("OnShow", frame.Refresh)
+	frame:HookScript("OnShow", function(self) Widgets.Reanchor(self) end)
 	Widgets.Track(frame)
-	frame:Refresh()
+	local layout = K.Layout
+	if layout and layout.RootSize then
+		SizeScreen(frame, layout.RootSize())
+	end
 	return frame
 end
 
@@ -170,6 +252,10 @@ end
 
 local Fit, Reserve, RefreshCurrent
 
+local function Redraw(pane, frame, measured)
+	pane.owesDraw = frame.Refresh and not K.Call(frame.Refresh, frame, measured) or nil
+end
+
 local function Rescale(frame, scale)
 	Widgets.MarkPreview(frame)
 	frame:SetScale(scale)
@@ -215,9 +301,7 @@ function Fit(pane, frame)
 		return
 	end
 	Rescale(frame, scale)
-	if frame.Refresh then
-		K.Call(frame.Refresh, frame)
-	end
+	Redraw(pane, frame)
 	if scale <= own then
 		return
 	end
@@ -225,9 +309,7 @@ function Fit(pane, frame)
 	if Known(grown) and grown < width * (1 + Preview.MIN_GAIN) then
 		frame.selfFits = key
 		Rescale(frame, 1)
-		if frame.Refresh then
-			K.Call(frame.Refresh, frame)
-		end
+		Redraw(pane, frame)
 	end
 end
 
@@ -409,13 +491,21 @@ local function MovePreview(frame, offset)
 	end
 end
 
-local function Settle(pane)
+local function Wide(frame)
+	return frame.Choose ~= nil and Widgets.Setting("ornaments") ~= "Off" and Widgets.Setting("cardMaterial") ~= "Glass"
+end
+
+local function StyleKey(pane)
+	return Widgets.StyleStamp(pane) .. ":" .. tostring(pane.current ~= nil and Wide(pane.current))
+end
+
+local function Settle(pane, measured)
 	local frame = pane.current
 	if frame.previewOffset then
 		MovePreview(frame, -frame.previewOffset)
 		frame.previewOffset = nil
 	end
-	local wide = frame.Choose ~= nil and Widgets.Setting("ornaments") ~= "Off" and Widgets.Setting("cardMaterial") ~= "Glass"
+	local wide = Wide(frame)
 	if (pane.wide or false) ~= wide then
 		pane.wide = wide
 		pane:Place()
@@ -424,9 +514,7 @@ local function Settle(pane)
 		frame:Choose(nil)
 	end
 	frame.reserve = nil
-	if frame.Refresh then
-		K.Call(frame.Refresh, frame)
-	end
+	Redraw(pane, frame, measured)
 	Fit(pane, frame)
 	if wide then
 		Choose(pane, frame)
@@ -552,30 +640,44 @@ local function Kept(pane, frame, held, strict)
 end
 
 local function Remember(pane, frame, held)
-	local top, bottom, _, _, across, inset = Span(pane, frame)
-	held.span, held.across, held.inset = top and top - bottom, across, inset
+	local top, bottom, holderTop, _, across, inset = Span(pane, frame)
+	held.span, held.across, held.inset, held.drop = top and top - bottom, across, inset, top and holderTop - top
 	return top ~= nil
 end
 
-function RefreshCurrent(pane)
+local function Held(pane, frame, held)
+	if math.abs(frame:GetScale() - held.scale) > SCALE_SAME then
+		return false
+	end
+	local top, bottom, holderTop, _, across, inset = Span(pane, frame)
+	local slack = K.Scale.Pixel(1)
+	return top ~= nil and Near(top - bottom, held.span, slack) and Near(holderTop - top, held.drop, slack)
+		and Near(across, held.across, slack) and Near(inset, held.inset, slack)
+end
+
+function RefreshCurrent(pane, measured)
 	local frame = pane.current
 	if not frame or not pane:IsVisible() then
+		if frame then pane.owesDraw = true end
 		return
 	end
+	pane.style = StyleKey(pane)
 	local held = pane.held[frame]
 	local again = held and held.room == pane.room and held.wide == pane.wide
 	pane:Place(again and held.height or nil)
-	Settle(pane)
+	Settle(pane, measured)
+	if frame.Model then pane.drawn = frame:Model() end
 	if again and Kept(pane, frame, held) then
+		held.model = pane.drawn
 		pane.fitted[frame] = Remember(pane, frame, held) and pane:IsVisible() and pane.generation or nil
 		return
 	end
 	if again and held.height then
 		pane:Place()
-		Settle(pane)
+		Settle(pane, measured)
 	end
 	local height = Snug(pane, frame)
-	held = { room = pane.room, wide = pane.wide, height = height, scale = frame:GetScale() }
+	held = { room = pane.room, wide = pane.wide, height = height, scale = frame:GetScale(), model = pane.drawn }
 	pane.held[frame] = held
 	pane.fitted[frame] = Remember(pane, frame, held) and pane:IsVisible() and pane.generation or nil
 end
@@ -592,18 +694,19 @@ end
 function Preview.Show(pane, page, section)
 	pane.page = page
 	pane.section = section
-	local frame
+	local frame, builder
 	if page then
-		local builder = page.module and K.Options.Preview(page.module)
+		builder = page.module and K.Options.Preview(page.module)
 		if builder then
 			frame = Build(pane, page.module, builder)
 		elseif page.builtinPreview then
-			local sample = page.builtinPreview(section)
-			if sample then
-				frame = Build(pane, sample, sample)
+			builder = page.builtinPreview(section)
+			if builder then
+				frame = Build(pane, builder, builder)
 			end
 		end
 	end
+	pane.builder = builder
 	for _, other in pairs(pane.built) do
 		if other and other ~= frame then
 			other:Hide()
@@ -611,18 +714,20 @@ function Preview.Show(pane, page, section)
 	end
 	pane.current = frame
 	pane.module = page and page.module
+	local model, measured
+	if frame and frame.Model then model, measured = frame:Model(true) end
+	pane.drawn, pane.owesDraw = model, nil
 	pane.refit = nil
 	pane:SetShown(frame ~= nil)
-	if frame and Unchanged(pane, frame) then
+	if frame and Unchanged(pane, frame) and pane.held[frame].model == model then
 		frame:Show()
 		pane:Place(pane.held[frame].height)
+		pane.style = StyleKey(pane)
 		local offset = frame.previewOffset
 		if offset then
 			MovePreview(frame, -offset)
 		end
-		if frame.Refresh then
-			K.Call(frame.Refresh, frame)
-		end
+		Redraw(pane, frame, measured)
 		if offset then
 			MovePreview(frame, offset)
 			Widgets.RestyleUnder({ [frame] = true }, Widgets.IsOrnament)
@@ -632,7 +737,7 @@ function Preview.Show(pane, page, section)
 		end
 	elseif frame then
 		frame:Show()
-		RefreshCurrent(pane)
+		RefreshCurrent(pane, measured)
 	end
 	if frame and pane:IsVisible() then
 		Widgets.Reanchor(pane)
@@ -640,18 +745,107 @@ function Preview.Show(pane, page, section)
 	return frame ~= nil
 end
 
-function Preview.Refresh(pane, module)
+function Preview.ApplySetting(pane, module, key)
+	local frame = pane.current
+	if not (key and frame and frame.ApplySetting and module == pane.module and pane:IsVisible()) then return false end
+	local ok, applied = K.Call(frame.ApplySetting, frame, key)
+	return ok and applied == true
+end
+
+local function Refresh(pane)
 	if pane.page and pane.page.builtinPreview then
 		Preview.Show(pane, pane.page, pane.section)
-	elseif module == nil or module == pane.module then
+	else
 		RefreshCurrent(pane)
 	end
+end
+
+local function Update(pane, own)
+	local page, frame = pane.page, pane.current
+	if page and page.builtinPreview and page.builtinPreview(pane.section) ~= pane.builder then
+		Preview.Show(pane, page, pane.section)
+	elseif frame and pane:IsVisible() then
+		local model, measured
+		if frame.Model then model, measured = frame:Model() end
+		if own or pane.owesDraw or model ~= pane.drawn then
+			pane.drawn = model
+			RefreshCurrent(pane, measured)
+		end
+	elseif frame and own then
+		pane.owesDraw = true
+	end
+end
+
+local function Relayout(pane)
+	if pane:Place() then
+		RefreshCurrent(pane)
+	end
+end
+
+local function Restyled(pane)
+	if pane.style ~= StyleKey(pane) then
+		Preview.Invalidate(pane)
+		if pane:IsVisible() then Relayout(pane) end
+		return
+	end
+	local frame, held = pane.current, pane.current and pane.held[pane.current]
+	if frame and pane:IsVisible() and held and not Held(pane, frame, held) then
+		RefreshCurrent(pane)
+	else
+		Update(pane)
+	end
+end
+
+local function Flush(pane)
+	local want = pane.want
+	pane.want = nil
+	if want.shown and pane.current and pane:IsVisible() and pane.style ~= StyleKey(pane) then
+		want.restyle = true
+	end
+	if want.restyle and pane.current and pane:IsVisible() then
+		Widgets.RestyleUnder({ [pane.holder] = true })
+	end
+	if want.refresh then
+		Refresh(pane)
+	elseif want.layout then
+		if pane.style ~= StyleKey(pane) then Preview.Invalidate(pane) end
+		Relayout(pane)
+	elseif want.restyle then
+		Restyled(pane)
+	end
+	if want.update then
+		Update(pane, want.own and not (want.refresh or want.layout))
+	end
+end
+
+local function Request(pane, need, module)
+	local want = pane.want or {}
+	pane.want = want
+	want[need] = true
+	want.own = want.own or module ~= nil and module == pane.module
+	K.Callbacks.Settle(pane, Flush, "preview")
+end
+
+function Preview.Refresh(pane)
+	Request(pane, "refresh")
+end
+
+function Preview.Update(pane, module)
+	Request(pane, "update", module)
+end
+
+local function CatchUp(pane)
+	Request(pane, "shown")
+	Request(pane, "update")
 end
 
 function Preview.Create(parent)
 	local pane = Widgets.Panel(parent, { shape = "tile", fill = "buttonFill", shadow = false })
 	pane.caption = Widgets.SectionCap(pane, { text = L["Live preview"] })
 	pane.holder = Widgets.MarkPreview(CreateFrame("Frame", nil, pane))
+	pane.holder.ModelChanged = function() Preview.Update(pane) end
+	pane.holder.MissedDraw = function() pane.owesDraw = true end
+	pane:HookScript("OnShow", function(self) K.Callbacks.Change(CatchUp, self) end)
 	pane.holder:SetClipsChildren(true)
 	pane.built = {}
 	pane.held = {}
@@ -690,16 +884,14 @@ function Preview.Create(parent)
 		self:Layout()
 	end
 	pane.Layout = function(self)
-		if self:Place() then
-			RefreshCurrent(self)
-		end
+		self:Place()
+		Request(self, "layout")
 	end
 	pane:Layout()
 	local restyle = pane.Restyle
 	pane.Restyle = function(self)
-		Preview.Invalidate(self)
 		restyle(self)
-		self:Layout()
+		Request(self, "restyle")
 	end
 	return pane
 end
