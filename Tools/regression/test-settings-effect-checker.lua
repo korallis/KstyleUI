@@ -55,7 +55,7 @@ local CASES = {
 	{ "a holder with a cooldown that draws from its state", true, function(env, holder)
 		local cooldown = env.CreateFrame("Cooldown", nil, holder)
 		cooldown:SetAllPoints(holder)
-		cooldown:SetCooldown(0, 10)
+		cooldown:SetCooldown(env._now, 10)
 	end },
 	{ "a holder with a child that draws", true, function(env, holder) DrawingChild(env, holder) end },
 }
@@ -115,7 +115,7 @@ local function Countdown(hide, size)
 	return function(env, holder)
 		local timer = env.CreateFrame("Cooldown", nil, holder)
 		timer:SetAllPoints(holder)
-		timer:SetCooldown(0, 10)
+		timer:SetCooldown(env._now, 10)
 		timer:SetHideCountdownNumbers(hide)
 		timer:GetCountdownFontString():SetFont("Fonts\\FRIZQT__.TTF", size, "OUTLINE")
 	end
@@ -149,11 +149,28 @@ local function Hung(x, colour, anchor)
 		text:SetAllPoints(base)
 	end
 end
+-- Clocked(env, now) moves the stub's one clock to now (env._now, which GetTime then reads, and the start of every playing
+-- animation group with it) and gives it the game's timer directions, so a timer bar fills by its duration object
+-- ({ start, finish }) as the renderer reads it (Tools/render/scene.lua Scene.BarFraction).
+local function Clocked(env, now)
+	local shift = now - env._now
+	for _, frame in ipairs(env._frames) do
+		for _, object in ipairs({ frame, unpack(frame._regions) }) do
+			for _, group in ipairs(rawget(object, "_groups") or {}) do
+				if group._playedAt then group._playedAt = group._playedAt + shift end
+			end
+		end
+	end
+	env._now = now
+	env.GetTime = function() return env._now end
+	env.Enum = env.Enum or {}
+	env.Enum.StatusBarTimerDirection = env.Enum.StatusBarTimerDirection or { ElapsedTime = 0, RemainingTime = 1 }
+end
 -- Idle(start) dresses a holder with a cooldown whose countdown is in a font of size, run by start(env, timer): the game
 -- draws countdown numbers only while the cooldown runs.
 local function Idle(start, size)
 	return function(env, holder)
-		env.GetTime = function() return 100 end
+		Clocked(env, 100)
 		local timer = env.CreateFrame("Cooldown", nil, holder)
 		timer:SetAllPoints(holder)
 		start(timer)
@@ -269,13 +286,6 @@ local function Faded(value, alpha, width, backed)
 end
 -- Timed(r) dresses a holder with a status bar the addon made that counts a duration object down by SetTimerDuration,
 -- as a timer bar does, its fill in red r and no value of its own: the engine fills it.
--- Clocked(env, now) sets the stub's clock to now and gives it the game's timer directions, so a timer bar fills by its
--- duration object ({ start, finish }) as the renderer reads it (Tools/render/scene.lua Scene.BarFraction).
-local function Clocked(env, now)
-	env.GetTime = function() return now end
-	env.Enum = env.Enum or {}
-	env.Enum.StatusBarTimerDirection = env.Enum.StatusBarTimerDirection or { ElapsedTime = 0, RemainingTime = 1 }
-end
 local function Timed(r)
 	return function(env, holder)
 		Clocked(env, 3)
@@ -419,7 +429,7 @@ local function Probe(filled)
 		end
 		local timer = env.CreateFrame("Cooldown", nil, box)
 		timer:SetAllPoints(box)
-		timer:SetCooldown(1, 30)
+		timer:SetCooldown(env._now, 30)
 		if not filled then timer:Clear() end
 		local faded = box:CreateFontString(nil, "OVERLAY")
 		faded:SetPoint("BOTTOM", box, "BOTTOM", 0, 4)
@@ -486,7 +496,7 @@ local function Probe(filled)
 		drained:SetValue(filled and 0.5 or 0)
 		local quiet = env.CreateFrame("Cooldown", nil, box)
 		quiet:SetAllPoints(box)
-		quiet:SetCooldown(1, 30)
+		quiet:SetCooldown(env._now, 30)
 		quiet:SetHideCountdownNumbers(not filled)
 		local function Apply()
 			local values = K.Store.Module(PROBE)
@@ -578,6 +588,19 @@ local function TimerBar(env, bar)
 	bar:SetStatusBarColor(1, 1, 1, 1)
 end
 local function Recolour(bar) bar:SetStatusBarColor(0.5, 1, 1, 1) end
+-- HeldFill(alpha) dresses an opaque bar whose fill a playing alpha animation holds at alpha.
+local function HeldFill(alpha)
+	return function(_, bar)
+		bar:SetStatusBarColor(1, 1, 1, 1)
+		local group = bar:GetStatusBarTexture():CreateAnimationGroup()
+		local fade = group:CreateAnimation("Alpha")
+		fade:SetFromAlpha(alpha)
+		fade:SetToAlpha(alpha)
+		fade:SetDuration(10)
+		group:SetLooping("REPEAT")
+		group:Play()
+	end
+end
 -- Radial(alpha, gap) dresses the bar in the Radial render mode (StatusBar:SetRenderMode), its fill at alpha, the fill's
 -- start and end offsets each gap of a turn: the renderer keeps the whole rect and cuts the sector the value sweeps.
 local function Radial(alpha, gap)
@@ -621,6 +644,8 @@ local BARS = {
 	{ "a cursor on an opaque fill's edge, the value changed", 10, Cursor(1), Longer, true },
 	{ "an expired countdown, its fill recoloured", 10, TimerBar, Recolour, false },
 	{ "a running countdown, its fill recoloured", 3, TimerBar, Recolour, true },
+	{ "a bar whose fill a playing alpha animation holds at 0, its value changed", 10, HeldFill(0), Longer, false },
+	{ "a bar whose fill a playing alpha animation holds at 1, its value changed", 10, HeldFill(1), Longer, true },
 }
 for _, resolved in ipairs({ false, true }) do
 	for _, case in ipairs(BARS) do
@@ -716,6 +741,20 @@ local function Held(alpha)
 		return tile
 	end
 end
+-- Carried(x) -> a texture inside a clipping window that a playing translation animation holds x to the right: at 100 the
+-- renderer draws it wholly outside the window, at the snapshot's clock.
+local function Carried(x)
+	return function(env, box)
+		local tile = Clipped(2)(env, box)
+		local group = tile:CreateAnimationGroup()
+		local move = group:CreateAnimation("Translation")
+		move:SetOffset(x, 0)
+		move:SetDuration(0)
+		group:SetLooping("REPEAT")
+		group:Play()
+		return tile
+	end
+end
 -- Pressed(art) -> a button that draws a texture; with art its pushed state shows another texture in its place, as the
 -- engine shows a button's pushed art while it is pushed. The write pushes it (PushTo).
 local function Pressed(art)
@@ -762,6 +801,8 @@ local FOLDS = {
 	{ "an edit box, its text changed", EditBox, function(edit) edit:SetText("Probe") end, true },
 	{ "a texture a playing alpha animation holds at 0, recoloured", Held(0), Retint, false },
 	{ "a texture a playing alpha animation holds at 1, recoloured", Held(1), Retint, true },
+	{ "a texture a playing animation carries outside its clipping parent, recoloured", Carried(100), Retint, false },
+	{ "a texture a playing animation keeps inside its clipping parent, recoloured", Carried(0), Retint, true },
 	{ "a button with an unchanged texture and no pushed art, NORMAL to PUSHED", Pressed(false), PushTo, false },
 	{ "a button with no pushed art, its texture recoloured", Pressed(false), function(button) Retint(button.normal) end, true },
 	{ "a button whose pushed art is another texture, NORMAL to PUSHED", Pressed(true), PushTo, true },
