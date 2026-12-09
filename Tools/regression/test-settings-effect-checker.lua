@@ -314,7 +314,28 @@ local function Ticking(alpha, seconds, direction)
 		backing:SetColorTexture(0.1, 0.1, 0.1, 1)
 	end
 end
+-- Made(redFirst, gap) dresses a holder with a red and a blue opaque unnamed texture on one layer, the red made first or
+-- second, gap apart: apart, the order they were made in draws nothing; overlapping, the later one draws on top.
+local function Made(redFirst, gap)
+	return function(_, holder)
+		local function Square(x, r, b)
+			local tile = holder:CreateTexture(nil, "ARTWORK")
+			tile:SetPoint("TOPLEFT", holder, "TOPLEFT", x, -2)
+			tile:SetSize(10, 10)
+			tile:SetColorTexture(r, 0, b, 1)
+		end
+		if redFirst then
+			Square(2, 1, 0)
+			Square(2 + gap, 0, 1)
+		else
+			Square(2 + gap, 0, 1)
+			Square(2, 1, 0)
+		end
+	end
+end
 local PAIRS = {
+	{ "two apart textures on one layer, made in the other order", Made(true, 20), Made(false, 20), false },
+	{ "two overlapping textures on one layer, made in the other order", Made(true, 4), Made(false, 4), true },
 	{ "a backed bar with a transparent fill, its timer direction changed", Ticking(0, 5, 0), Ticking(0, 5, 1), false },
 	{ "a backed bar with a transparent fill, its timer duration changed", Ticking(0, 5, 0), Ticking(0, 9, 0), false },
 	{ "a backed bar with an opaque fill, its timer direction changed", Ticking(1, 5, 0), Ticking(1, 5, 1), true },
@@ -355,6 +376,59 @@ local PAIRS = {
 	{ "hidden countdown numbers in a larger font", Countdown(true, 20), Countdown(true, 12), false },
 	{ "shown countdown numbers in a larger font", Countdown(false, 20), Countdown(false, 12), true },
 }
+-- A snapshot leaves every stub object as it found it: the renderer's measures stay its own, so a stand-in that keeps
+-- its own state in a field of the same name (group_env.lua's secure snippet in _wrapped) still works after a read.
+do
+	local env, K = W.New({ setup = function(e) e.SetCallLog(false) end })
+	local box = env.CreateFrame("Frame", nil, K.Scale.Root())
+	box:SetSize(100, 100)
+	box:SetPoint("CENTER")
+	box._wrapped = function() end
+	local words = box:CreateFontString(nil, "OVERLAY")
+	words:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+	words:SetPoint("TOPLEFT", box, "TOPLEFT")
+	words:SetWidth(30)
+	words:SetText("a text long enough to wrap across lines")
+	local line = box:CreateLine(nil, "ARTWORK")
+	line:SetStartPoint("TOPLEFT", box)
+	line:SetEndPoint("BOTTOMRIGHT", box)
+	line:SetColorTexture(1, 1, 1, 1)
+	local timer = env.CreateFrame("Cooldown", nil, box)
+	timer:SetAllPoints(box)
+	timer:SetCooldown(env._now, 30)
+	local bar = env.CreateFrame("StatusBar", nil, box)
+	bar:SetAllPoints(box)
+	bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+	bar:SetMinMaxValues(0, 1)
+	bar:SetValue(0.5)
+	local atlas = box:CreateTexture(nil, "ARTWORK")
+	atlas:SetPoint("CENTER")
+	atlas:SetAtlas("UI-HUD-ActionBar-IconFrame", true)
+	env.RunTimers()
+	local function Fields()
+		local out = {}
+		for _, frame in ipairs(env._frames) do
+			for _, object in ipairs({ frame, unpack(frame._regions) }) do
+				for key, value in pairs(object) do
+					if type(key) == "string" then out[tostring(object) .. "." .. key] = value end
+				end
+			end
+		end
+		return out
+	end
+	local before = Fields()
+	Effect.Snapshot(env)
+	local after, touched, names = Fields(), {}, {}
+	for key, value in pairs(before) do
+		if after[key] ~= value then touched[key:match("%.([^.]+)$")] = true end
+	end
+	for key in pairs(after) do
+		if before[key] == nil then touched[key:match("%.([^.]+)$")] = true end
+	end
+	for name in pairs(touched) do names[#names + 1] = name end
+	table.sort(names)
+	if names[1] then problems[#problems + 1] = "a snapshot wrote on stub objects: " .. table.concat(names, ", ") end
+end
 for _, pair in ipairs(PAIRS) do
 	local label, one, other, differs = pair[1], pair[2], pair[3], pair[4]
 	local lines, count = Effect.Mismatch(Drawn(one), Drawn(other))
@@ -758,12 +832,12 @@ local function Carried(x)
 end
 -- Cooling(swipe, edge, numbers) -> a cooldown over the box running from the stub's clock, drawing its swipe, its edge and
 -- its countdown numbers as each is true: with all three off the game draws nothing of it.
-local function Cooling(swipe, edge, numbers)
+local function Cooling(swipe, edge, numbers, elapsed)
 	return function(env, box)
 		local timer = env.CreateFrame("Cooldown", nil, box)
 		timer:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2)
 		timer:SetSize(20, 20)
-		timer:SetCooldown(env._now, 30)
+		timer:SetCooldown(env._now - (elapsed or 0), 30)
 		timer:SetDrawSwipe(swipe)
 		timer:SetDrawEdge(edge)
 		timer:SetHideCountdownNumbers(not numbers)
@@ -771,6 +845,31 @@ local function Cooling(swipe, edge, numbers)
 	end
 end
 local function Reswipe(timer) timer:SetSwipeColor(1, 0, 0, 0.8) end
+local function Grow(object) object:SetSize(30, 30) end
+-- Recleared(env, box) -> a texture given a flat colour, then cleared with SetTexture(nil): the game draws nothing of it.
+local function Recleared(_, box)
+	local tile = Patch(box)
+	tile:SetTexture(nil)
+	return tile
+end
+-- Refiled(env, box) -> a texture given a flat colour, then a file: the game draws the file.
+local function Refiled(_, box)
+	local tile = Patch(box)
+	tile:SetTexture("Interface\\Buttons\\WHITE8X8")
+	return tile
+end
+-- Stacked(env, box) -> two opaque unnamed textures on the box, one layer and one rect, the second drawn over the first;
+-- the write swaps their colours, so only the colour on top changes.
+local function Stacked(_, box)
+	local under, over = Patch(box), Patch(box)
+	under:SetColorTexture(1, 0, 0, 1)
+	over:SetColorTexture(0, 0, 1, 1)
+	return { under, over }
+end
+local function Swap(pair)
+	pair[1]:SetColorTexture(0, 0, 1, 1)
+	pair[2]:SetColorTexture(1, 0, 0, 1)
+end
 -- Pressed(art) -> a button that draws a texture; with art its pushed state shows another texture in its place, as the
 -- engine shows a button's pushed art while it is pushed. The write pushes it (PushTo).
 local function Pressed(art)
@@ -822,6 +921,11 @@ local FOLDS = {
 	{ "a running cooldown that draws no swipe, edge or numbers, its swipe recoloured", Cooling(false, false, false), Reswipe, false },
 	{ "a running cooldown that draws only its edge, its swipe recoloured", Cooling(false, true, false), Reswipe, false },
 	{ "a running cooldown that draws its swipe, recoloured", Cooling(true, false, false), Reswipe, true },
+	{ "a cooldown that draws only its edge, at full time, resized", Cooling(false, true, false), Grow, false },
+	{ "a cooldown that draws only its edge, halfway, resized", Cooling(false, true, false, 15), Grow, true },
+	{ "a flat colour, cleared with SetTexture(nil), resized", Recleared, Resize, false },
+	{ "a flat colour, then a file, resized", Refiled, Resize, true },
+	{ "two overlapping textures on one layer, their colours swapped", Stacked, Swap, true },
 	{ "a texture a playing animation carries outside its clipping parent, recoloured", Carried(100), Retint, false },
 	{ "a texture a playing animation keeps inside its clipping parent, recoloured", Carried(0), Retint, true },
 	{ "a button with an unchanged texture and no pushed art, NORMAL to PUSHED", Pressed(false), PushTo, false },
