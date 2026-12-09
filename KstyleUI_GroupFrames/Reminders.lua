@@ -245,6 +245,7 @@ local function Layout(f, parts)
 	if not f.reminder then
 		f.reminder = CreateFrame("Frame", nil, f.text)
 		f.reminder:Hide()
+		f.reminder:HookScript("OnShow", Widgets.Reanchor)
 		f.reminder.tile = Auras.NewTile(f.reminder)
 	end
 	Listen(f, on)
