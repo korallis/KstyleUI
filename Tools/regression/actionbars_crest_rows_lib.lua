@@ -65,6 +65,14 @@ local function Lit(env)
 	error("positive control: no expiring ember draws on the crest", 2)
 end
 
+-- Clicks(env) -> what Crest travel clicks changes, which draws nothing: whether the crest's travel click target is up, so
+-- a click on the crest reaches it (test-actionbars-travel.lua: a right click on it opens the travel menu, and Crest
+-- travel clicks off hides it once combat ends). Its size, which Seat the crest sets, stays out of the line.
+local function Clicks(env)
+	local crest = env.KstyleUI_CrestTravel
+	return { "crest travel clicks " .. tostring(crest ~= nil and crest:IsVisible()) }
+end
+
 local function Medallions(bars)
 	return { HudStyle = { style = "medallions" }, ActionBars = bars }
 end
@@ -111,7 +119,7 @@ function Rows.Judge(shows)
 		if (c.shows == true) == shows then
 			local function Want(key) return (c.shows or c.acting and c.acting[key]) and "shown" or "hidden" end
 			for _, result in ipairs(Effect.Exact({
-				module = MODULE, resolved = true, label = c.label, boot = c.boot or Boot, profile = c.profile, control = c.control,
+				module = MODULE, resolved = true, label = c.label, boot = c.boot or Boot, profile = c.profile, control = c.control, observe = Clicks,
 					show = function(env, K) Expire(env); if c.shows and K.Store.Module(MODULE).crestEmber ~= false then Lit(env) end end,
 				keys = Without(c.shows and ACTING or HIDDEN, c.skip),
 			})) do
