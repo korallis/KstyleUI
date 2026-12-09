@@ -1244,9 +1244,9 @@ local function HandoffGetterAlwaysRaises(mode)
 end
 
 -- With the world map's skin off, another addon's hook on the Track button's SetNormalFontObject, as the quest log's
--- skin gives that slot back, replaces the Track label and moves the old one onto a map button in that button's own
--- font. The give-back writes nothing to the label the map button now shows, and gives the Track button's new label
--- Blizzard's font.
+-- skin gives that slot back, replaces the Track label with one in a font of its own and moves the old one onto a map
+-- button in that button's own font. The give-back writes nothing to the label the map button now shows, and in the
+-- same switch gives the Track button's new label Blizzard's font.
 local function SlotHookMovesLabel(mode)
 	local ctx = Open("worldmap", mode)
 	local track = Find(ctx, TRACK)
@@ -1262,7 +1262,7 @@ local function SlotHookMovesLabel(mode)
 	end)
 	ctx.env.hooksecurefunc(track.button, "SetNormalFontObject", function(_, font)
 		if font == trackFont and not new then
-			new = NewLabel(ctx, track.button, "New quest action")
+			new = NewLabel(ctx, track.button, "New quest action", "GameFontHighlightLarge")
 			track.button:SetFontString(new)
 			old:SetParent(target)
 			target:SetFontString(old)
@@ -1316,6 +1316,43 @@ local function OldLabelHookMovesLabel(mode)
 	check(given == 0 and new:GetFontObject() == stock, ctx.label .. "|" .. what .. ": the give-back wrote Track's font to the map's label " .. given
 		.. " times; it shows " .. tostring(new:GetFontObject() and new:GetFontObject():GetName()))
 	check(not IsSkinFace(old), ctx.label .. "|" .. what .. ": the old label draws in " .. Face(old))
+end
+
+-- With the world map's skin off and the quest log's on, another addon replaces the Track label and moves the old one to
+-- UIParent. When the quest log opens again, the skin paints the new label and then gives the old one Blizzard's font,
+-- and the old label's SetFontObject hook moves the new label onto an off map button in that button's font. The map's
+-- label keeps that font, and the old label draws Blizzard's.
+local function OldLabelHookMovesLabelWhileOn(mode)
+	local ctx = Open("worldmap", mode)
+	local track = Find(ctx, TRACK)
+	local target = MapButton(ctx)
+	Switch(ctx, "worldMap", false)
+	local stock = Fonts.Font(ctx.env, "GameFontHighlightLarge")
+	local old = track.label
+	local new = NewLabel(ctx, track.button, "New quest action")
+	track.button:SetFontString(new)
+	old:SetParent(ctx.env.UIParent)
+	local moved = false
+	ctx.env.hooksecurefunc(old, "SetFontObject", function()
+		if not moved then
+			moved = true
+			new:SetParent(target)
+			target:SetFontString(new)
+			new:SetFontObject(stock)
+			track.button:SetFontString(NewLabel(ctx, track.button, "Third quest action"))
+		end
+	end)
+	Hide(ctx)
+	Show(ctx)
+	local what = "the quest log on, the old Track label's setter hook moved the new label onto an off map button"
+	check(moved, ctx.label .. "|" .. what .. ": the hook never ran")
+	check(new:GetFontObject() == stock and not IsSkinFace(new), ctx.label .. "|" .. what .. ": the map's label shows "
+		.. tostring(new:GetFontObject() and new:GetFontObject():GetName()) .. " in " .. Face(new))
+	local normal = Fonts.Font(ctx.env, "GameFontNormal")
+	check(Face(old) == Face(normal) and not IsSkinFace(old), ctx.label .. "|" .. what .. ": the old label draws in " .. Face(old)
+		.. ", Blizzard's normal font is " .. Face(normal))
+	check(IsSkinFace(track.button:GetNormalFontObject()), ctx.label .. "|" .. what .. ": Track's normal font draws in "
+		.. Face(track.button:GetNormalFontObject()) .. ", not the skin's face it painted the new label in")
 end
 
 -- With the world map's skin off, another addon's hook on the Track button's GetFontString, the first time the quest
@@ -2061,6 +2098,7 @@ for _, mode in ipairs(MODES) do
 	AddonFontAfterGiveBack(mode)
 	SlotHookMovesLabel(mode)
 	OldLabelHookMovesLabel(mode)
+	OldLabelHookMovesLabelWhileOn(mode)
 	LabelGetterHookMovesLabel(mode)
 	LabelSetterHookPutsOldBack(mode)
 	StyledLabelRetriesFit(mode)
@@ -2088,4 +2126,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 58 cases, harness mode " .. MODES[1].name)
+print("skins button font owners ok: 59 cases, harness mode " .. MODES[1].name)
