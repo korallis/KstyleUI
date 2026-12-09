@@ -1355,6 +1355,37 @@ local function OldLabelGetterHookMovesIt(mode)
 		.. " times; it shows " .. tostring(old:GetFontObject() and old:GetFontObject():GetName()))
 end
 
+-- Another addon replaces a character sheet button's label and moves the old one to UIParent. As the skin goes off and
+-- reads the old label's font to give it back, the old label's GetFontObject hook switches the friends list off, and
+-- that sync gives the old label back first. The old label takes Blizzard's font once.
+local function OldLabelSettleReentered(mode)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)[1]
+	local old = entry.label
+	entry.button:SetFontString(NewLabel(ctx, entry.button, old:GetText(), entry.row.normal))
+	old:SetParent(ctx.env.UIParent)
+	old:Show()
+	local armed, fired = false, false
+	ctx.env.hooksecurefunc(old, "GetFontObject", function()
+		if armed and not fired then
+			fired = true
+			Switch(ctx, "friends", false)
+		end
+	end)
+	local before = Writes(old, "SetFontObject")
+	armed = true
+	Switch(ctx, "character", false)
+	armed = false
+	local what = "the old label's GetFontObject hook switched the friends list off during its give-back"
+	local normal = Fonts.Font(ctx.env, entry.row.normal)
+	check(fired, ctx.label .. "|" .. what .. ": the hook never ran")
+	check(Writes(old, "SetFontObject") - before == 1 and Face(old) == Face(normal), ctx.label .. "|" .. what .. ": the old label took "
+		.. Writes(old, "SetFontObject") - before .. " fonts and draws in " .. Face(old) .. ", Blizzard's normal font is " .. Face(normal))
+	Clean(ctx)
+end
+
 -- With the world map's skin off and the quest log's on, another addon replaces the Track label and moves the old one to
 -- UIParent. When the quest log opens again, the skin paints the new label and then gives the old one Blizzard's font,
 -- and the old label's SetFontObject hook moves the new label onto an off map button in that button's font. The map's
@@ -2181,6 +2212,7 @@ for _, mode in ipairs(MODES) do
 	SlotHookMovesLabel(mode)
 	OldLabelHookMovesLabel(mode)
 	OldLabelGetterHookMovesIt(mode)
+	OldLabelSettleReentered(mode)
 	OldLabelHookMovesLabelWhileOn(mode)
 	LabelGetterHookMovesLabel(mode)
 	LabelSetterHookPutsOldBack(mode)
@@ -2210,4 +2242,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 61 cases, harness mode " .. MODES[1].name)
+print("skins button font owners ok: 62 cases, harness mode " .. MODES[1].name)
