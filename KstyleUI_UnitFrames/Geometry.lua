@@ -953,7 +953,7 @@ end
 
 local NEIGHBOURS = { { "name", "name" }, { "healthText", "health" }, { "healthSub", "sub" }, { "levelText", "level" }, { "caption", "caption" }, { "cast", "cast" } }
 
-local function ClearOfTexts(out, s, scale, height, box)
+local function ClearOfTexts(out, s, scale, height, box, detached)
 	local _, _, size = NumberWidths(s, scale)
 	local slack, shown, all = SNAP_SLACK * (s.pixel or 1), {}, {}
 	for _, neighbour in ipairs(NEIGHBOURS) do
@@ -971,6 +971,8 @@ local function ClearOfTexts(out, s, scale, height, box)
 		bottom = height + lane.gap + lane.h
 		all[#all + 1] = { mid = height + lane.gap + lane.h / 2, reach = GLYPH_SHARE / 2 * (size + DrawnSize(s, "cast", scale)) }
 	end
+	local power, topEdge = detached and out.power, 0
+	if power then topEdge, bottom = min(0, power.y), max(bottom, power.y + power.h) end
 	local band, mid = GLYPH_SHARE / 2 * size, box.y + box.h / 2
 	local function Meets(texts, at)
 		for _, other in ipairs(texts) do
@@ -979,13 +981,13 @@ local function ClearOfTexts(out, s, scale, height, box)
 		return false
 	end
 	local function Nearest(texts, bounded)
-		if not Meets(texts, mid) and (not bounded or mid >= -1e-6 and mid <= bottom + 1e-6) then return mid end
+		if not Meets(texts, mid) and (not bounded or mid >= topEdge - 1e-6 and mid <= bottom + 1e-6) then return mid end
 		local best
 		local function Try(at)
-			local inside = not bounded or at - band >= -1e-6 and at + band <= bottom + 1e-6
+			local inside = not bounded or at - band >= topEdge - 1e-6 and at + band <= bottom + 1e-6
 			if inside and not Meets(texts, at) and (not best or math.abs(at - mid) < math.abs(best - mid)) then best = at end
 		end
-		if bounded then Try(min(max(mid, band), bottom - band)) end
+		if bounded then Try(min(max(mid, topEdge + band), bottom - band)) end
 		for _, other in ipairs(texts) do
 			Try(other.mid - other.reach - slack)
 			Try(other.mid + other.reach + slack)
@@ -1017,7 +1019,7 @@ local function PowerLane(out, s, scale, width, height, beside)
 		end
 		spot, out.powerBare = NumberSpot(s, scale, places, { x = panel.x, w = panel.w })
 	end
-	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, NumberBox(out, s, scale, spot), min(0, power.x), max(width, power.x + power.w)))
+	out.powerText = ClearOfTexts(out, s, scale, height, InsideFrame(s, NumberBox(out, s, scale, spot), min(0, power.x), max(width, power.x + power.w)), beside)
 end
 
 local SWAP = { "name", "healthText", "healthSub", "powerText", "levelText", "caption", "trackLine" }
