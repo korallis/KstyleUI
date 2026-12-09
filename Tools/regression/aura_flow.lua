@@ -71,7 +71,7 @@ function Flow.Apply(container, groups, flow)
 		end
 		for _, element in ipairs(elements) do
 			local width, height = element:GetSize()
-			width, height = options.elementWidth or width, options.elementHeight or height
+			width, height = options.elementWidth or width or 0, options.elementHeight or height or 0
 			local primarySize = isVertical and height or width
 			local crossSize = isVertical and width or height
 			local nextLinePrimarySize = linePrimarySize > 0 and linePrimarySize + primarySize or primarySize

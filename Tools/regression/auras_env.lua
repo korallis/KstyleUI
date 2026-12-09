@@ -299,9 +299,10 @@ local function frameProvider(env, container, initializeFrame)
 	return provider
 end
 
--- Relayout(container) lays the container's filled buttons out as the engine does once it has aura data (aura_flow.lua):
--- each enabled group's assigned buttons in order; an empty button keeps no anchor.
-local function Relayout(container)
+-- Relayout(env, container) lays the container's filled buttons out as the engine does once it has aura data
+-- (aura_flow.lua): each enabled group's assigned buttons in order; an empty button keeps no anchor. The engine lays out
+-- natively, so the pass is no addon call: it is left out of the call log and passes the secret-aura access check.
+local function Relayout(env, container)
 	if not container._assigned then return end
 	local groups = {}
 	for index, key in ipairs(container._order) do
@@ -309,7 +310,10 @@ local function Relayout(container)
 		if group.enabled then groups[#groups + 1] = { elements = group.active, layout = group.layout, index = index } end
 	end
 	local flow = container._flow
+	local logOff, secret = env._callLogOff, env._aurasSecret
+	env._callLogOff, env._aurasSecret = true, false
 	Flow.Apply(container, groups, { axis = flow.axis, anchor = flow.anchor, horizontal = flow.horizontal, vertical = flow.vertical, lineSize = flow.lineSize })
+	env._callLogOff, env._aurasSecret = logOff, secret
 end
 
 local function installContainer(env, container)
@@ -370,7 +374,7 @@ local function installContainer(env, container)
 	function container.SetAuraGroupEnabled(self, key, enabled)
 		assert(type(enabled) == "boolean", "enabled must be a boolean.")
 		required(self, key).enabled = enabled
-		Relayout(self)
+		Relayout(env, self)
 	end
 	function container.SetAuraGroupCandidateFilters(self, key, candidates)
 		assert(candidates == nil or type(candidates) == "table", "candidateFilters must be a table or nil.")
@@ -396,28 +400,28 @@ local function installContainer(env, container)
 	function container.SetAuraGroupLayout(self, key, layout)
 		checkLayout(layout)
 		required(self, key).layout = layout
-		Relayout(self)
+		Relayout(env, self)
 	end
 	function container.SetFlowLayoutAnchorPoint(self, point)
 		assert(type(point) == "string", "anchorPoint must be a string.")
 		self._flow.anchor = point
-		Relayout(self)
+		Relayout(env, self)
 	end
 	function container.SetFlowLayoutGrowthDirection(self, h, v)
 		assert(enumValid(env.AnchorUtil.FlowDirection, h), "horizontalDirection must be valid.")
 		assert(enumValid(env.AnchorUtil.FlowDirection, v), "verticalDirection must be valid.")
 		self._flow.horizontal, self._flow.vertical = h, v
-		Relayout(self)
+		Relayout(env, self)
 	end
 	function container.SetFlowLayoutAxis(self, axis)
 		assert(enumValid(env.AnchorUtil.FlowLayoutAxis, axis), "layoutAxis must be valid.")
 		self._flow.axis = axis
-		Relayout(self)
+		Relayout(env, self)
 	end
 	function container.SetFlowLayoutMaximumLineSize(self, size)
 		assert(size == nil or type(size) == "number", "maximumLineSize must be a number or nil.")
 		self._flow.lineSize = size
-		Relayout(self)
+		Relayout(env, self)
 	end
 	function container.AddItemEnchantment(self, slot, options)
 		assert(enumValid(env.AuraContainerItemEnchantmentSlot, slot), "itemEnchantmentSlot must be a valid AuraContainerItemEnchantmentSlot.")
@@ -816,7 +820,7 @@ function A.Assign(env, container, key, count)
 	end
 	group.assigned = count
 	container._assigned = true
-	Relayout(container)
+	Relayout(env, container)
 	return want
 end
 
