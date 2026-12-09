@@ -915,7 +915,7 @@ function Geometry.Overlaps(a, b)
 	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 end
 
-local function Marker(out, s, scale)
+local function Marker(out, s)
 	if not s.raidMarker then
 		return
 	end
@@ -949,13 +949,6 @@ local function Marker(out, s, scale)
 	end
 	out.markedName = Rect(name.x + cut, name.y, name.w - (centred and 2 or 1) * cut, name.h)
 	out.markerCentred = centred
-	local health, marked = out.healthText, out.markedName
-	local short = NAME_SHOWN_EM * DrawnSize(s, "name", scale) - marked.w
-	if short > 0 and not centred and health and health.y == name.y and health.x >= name.x + name.w then
-		local give = min(short, health.w)
-		marked.w = marked.w + give
-		out.markedHealth = Rect(health.x + give, health.y, health.w - give, health.h)
-	end
 end
 
 local NEIGHBOURS = { { "name", "name" }, { "healthText", "health" }, { "healthSub", "sub" }, { "levelText", "level" }, { "caption", "caption" }, { "cast", "cast" } }
@@ -1101,7 +1094,7 @@ function Geometry.Frame(s, width, height, fontScale)
 		lumen(out, s, width, height, scale)
 		PowerAbove(out, s)
 		PowerLane(out, s, scale, width, height)
-		Marker(out, s, scale)
+		Marker(out, s)
 		return out
 	end
 	local out = Plate(s, width, height, scale, height < FULL_MIN_HEIGHT) or Plate(s, width, height, scale, true)
@@ -1111,7 +1104,7 @@ function Geometry.Frame(s, width, height, fontScale)
 		PowerAbove(out.marked, s)
 		PowerLane(out.marked, s, scale, width, height)
 	end
-	Marker(out, s, scale)
+	Marker(out, s)
 	return out
 end
 
