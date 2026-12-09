@@ -85,5 +85,22 @@ env.FireEvent("UNIT_AURA", "player")
 env.RunTimers()
 assert(Says() == "nothing", "a secret answer hides it and is never compared, got " .. Says())
 
+-- Forty aura updates in one frame ask each rank's secrecy once: a druid's nine ranks of Mark of the Wild and Gift of the Wild, no
+-- worse than staging's 80 for its two spells. The next frame asks again.
+env.C_Secrets.ShouldSpellAuraBeSecret = function() return env._aurasSecret == true end
+env.RunTimers()
+local asked = 0
+local secret = env.C_Secrets.ShouldSpellAuraBeSecret
+env.C_Secrets.ShouldSpellAuraBeSecret = function(...)
+	asked = asked + 1
+	return secret(...)
+end
+for _ = 1, 40 do env.FireEvent("UNIT_AURA", "player", { isFullUpdate = true }) end
+assert(Says() == "Missing: Mark of the Wild", "readable again: Mark of the Wild, got " .. Says())
+assert(asked == 9, "per-rank secrecy probes for 40 aura updates in one frame: expected 9, got " .. asked)
+env.RunTimers()
+env.FireEvent("UNIT_AURA", "player", { isFullUpdate = true })
+assert(asked == 18, "the next frame asks each rank again, got " .. asked)
+
 assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 print("test-auras-reminder-ranks: ok")

@@ -108,6 +108,32 @@ function H.Count(calls)
 	return count
 end
 
+-- Calls(env, source) -> counts, from now on, of the calls a file (such as "KstyleUI_GroupFrames/Reminders.lua") makes itself:
+-- global, to C_Secrets.ShouldAurasBeSecret; spell, to C_Secrets.ShouldSpellAuraBeSecret; aura, to
+-- C_UnitAuras.GetAuraDataBySpellName. A call another file makes, such as the aura slots' own gate, is not counted.
+function H.Calls(env, source)
+	local counts = { global = 0, spell = 0, aura = 0 }
+	local tag = "@" .. source
+	local function From()
+		for level = 3, 20 do
+			local info = debug.getinfo(level, "S")
+			if not info then return false end
+			if info.source == tag then return true end
+		end
+		return false
+	end
+	for key, call in pairs({ global = { env.C_Secrets, "ShouldAurasBeSecret" }, spell = { env.C_Secrets, "ShouldSpellAuraBeSecret" },
+		aura = { env.C_UnitAuras, "GetAuraDataBySpellName" } }) do
+		local api, name = call[1], call[2]
+		local fn = api[name]
+		api[name] = function(...)
+			if From() then counts[key] = counts[key] + 1 end
+			return fn(...)
+		end
+	end
+	return counts
+end
+
 -- Restricted(K) -> a function answering whether any Group Frames owner listens for ADDON_RESTRICTION_STATE_CHANGED; call it
 -- before the module starts, so it sees every registration.
 function H.Restricted(K)
