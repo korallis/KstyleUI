@@ -36,11 +36,18 @@ function Slab.Material(owner, slice)
 	return slice
 end
 
+function Slab.LevelText(view)
+	if not view.slabLevel then
+		view.slabLevel = Widgets.FontString(view.top, "OVERLAY")
+		view.slabLevel:SetWordWrap(false)
+		view.slabLevel:SetJustifyV("MIDDLE")
+		Muted(view, view.slabLevel)
+	end
+	return view.slabLevel
+end
+
 local function Build(view)
-	view.slabLevel = Widgets.FontString(view.top, "OVERLAY")
-	view.slabLevel:SetWordWrap(false)
-	view.slabLevel:SetJustifyV("MIDDLE")
-	Muted(view, view.slabLevel)
+	Slab.LevelText(view)
 	view.medallion = view.medallion or Widgets.Medallion(view.parent)
 end
 

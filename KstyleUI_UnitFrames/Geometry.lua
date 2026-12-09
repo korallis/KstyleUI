@@ -988,7 +988,7 @@ local function ClearOfTexts(out, s, scale, height, box, detached)
 		return false
 	end
 	local function Nearest(texts, bounded)
-		if not Meets(texts, mid) and (not bounded or mid >= topEdge - 1e-6 and mid <= bottom + 1e-6) then return mid end
+		if not Meets(texts, mid) and (not bounded or mid >= topEdge + slack - 1e-6 and mid <= bottom - slack + 1e-6) then return mid end
 		local best
 		local function Try(at)
 			local inside = not bounded or at - band >= topEdge - 1e-6 and at + band <= bottom + 1e-6
