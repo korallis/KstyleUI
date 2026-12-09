@@ -1435,6 +1435,51 @@ local function LabelSetterHookPutsOldBack(mode)
 		.. " the old label shows " .. tostring(old:GetFontObject():GetName()) .. " in " .. Face(old))
 end
 
+-- Another addon replaces a character sheet button's label twice while the skin is on, moving each old label to
+-- UIParent, and each old label's GetParent hook raises while the window opens again, so both wait. As the skin goes
+-- off, each raises once more. A raise on one old label leaves the other's turn: by the next sync both draw Blizzard's
+-- face.
+local function OldLabelsSettleApart(mode)
+	local ctx = Open("character", mode)
+	local entry = Held(ctx, function(row)
+		return row.highlight ~= nil
+	end)[1]
+	local left, raised, olds = {}, {}, { entry.label }
+	local function Arm(label)
+		left[label], raised[label] = math.huge, 0
+		ctx.env.hooksecurefunc(label, "GetParent", function()
+			if left[label] > 0 then
+				left[label], raised[label] = left[label] - 1, raised[label] + 1
+				error("another addon's GetParent hook")
+			end
+		end)
+	end
+	for i = 1, 2 do
+		local old = olds[i]
+		local new = NewLabel(ctx, entry.button, entry.label:GetText(), entry.row.normal)
+		entry.button:SetFontString(new)
+		old:SetParent(ctx.env.UIParent)
+		old:Show()
+		Arm(old)
+		Hide(ctx)
+		Show(ctx)
+		olds[i + 1] = new
+	end
+	for i = 1, 2 do
+		left[olds[i]], raised[olds[i]] = 1, 0
+	end
+	Switch(ctx, "character", false)
+	Switch(ctx, "friends", false)
+	local what = "two old labels whose GetParent hooks each raise once as the skin goes off"
+	local normal = Fonts.Font(ctx.env, entry.row.normal)
+	for i = 1, 2 do
+		local old = olds[i]
+		check(raised[old] == 1, ctx.label .. "|" .. what .. ": old label " .. i .. "'s hook raised " .. raised[old] .. " times")
+		check(Face(old) == Face(normal) and not IsSkinFace(old), ctx.label .. "|" .. what .. ", then the next sync: old label " .. i .. " draws in "
+			.. Face(old) .. ", Blizzard's normal font is " .. Face(normal))
+	end
+end
+
 -- After the character sheet's skin goes off, another addon gives the Equip label a font of its own. Other windows'
 -- switches leave that font alone: the skin gave the label back once and writes nothing more to it.
 local function AddonFontAfterGiveBack(mode)
@@ -2101,6 +2146,7 @@ for _, mode in ipairs(MODES) do
 	OldLabelHookMovesLabelWhileOn(mode)
 	LabelGetterHookMovesLabel(mode)
 	LabelSetterHookPutsOldBack(mode)
+	OldLabelsSettleApart(mode)
 	StyledLabelRetriesFit(mode)
 	SetterRaisesOnceBeforeWriting(mode)
 	ProfileChangeHookRaises(mode)
@@ -2126,4 +2172,4 @@ if #failures > 0 then
 	end
 	error(#failures .. " checks failed (first 40 above)")
 end
-print("skins button font owners ok: 59 cases, harness mode " .. MODES[1].name)
+print("skins button font owners ok: 60 cases, harness mode " .. MODES[1].name)
