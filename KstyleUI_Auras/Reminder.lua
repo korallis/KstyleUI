@@ -35,6 +35,7 @@ local EVENTS = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERI
 
 local card, known, shown, checking, ends, carried, pending, subscribed, Watch
 local on, frozen = false, false
+local readable, forgetting = {}, false
 
 local function Plain(value, kind)
 	if type(value) ~= kind or (issecretvalue and issecretvalue(value)) then return nil end
@@ -70,15 +71,39 @@ local function Known()
 	return known
 end
 
-local function Has(entry)
-	local api, secrets = C_UnitAuras, C_Secrets
-	if not (api and type(api.GetAuraDataBySpellName) == "function" and secrets and type(secrets.ShouldSpellAuraBeSecret) == "function") then return nil end
+local function Forget()
+	forgetting = false
+	for entry in pairs(readable) do readable[entry] = nil end
+end
+
+local function RanksReadable(secrets, entry)
 	for _, ranks in ipairs(entry.spells) do
 		for _, id in ipairs(ranks) do
 			local ok, secret = pcall(secrets.ShouldSpellAuraBeSecret, id)
-			if not ok or Plain(secret, "boolean") ~= false then return nil end
+			if not ok or Plain(secret, "boolean") ~= false then return false end
 		end
 	end
+	return true
+end
+
+local function SpellsReadable(secrets, entry)
+	local answer = readable[entry]
+	if answer ~= nil then return answer end
+	answer = RanksReadable(secrets, entry)
+	if C_Timer and C_Timer.After then
+		readable[entry] = answer
+		if not forgetting then
+			forgetting = true
+			C_Timer.After(0, Forget)
+		end
+	end
+	return answer
+end
+
+local function Has(entry)
+	local api, secrets = C_UnitAuras, C_Secrets
+	if not (api and type(api.GetAuraDataBySpellName) == "function" and secrets and type(secrets.ShouldSpellAuraBeSecret) == "function") then return nil end
+	if not SpellsReadable(secrets, entry) then return nil end
 	for _, name in ipairs(entry.names) do
 		local ok, aura = pcall(api.GetAuraDataBySpellName, "player", name, "HELPFUL")
 		if not ok or (issecretvalue and issecretvalue(aura)) then return nil end
@@ -216,6 +241,7 @@ end
 
 local function Thaw(event)
 	frozen = false
+	Forget()
 	Refresh(event)
 end
 
