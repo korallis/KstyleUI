@@ -276,11 +276,4 @@ end
 
 function ns.MoveFrame() return holder, slots end
 
-ns.AddPart({
-	name = "movement",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or type(key) == "string" and key:find("^move") then Sync() end
-	end,
-})
+ns.AddSyncPart("movement", Sync, function(key) return key:find("^move") end)

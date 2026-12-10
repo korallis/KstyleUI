@@ -26,3 +26,14 @@ end
 function ns.AddPart(part)
 	ns.parts[#ns.parts + 1] = part
 end
+
+function ns.AddSyncPart(name, Sync, Owns)
+	ns.AddPart({
+		name = name,
+		Start = Sync,
+		Stop = Sync,
+		Setting = function(key)
+			if key == nil or type(key) == "string" and Owns(key) then Sync() end
+		end,
+	})
+end

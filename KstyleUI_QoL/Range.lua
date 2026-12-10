@@ -209,11 +209,4 @@ local function Sync()
 	Target()
 end
 
-ns.AddPart({
-	name = "range",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or type(key) == "string" and (key:find("^range") or key:find("^crosshair")) then Sync() end
-	end,
-})
+ns.AddSyncPart("range", Sync, function(key) return key:find("^range") or key:find("^crosshair") end)

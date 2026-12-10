@@ -194,11 +194,4 @@ end
 
 function ns.StatsFrame() return holder end
 
-ns.AddPart({
-	name = "stats",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or type(key) == "string" and key:find("^stats") then Sync() end
-	end,
-})
+ns.AddSyncPart("stats", Sync, function(key) return key:find("^stats") end)

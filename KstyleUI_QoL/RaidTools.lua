@@ -199,11 +199,4 @@ local function Sync()
 	end
 end
 
-ns.AddPart({
-	name = "raidtools",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or type(key) == "string" and key:find("^raidTools") then Sync() end
-	end,
-})
+ns.AddSyncPart("raidtools", Sync, function(key) return key:find("^raidTools") end)

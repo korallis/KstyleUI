@@ -61,11 +61,4 @@ local function Transforms()
 	if on then Untransform() end
 end
 
-ns.AddPart({
-	name = "transforms",
-	Start = Transforms,
-	Stop = Transforms,
-	Setting = function(key)
-		if key == nil or key == "hideTransforms" then Transforms() end
-	end,
-})
+ns.AddSyncPart("transforms", Transforms, function(key) return key == "hideTransforms" end)

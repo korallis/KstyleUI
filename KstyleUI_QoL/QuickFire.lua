@@ -95,11 +95,4 @@ local function Sync()
 	end)
 end
 
-ns.AddPart({
-	name = "quickfire",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or key == "quickFire" then Sync() end
-	end,
-})
+ns.AddSyncPart("quickfire", Sync, function(key) return key == "quickFire" end)
