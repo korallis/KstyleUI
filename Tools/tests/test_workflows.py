@@ -575,6 +575,36 @@ class WorkflowsTest(unittest.TestCase):
         for job in ("check", "release"):
             self.assertIn("| grep '^Pillow 13\\.0\\.0$'", release[job], job)
 
+    def test_every_ubuntu_package_install_writes_back_an_emptied_apt_source_first(self):
+        # DC-20261210-8: on some AWS runners ubuntu.sources is empty, so a bare apt-get install finds no package.
+        for path in workflows():
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("apt-get", text, f"{path.name}: install Ubuntu packages through Tools/hooks/apt-install.sh")
+        installs = {name: re.findall(r"(?m)^ +bash (\S*)Tools/hooks/apt-install\.sh .*\blua5\.1\b",
+                                     (WORKFLOWS / name).read_text(encoding="utf-8"))
+                    for name in ("checks.yml", "nightly.yml", "release.yml")}
+        self.assertEqual(installs, {"checks.yml": ["", ""], "nightly.yml": [".workflow-commit/", ".workflow-commit/"],
+                                    "release.yml": [""]})
+
+    def test_nightly_sets_up_the_runner_from_its_own_commit(self):
+        # The release rule: before a tag, nightly tests main's exact newest commit, which may predate Tools/hooks/apt-install.sh.
+        for name, job in jobs_of((WORKFLOWS / "nightly.yml").read_text(encoding="utf-8")).items():
+            if "apt-install.sh" not in job:
+                continue
+            with self.subTest(job=name):
+                checkout = job.index("      - name: Take apt-install.sh from this workflow's commit")
+                step = steps_after(job, checkout)
+                self.assertIn("        uses: actions/checkout@", step)
+                self.assertNotIn("ref:", step, "the folder holds the commit that started the workflow")
+                self.assertIn("          path: .workflow-commit\n          sparse-checkout: Tools/hooks/apt-install.sh\n", step)
+                install = steps_after(job, job.index("      - name: Install", checkout))
+                self.assertIn("bash .workflow-commit/Tools/hooks/apt-install.sh ", install)
+                self.assertIn("\n          rm -rf .workflow-commit\n", install, "nothing after the install reads the folder")
+
+    def test_pr_rules_never_cancels_a_run_on_the_same_commit(self):
+        # DC-20261210-8: a cancelled duplicate run on one commit blocked pull requests whose checks passed.
+        self.assertNotIn("concurrency", (WORKFLOWS / "pr-rules.yml").read_text(encoding="utf-8"))
+
     def test_every_job_has_a_bounded_timeout(self):
         for path in workflows():
             for name, job in jobs_of(path.read_text(encoding="utf-8")).items():
