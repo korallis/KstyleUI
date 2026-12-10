@@ -140,7 +140,7 @@ for _, case in ipairs({
 	assert(File(orb.fill) == "Light" and File(orb.meniscus) == "Meniscus" and Folder(orb.fill) == "Glass", what .. ": the light and its fill line are the glass orb's sheets")
 	assert(Tinted(K, orb.fill, color) and (not case.window or Tinted(K, orb.meniscus, color)), what .. ": the light is the tree's own colour")
 	assert((orb.window == true) == (case.window == true), what .. ": the orb follows stacks only on Shadow with Shadow Weaving")
-	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), what .. ": the orb holds its spell from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
+	assert(ns.SlabOrb.held == (not case.window and case.spell or nil), what .. ": the orb holds its spell from the rail (" .. tostring(ns.SlabOrb.held) .. ")")
 	local seats = Seats(ns)
 	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), what .. ": the rail leaves the orb's spell to the orb (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
@@ -431,7 +431,7 @@ do
 	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",infusion,", 1, true), "switched back on, the orb takes Power Infusion")
 	Clean(env, K)
 	env, K, ns = Priest(Known(DISC), 1, nil, { frames = true })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no orb")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held, "the Frames form has no crest, so no orb")
 	Clean(env, K)
 end
 

@@ -179,7 +179,7 @@ for _, case in ipairs({
 	local colour = Colour(ns, case.school)
 	assert(Glass(orb.fill, "Light") and Glass(orb.core, "Core") and Glass(orb.meniscus, "Meniscus") and Hue(orb.fill, K, colour) and Hue(orb.core, K, colour),
 		what .. ": the light and its core burn in the tree's own colour")
-	assert(ns.SlabOrb.Held() == case.spell, what .. ": the totem holds its spell from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
+	assert(ns.SlabOrb.held == case.spell, what .. ": the totem holds its spell from the rail (" .. tostring(ns.SlabOrb.held) .. ")")
 	local seats = Seats(ns)
 	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), what .. ": the rail leaves the totem's spell to the totem (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
@@ -388,7 +388,7 @@ do
 	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",mastery,", 1, true), "switched back on, the totem takes Lightning Mastery")
 	Clean(env, K)
 	env, K, ns = Shaman(Known(ELEMENTAL), 1, nil, { frames = true })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no totem")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held, "the Frames form has no crest, so no totem")
 	Clean(env, K)
 end
 
@@ -447,7 +447,7 @@ do
 	env.FireEvent("ACTIVE_TALENT_GROUP_CHANGED")
 	env.RunTimers()
 	local orb, seats = Seated(ns, "crestOrb"), Seats(ns)
-	assert(orb.school == "Elemental" and ns.SlabOrb.Held() == MASTERY and seats:find(",swiftness,", 1, true), "Elemental before the restriction: " .. seats)
+	assert(orb.school == "Elemental" and ns.SlabOrb.held == MASTERY and seats:find(",swiftness,", 1, true), "Elemental before the restriction: " .. seats)
 	env._aurasSecret = true
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	tree = 3
@@ -460,7 +460,7 @@ do
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	env.RunTimers()
 	orb, seats = Seated(ns, "crestOrb"), Seats(ns)
-	assert(orb and orb.school == "Restoration" and orb.spec.spell == SWIFT and ns.SlabOrb.Held() == SWIFT and not seats:find(",swiftness,", 1, true),
+	assert(orb and orb.school == "Restoration" and orb.spec.spell == SWIFT and ns.SlabOrb.held == SWIFT and not seats:find(",swiftness,", 1, true),
 		"released, the Restoration totem takes Nature's Swiftness: " .. tostring(orb and orb.school) .. " | " .. seats)
 	Clean(env, K)
 end

@@ -7,13 +7,7 @@ local Widgets = K.Widgets
 local Tray = {}
 ns.Tray = Tray
 
-local function Layouts()
-	return K.Setup and K.Setup.Layouts or {}
-end
-
-local function Plain(v)
-	return type(v) == "number" and not ns.IsSecret(v)
-end
+local Plain = ns.PlainNumber
 
 local COLUMN = { size = 37.6, spacing = 3.6 }
 
@@ -22,7 +16,7 @@ function Tray.Column(def)
 end
 
 function Tray.Grid(def, size, spacing)
-	local grid = Tray.Column(def) and Layouts().Grid(def.element)
+	local grid = Tray.Column(def) and K.Setup.Layouts.Grid(def.element)
 	if not grid then
 		return size, spacing
 	end
@@ -71,7 +65,7 @@ function Tray.Wanted(main, second, steady)
 	if main:Config().fade == true or second:Config().fade == true then
 		return false
 	end
-	return Stacked(main, second, Layouts().TRAY_GAP or 0)
+	return Stacked(main, second, K.Setup.Layouts.TRAY_GAP or 0)
 end
 
 function Tray.Refresh(main, second, steady, force)
@@ -85,7 +79,7 @@ function Tray.Refresh(main, second, steady, force)
 	local card = Card(main)
 	if (force or card.pair ~= second) and Widgets.MayMove(card) then
 		card.pair = second
-		local pad = Widgets.Snap(card, Layouts().TRAY_PAD or 0)
+		local pad = Widgets.Snap(card, K.Setup.Layouts.TRAY_PAD or 0)
 		card:ClearAllPoints()
 		local column = Tray.Column(main.def)
 		card:SetPoint("TOPLEFT", column and second.buttons[1] or second.holder, "TOPLEFT", -pad, pad)

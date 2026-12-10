@@ -557,7 +557,7 @@ do
 		"switched back on, the orb takes Arcane Power and Clearcasting keeps its ring")
 	Clean(env, K)
 	env, K, ns = New("MAGE", { known = ARCANE, frames = true })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no orb")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held, "the Frames form has no crest, so no orb")
 	assert(select(2, Piece(ns, "crestClearcasting")), "under Frames, Clearcasting keeps its own row")
 	Clean(env, K)
 end
@@ -574,7 +574,7 @@ end
 -- An orb that fails to build claims nothing: Arcane Power stays on the rail.
 do
 	local env, K, ns = New("MAGE", { known = ARCANE, before = Unbuildable })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "no orb shows, so none is held")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held, "no orb shows, so none is held")
 	assert(Seats(ns):find(",power,", 1, true), "the rail keeps Arcane Power (" .. Seats(ns) .. ")")
 	Clean(env, K)
 end
@@ -615,7 +615,7 @@ for _, case in ipairs({
 	assert(not Glass(orb, K, ns), case.school .. ": the hunter's orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
 	assert(not Vessel(orb), case.race .. ": no race vessel")
 	assert((orb.window == true) == (case.window == true), case.school .. ": the bow follows a window only on Survival with Expose Prey")
-	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), case.school .. ": the bow holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
+	assert(ns.SlabOrb.held == (not case.window and case.spell or nil), case.school .. ": the bow holds its cooldown from the rail (" .. tostring(ns.SlabOrb.held) .. ")")
 	local seats = Seats(ns)
 	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), case.school .. ": the rail leaves the bow's cooldown to the bow (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
@@ -861,7 +861,7 @@ do
 	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",wrath,", 1, true), "switched back on, the bow takes Bestial Wrath")
 	Clean(env, K)
 	env, K, ns = Hunter(BM, 1, nil, { frames = true })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no bow")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held, "the Frames form has no crest, so no bow")
 	Clean(env, K)
 end
 
@@ -906,7 +906,7 @@ for _, case in ipairs({
 	assert(not Vessel(orb), case.race .. ": no race vessel")
 	assert(Over(orb) and not orb.window, case.school .. ": the sheen is drawn over the light, and the rogue's orb follows no window")
 	assert(Procs(orb) == case.procs, case.school .. ": the vial builds " .. case.procs .. ", not " .. Procs(orb))
-	assert(ns.SlabOrb.Held() == case.spell, case.school .. ": the vial holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
+	assert(ns.SlabOrb.held == case.spell, case.school .. ": the vial holds its cooldown from the rail (" .. tostring(ns.SlabOrb.held) .. ")")
 	local seats = Seats(ns)
 	assert(not seats:find("," .. case.gone .. ",", 1, true), case.school .. ": the rail leaves the vial's cooldown to the vial (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
@@ -1113,7 +1113,7 @@ do
 	assert(not Seated(ns, "crestOrb") and rim[13750] and rim[13877], "changed to Frames: the vial leaves and the row's cooldowns take Adrenaline Rush and Blade Flurry")
 	Clean(env, K)
 	env, K, ns = Rogue(COMBAT, 2, nil, { frames = true })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no vial")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held, "the Frames form has no crest, so no vial")
 	Clean(env, K)
 end
 
@@ -1148,7 +1148,7 @@ for _, case in ipairs({
 	assert(orb.spec.spell == case.spell and orb.school == case.school, case.school .. ": the shield holds " .. case.spell .. ", not " .. tostring(orb.spec.spell))
 	assert(not Glass(orb, K, ns), case.school .. ": the warrior's orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
 	assert(not Vessel(orb), "no race vessel")
-	assert(ns.SlabOrb.Held() == case.spell, case.school .. ": the shield holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
+	assert(ns.SlabOrb.held == case.spell, case.school .. ": the shield holds its cooldown from the rail (" .. tostring(ns.SlabOrb.held) .. ")")
 	local seats = Seats(ns)
 	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), case.school .. ": the rail leaves the shield's cooldown to the shield (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
@@ -1275,13 +1275,13 @@ do
 	R.Learn(env, 12319)
 	-- The shield's own proc art sits inside engine aura buttons, which the addon may not read while auras are secret.
 	local groove = Seated(ns, "crestHipRight")
-	assert(Seated(ns, "crestOrb") == orb and orb:IsVisible() and ns.SlabOrb.Held() == 12328, "Flurry learned while restricted: the same shield stays and holds Death Wish")
+	assert(Seated(ns, "crestOrb") == orb and orb:IsVisible() and ns.SlabOrb.held == 12328, "Flurry learned while restricted: the same shield stays and holds Death Wish")
 	assert(groove and groove.spec.spells[1] == 1329555, "and the groove keeps Reckless Swings")
 	env._aurasSecret = false
 	env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 	env.RunTimers()
 	rim, grooved = Homes()
-	assert(Seated(ns, "crestOrb") and ns.SlabOrb.Held() == 12328 and rim == 1 and grooved == 0, "restriction over: the shield holds Death Wish with Reckless Swings and the groove shows Flurry (" .. rim .. ", " .. grooved .. ")")
+	assert(Seated(ns, "crestOrb") and ns.SlabOrb.held == 12328 and rim == 1 and grooved == 0, "restriction over: the shield holds Death Wish with Reckless Swings and the groove shows Flurry (" .. rim .. ", " .. grooved .. ")")
 	-- With both pieces of each display built, a restricted unlearn and relearn still moves the shield and the groove together.
 	for _, step in ipairs({ { learn = false, rim = 0 }, { learn = true, rim = 1 } }) do
 		orb = Seated(ns, "crestOrb")
@@ -1291,13 +1291,13 @@ do
 		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 		env._known[12319] = step.learn or nil
 		env.FireEvent("SPELLS_CHANGED")
-		assert(Seated(ns, "crestOrb") == orb and orb:IsVisible() and ns.SlabOrb.Held() == 12328, "Flurry " .. (step.learn and "relearned" or "unlearned") .. " while restricted: the same shield stays and holds Death Wish")
+		assert(Seated(ns, "crestOrb") == orb and orb:IsVisible() and ns.SlabOrb.held == 12328, "Flurry " .. (step.learn and "relearned" or "unlearned") .. " while restricted: the same shield stays and holds Death Wish")
 		assert(Seated(ns, "crestHipRight").spec.spells[1] == before, "and the groove keeps what it showed (" .. Seated(ns, "crestHipRight").spec.spells[1] .. ")")
 		env._aurasSecret = false
 		env.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
 		env.RunTimers()
 		rim, grooved = Homes()
-		assert(ns.SlabOrb.Held() == 12328 and rim == step.rim and grooved == 1 - step.rim, "restriction over after Flurry " .. (step.learn and "relearned" or "unlearned") .. ": Reckless Swings shows once (" .. rim .. ", " .. grooved .. ")")
+		assert(ns.SlabOrb.held == 12328 and rim == step.rim and grooved == 1 - step.rim, "restriction over after Flurry " .. (step.learn and "relearned" or "unlearned") .. ": Reckless Swings shows once (" .. rim .. ", " .. grooved .. ")")
 	end
 	Clean(env, K)
 	for _, each in ipairs({ { ARMS, 1 }, { PROT, 3 } }) do
@@ -1335,7 +1335,7 @@ end
 -- A shield that cannot build gives its spell back: Death Wish stays on the rail.
 do
 	local env, K, ns = Warrior(FURY, 2, { before = Unbuildable })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "no shield shows, so none is held")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held, "no shield shows, so none is held")
 	assert(Seats(ns):find(",wish,", 1, true), "the rail keeps Death Wish (" .. Seats(ns) .. ")")
 	Clean(env, K)
 end
@@ -1348,13 +1348,13 @@ do
 	env.SetCombat(true)
 	K.Options.Write("HudStyle", "style", "frames")
 	env.RunTimers()
-	assert(Seated(ns, "crestOrb") and ns.SlabOrb.Held() == 12328, "changed to Frames in combat: the change waits and the shield keeps Death Wish")
+	assert(Seated(ns, "crestOrb") and ns.SlabOrb.held == 12328, "changed to Frames in combat: the change waits and the shield keeps Death Wish")
 	env.SetCombat(false)
 	env.RunTimers()
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held() and Rim(ns)[12328], "combat over: nothing holds Death Wish and the row stands it")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held and Rim(ns)[12328], "combat over: nothing holds Death Wish and the row stands it")
 	K.Options.Write("HudStyle", "style", "medallions")
 	env.RunTimers()
-	assert(Seated(ns, "crestOrb") and ns.SlabOrb.Held() == 12328 and not Rim(ns)[12328], "back to Medallions: the shield takes Death Wish again")
+	assert(Seated(ns, "crestOrb") and ns.SlabOrb.held == 12328 and not Rim(ns)[12328], "back to Medallions: the shield takes Death Wish again")
 	Clean(env, K)
 end
 
@@ -1381,7 +1381,7 @@ end
 -- crest, the shield keeps Death Wish until the restriction lifts, then hands it over in one step.
 do
 	local env, K, ns = Warrior(FURY, 2, { before = function(_, K) K.Options.Write("ActionBars", "crestOrb", false) end })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held() and Seats(ns):find(",wish,", 1, true), "switched off, no shield shows and Death Wish stands on the rail (" .. Seats(ns) .. ")")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held and Seats(ns):find(",wish,", 1, true), "switched off, no shield shows and Death Wish stands on the rail (" .. Seats(ns) .. ")")
 	K.Options.Write("ActionBars", "crestOrb", true)
 	env.RunTimers()
 	local orb = Seated(ns, "crestOrb")
@@ -1397,7 +1397,7 @@ do
 	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",wish,", 1, true), "the restriction lifted, Death Wish stands on the rail (" .. Seats(ns) .. ")")
 	Clean(env, K)
 	env, K, ns = Warrior(FURY, 2, { frames = true })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no shield")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held, "the Frames form has no crest, so no shield")
 	Clean(env, K)
 end
 
@@ -1460,7 +1460,7 @@ for _, case in ipairs({
 	assert(not Glass(orb, K, ns), case.school .. ": the paladin's orb is dark glass in the tree's colour (" .. tostring(Glass(orb, K, ns)) .. ")")
 	assert(not Vessel(orb), case.race .. ": no race vessel")
 	assert((orb.window == true) == (case.window == true), case.school .. ": the hammer follows stacks only on Retribution with Vengeance")
-	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), case.school .. ": the hammer holds its cooldown from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
+	assert(ns.SlabOrb.held == (not case.window and case.spell or nil), case.school .. ": the hammer holds its cooldown from the rail (" .. tostring(ns.SlabOrb.held) .. ")")
 	local seats = Seats(ns)
 	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), case.school .. ": the rail leaves the hammer's cooldown to the hammer (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
@@ -1670,7 +1670,7 @@ do
 	assert(not Seated(ns, "crestOrb") and Seats(ns):find(",bulwark,", 1, true), "the restriction lifted, Templar's Bulwark stands on the rail (" .. Seats(ns) .. ")")
 	Clean(env, K)
 	env, K, ns = Paladin(BULWARK, 2, nil, { frames = true })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no hammer")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held, "the Frames form has no crest, so no hammer")
 	Clean(env, K)
 end
 

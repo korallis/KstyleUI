@@ -224,10 +224,6 @@ function Orb.Want()
 	return CLASSES[ns.class] and On() and Orb.Spell() or nil
 end
 
-function Orb.Held()
-	return Orb.held
-end
-
 function Orb.Holding()
 	return Orb.shown == true and Medals.Locked()
 end

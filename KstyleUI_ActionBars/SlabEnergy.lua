@@ -21,13 +21,7 @@ local CHARACTERS = {
 local state = { enabled = false, shown = false }
 Energy.state = state
 
-local function Layouts()
-	return K.Setup and K.Setup.Layouts or {}
-end
-
-local function Plain(v)
-	return type(v) == "number" and not K.Widgets.IsSecret(v)
-end
+local Plain = ns.PlainNumber
 
 local function Art(hub, sublevel)
 	local t = hub:CreateTexture(nil, LAYER, nil, sublevel)
@@ -141,7 +135,7 @@ function Energy.Size()
 		return
 	end
 	local quad = QUAD
-	local grid = Layouts().CooldownGrid
+	local grid = K.Setup.Layouts.CooldownGrid
 	local gap = grid and select(5, grid("cooldowns.essential"))
 	if Plain(gap) and gap > 0 then
 		local own, root = hub:GetEffectiveScale(), K.Scale.Root():GetEffectiveScale()

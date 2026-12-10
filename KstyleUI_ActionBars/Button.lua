@@ -28,10 +28,12 @@ function Button.PlaceArrow(b, direction)
 end
 local NOOP = ""
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local IsSecret = K.IsSecret
 ns.IsSecret = IsSecret
+
+function ns.PlainNumber(v)
+	return type(v) == "number" and not IsSecret(v)
+end
 
 local function Plain(v)
 	if IsSecret(v) then
@@ -47,19 +49,8 @@ local function Flag(v, secretValue)
 	return v == true or v == 1
 end
 
-local function Log(message)
-	K.DevTest.Log("ActionBars", message)
-end
-ns.Log = Log
-
-local logged = {}
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Log(message)
-	end
-end
-ns.LogOnce = LogOnce
+local Log, LogOnce = K.Logger("ActionBars")
+ns.Log, ns.LogOnce = Log, LogOnce
 
 local valid = {}
 
@@ -440,9 +431,9 @@ end
 
 local function UpdatePet(b, trusted, target)
 	local i = b.index
-	local name, texture, isToken, isActive, autoCastAllowed, autoCastEnabled, spellID
+	local name, texture, isToken, isActive, _, autoCastEnabled, spellID
 	if type(GetPetActionInfo) == "function" then
-		name, texture, isToken, isActive, autoCastAllowed, autoCastEnabled, spellID = GetPetActionInfo(i)
+		name, texture, isToken, isActive, _, autoCastEnabled, spellID = GetPetActionInfo(i)
 	end
 	local had, spell = b.hasAction, b.petSpell
 	b.hasAction = IsSecret(name) or name ~= nil
@@ -454,7 +445,6 @@ local function UpdatePet(b, trusted, target)
 	end
 	SetIcon(b, texture)
 	b.petSpell = Plain(spellID)
-	b.autoCastAllowed = Flag(autoCastAllowed, false)
 	local autocast = b.hasAction and Flag(autoCastEnabled, false)
 	if b.autocastShown ~= autocast then
 		b.autocastShown = autocast

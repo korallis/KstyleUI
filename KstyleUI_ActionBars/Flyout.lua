@@ -119,7 +119,6 @@ local function UpdateButtons(frame, trusted)
 			b:ClearCooldown()
 		end
 	end
-	ns.Flyout.shownFor = frame:GetAttribute("owner")
 end
 
 function Flyout.UpdateCooldown()
@@ -143,13 +142,7 @@ local function ShowTooltip(b)
 	b.tooltipShown = true
 end
 
-local function HideTooltip(b)
-	local tip = GameTooltip
-	if b.tooltipShown and tip and tip:GetOwner() == b then
-		tip:Hide()
-	end
-	b.tooltipShown = false
-end
+local HideTooltip = ns.Button.HideTooltip
 
 function Flyout.Build()
 	if Flyout.frame then
