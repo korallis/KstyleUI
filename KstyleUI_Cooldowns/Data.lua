@@ -45,10 +45,6 @@ local function FlagMask(name, fallback)
 	return fallback
 end
 
-local function HideMask()
-	return FlagMask("HideByDefault", HIDE_BY_DEFAULT)
-end
-
 local function Clear(list)
 	for i = #list, 1, -1 do
 		list[i] = nil
@@ -191,7 +187,7 @@ local function FromDefaults(category, out)
 	if type(ids) ~= "table" then
 		return out, "none"
 	end
-	local mask = HideMask()
+	local mask = FlagMask("HideByDefault", HIDE_BY_DEFAULT)
 	for _, id in ipairs(ids) do
 		if Number(id) then
 			local okInfo, info = pcall(api.GetCooldownViewerCooldownInfo, id)

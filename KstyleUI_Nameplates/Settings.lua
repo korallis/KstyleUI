@@ -850,6 +850,7 @@ local function Lookup(root, key)
 	end
 	return node
 end
+Settings.Lookup = Lookup
 
 local function IsUnit(v)
 	return not ns.Logic.IsSecret(v) and type(v) == "number" and v >= 0 and v <= 1

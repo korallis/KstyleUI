@@ -273,18 +273,8 @@ function BarRow:Place()
 end
 
 function BarRow:Overflow(hidden)
-	local chip = self.chip
-	if hidden <= 0 then
-		if chip then
-			chip:Hide()
-		end
-		return
-	end
-	if not chip then
-		chip = Style.Chip(self.content, false)
-		Style.Inspect(chip, self, K.L["%d more tracked bars"])
-		self.chip = chip
-	end
+	local chip = Style.OverflowChip(self, hidden, false, K.L["%d more tracked bars"])
+	if not chip then return end
 	local cfg = self.cfg
 	Style.ShowChip(chip, self.content, "UP", cfg.spacing, cfg.width, cfg.height, "+" .. hidden, cfg.nameSize)
 end

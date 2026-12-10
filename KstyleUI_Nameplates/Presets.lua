@@ -42,17 +42,6 @@ Presets.VALUES = {
 	},
 }
 
-local function lookup(root, key)
-	local node = root
-	for part in key:gmatch("[^%.]+") do
-		if type(node) ~= "table" then
-			return nil
-		end
-		node = node[part]
-	end
-	return node
-end
-
 local touched = {}
 for name, values in pairs(Presets.VALUES) do
 	if name ~= "lumen" then
@@ -65,7 +54,7 @@ end
 local function Default(key)
 	local frames = K.HudStyle.Current() == "frames" and K.HudStyle.FRAMES_LOOK[MODULE][key]
 	if frames ~= nil and frames ~= false then K.Store.Module("HudStyle").look[MODULE .. "." .. key] = true end
-	return frames or lookup(Settings.defaults, key)
+	return frames or Settings.Lookup(Settings.defaults, key)
 end
 
 local function Write(key, value)

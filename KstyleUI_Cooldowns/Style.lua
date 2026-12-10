@@ -411,6 +411,20 @@ function Style.Inspect(chip, row, title)
 	chip:HookScript("OnLeave", HideTooltip)
 end
 
+function Style.OverflowChip(row, hidden, icon, title)
+	local chip = row.chip
+	if hidden <= 0 then
+		if chip then chip:Hide() end
+		return nil
+	end
+	if not chip then
+		chip = Style.Chip(row.content, icon)
+		Style.Inspect(chip, row, title)
+		row.chip = chip
+	end
+	return chip
+end
+
 function Style.Decorate(icon, group)
 	icon.chrome:SetShadow(false)
 	icon.rimToken = nil
