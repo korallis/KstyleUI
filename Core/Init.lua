@@ -106,8 +106,11 @@ function ns.Logger(section, prefix)
 	local logged = {}
 	local function Log(message)
 		local devtest = ns.DevTest
-		if devtest then
-			devtest.Log(section, prefix and prefix .. message or message)
+		if devtest and devtest.Log then
+			if prefix then
+				message = prefix .. message
+			end
+			pcall(devtest.Log, section, message)
 		end
 	end
 	local function LogOnce(key, message)
