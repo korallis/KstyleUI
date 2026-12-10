@@ -16,25 +16,12 @@ local QUARTER_TURN = pi / 2
 local THUMB_ALPHA = 0.45
 local ITEM_OVERLAYS = { "IconOverlay", "IconOverlay2", "ProfessionQualityOverlay", "ItemContextOverlay", "searchOverlay", "IconQuestTexture", "JunkIcon" }
 
-local logged = {}
 local items = setmetatable({}, { __mode = "k" })
 local listening = false
 
-function Kit.Log(message)
-	K.DevTest.Log(MODULE, message)
-end
+Kit.Log, Kit.LogOnce = K.Logger(MODULE)
 
-function Kit.LogOnce(key, message)
-	if logged[key] then
-		return
-	end
-	logged[key] = true
-	Kit.Log(message)
-end
-
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 local function IsTexture(region)
 	return type(region) == "table" and type(region.GetObjectType) == "function" and region:GetObjectType() == "Texture"

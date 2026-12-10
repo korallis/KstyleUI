@@ -32,13 +32,8 @@ local rehushing = false
 local Tracker = {}
 ns.Tracker = Tracker
 
-local function Log(message)
-	K.DevTest.Log("Skins", KEY .. ": " .. message)
-end
-
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local Log = K.Logger("Skins", KEY .. ": ")
+local IsSecret = K.IsSecret
 
 local function PlainSize(value)
 	if IsSecret(value) or type(value) ~= "number" or value <= 0 then

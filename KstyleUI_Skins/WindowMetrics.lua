@@ -14,9 +14,7 @@ local metricWindows = setmetatable({}, WEAK)
 local childrenAfterCombat = setmetatable({}, WEAK)
 local childrenQueued = false
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 local function Plain(value)
 	if IsSecret(value) or type(value) ~= "number" then

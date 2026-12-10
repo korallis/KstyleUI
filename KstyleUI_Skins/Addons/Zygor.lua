@@ -20,9 +20,7 @@ local state = { z = nil, frame = nil, master = nil, holder = nil, placed = nil, 
 local Place, Schedule, Restore, Fit, Text
 local faceFlags = setmetatable({}, { __mode = "k" })
 
-local function Log(message)
-	K.DevTest.Log(MODULE, "zygor: " .. message)
-end
+local Log = K.Logger(MODULE, "zygor: ")
 
 local function T(name, fn)
 	return K.DevTest.Timed("Zygor " .. name, fn)

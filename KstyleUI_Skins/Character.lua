@@ -31,13 +31,8 @@ local rows = setmetatable({}, WEAK)
 local levelTexts = setmetatable({}, WEAK)
 local levelLinks = setmetatable({}, WEAK)
 
-local function Log(message)
-	K.DevTest.Log("Skins", KEY .. ": " .. message)
-end
-
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local Log = K.Logger("Skins", KEY .. ": ")
+local IsSecret = K.IsSecret
 
 local function Frame(name)
 	local frame = _G[name]

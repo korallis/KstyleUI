@@ -35,25 +35,15 @@ local state = {
 	redrawing = false,
 	hooked = false,
 }
-local logged = {}
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 local function IsText(value)
 	return not IsSecret(value) and type(value) == "string" and value ~= ""
 end
 
-function RestedXP.LogOnce(id, message)
-	if logged[id] then
-		return
-	end
-	logged[id] = true
-	K.DevTest.Log(MODULE, "restedXP: " .. message)
-end
-
-local LogOnce = RestedXP.LogOnce
+local _, LogOnce = K.Logger(MODULE, "restedXP: ")
+RestedXP.LogOnce = LogOnce
 
 function RestedXP.Try(name, fn, ...)
 	local ok, err = pcall(fn, ...)

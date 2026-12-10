@@ -33,13 +33,8 @@ local chevrons = setmetatable({}, WEAK)
 local painting = false
 local rowOwner = {}
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
-
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local Log = K.Logger(MODULE)
+local IsSecret = K.IsSecret
 
 local function IsTexture(region)
 	return type(region) == "table" and type(region.GetObjectType) == "function" and region:GetObjectType() == "Texture"

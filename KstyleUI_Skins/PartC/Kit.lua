@@ -30,9 +30,7 @@ local logged = {}
 
 ns.previewParts = ns.previewParts or {}
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 Kit.IsSecret = IsSecret
 

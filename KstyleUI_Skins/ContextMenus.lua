@@ -8,9 +8,7 @@ local titleCaps = setmetatable({}, { __mode = "k" })
 local menuCaps = {}
 local enabled = false
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 local function Writable(region)
 	if not region or type(region.IsForbidden) ~= "function" or type(region.IsProtected) ~= "function" then

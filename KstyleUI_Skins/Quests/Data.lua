@@ -19,9 +19,7 @@ local function Set(entry, key, value)
 	end
 end
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = KstyleUI.IsSecret
 
 local function Text(value)
 	if IsSecret(value) or type(value) ~= "string" then

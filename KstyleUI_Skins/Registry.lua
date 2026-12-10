@@ -14,13 +14,8 @@ local order, byKey = {}, {}
 local applied, waiting, hooked, failed, switched, stillOn = {}, {}, {}, {}, {}, {}
 local closed, running, reporting = false, false, false
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
-
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local Log = K.Logger(MODULE)
+local IsSecret = K.IsSecret
 
 local function Fail(message)
 	error("KstyleUI_Skins Skins.Add: " .. message, 3)

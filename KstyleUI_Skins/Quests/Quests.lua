@@ -23,13 +23,8 @@ local state = { on = false, active = false, dirty = false, built = false, queued
 local others = false
 local QuestieActive, SyncQuestie
 
-local function Log(message)
-	K.DevTest.Log("Skins", KEY .. ": " .. message)
-end
-
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local Log = K.Logger("Skins", KEY .. ": ")
+local IsSecret = K.IsSecret
 
 local function Tracker()
 	local tracker = _G.ObjectiveTrackerFrame

@@ -5,9 +5,7 @@ local K = KstyleUI
 local L = K.L
 local Kit = ns.PartBKit
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 local function Texture(button, getter)
 	if type(button[getter]) == "function" then

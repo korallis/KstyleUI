@@ -30,9 +30,7 @@ local state = { rxp = nil, placed = nil, original = nil, queued = false, hooked 
 
 local Dock, ReleaseBoxes, Need, Restore, Schedule
 
-local function Log(message)
-	K.DevTest.Log(MODULE, "restedXP rail: " .. message)
-end
+local Log = K.Logger(MODULE, "restedXP rail: ")
 
 local function IsTable(value)
 	return type(value) == "table"
