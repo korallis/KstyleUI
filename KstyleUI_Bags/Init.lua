@@ -13,9 +13,4 @@ function ns.On(event, fn)
 	list[#list + 1] = fn
 end
 
-function ns.Log(message)
-	local devtest = KstyleUI.DevTest
-	if devtest and devtest.Log then
-		devtest.Log("Bags", message)
-	end
-end
+ns.Log = KstyleUI.Logger("Bags")

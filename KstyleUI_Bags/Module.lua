@@ -99,10 +99,6 @@ local function Enable()
 	Engage()
 end
 
-local function Disable()
-	Disengage()
-end
-
 local function Check()
 	if not K.Modules.IsRunning(MODULE) then
 		return true, "off"
@@ -131,6 +127,6 @@ local function Check()
 	return true, "bag window built with " .. slots .. " slots; Blizzard's bags hidden; " .. bank
 end
 
-K.Modules.Register({ name = MODULE, defaults = Settings.defaults, Enable = Enable, Disable = Disable })
+K.Modules.Register({ name = MODULE, defaults = Settings.defaults, Enable = Enable, Disable = Disengage })
 K.DevTest.AddCheck("bags", Check)
 K.Options.Register(MODULE, Settings.Schema)

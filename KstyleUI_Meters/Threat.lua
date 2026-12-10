@@ -28,9 +28,7 @@ local Dock
 local Threat = { section = "threat", key = KEY, roster = {}, size = 0, rows = {}, order = {}, count = 0, layoutMode = false }
 ns.Threat = Threat
 
-local function IsSecret(v)
-	return Logic.IsSecret(v)
-end
+local IsSecret = Logic.IsSecret
 
 local function Exists(unit)
 	local exists = UnitExists(unit)

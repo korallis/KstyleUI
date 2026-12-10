@@ -16,9 +16,7 @@ local SCHOOL_TOKENS = {
 
 Logic.NO_WARNING, Logic.WARNING, Logic.DANGER = NO_WARNING, WARNING, DANGER
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = KstyleUI.IsSecret
 Logic.IsSecret = IsSecret
 
 function Logic.Plain(value)
@@ -144,14 +142,6 @@ function Logic.FitRows(available, rowHeight, spacing)
 		return 0
 	end
 	return floor((available + spacing) / step)
-end
-
-function Logic.FillRows(available, rowHeight, spacing)
-	local count = Logic.FitRows(available, rowHeight, spacing)
-	if count < 1 then
-		return rowHeight
-	end
-	return max(rowHeight, (available + spacing) / count - spacing)
 end
 
 function Logic.Split(total, count, gap)

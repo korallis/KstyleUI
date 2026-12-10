@@ -114,17 +114,7 @@ local function TabBags(kind)
 	return list
 end
 
-function Bank.Types()
-	return Types()
-end
-
-function Bank.CanView(kind)
-	return CanView(kind)
-end
-
-function Bank.Tabs(kind)
-	return TabBags(kind)
-end
+Bank.Types, Bank.CanView, Bank.Tabs = Types, CanView, TabBags
 
 function Bank.IsAtBank()
 	return atBank

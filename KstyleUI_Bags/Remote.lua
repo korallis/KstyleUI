@@ -10,12 +10,6 @@ local Remote = {}
 Remote.__index = Remote
 ns.Remote = Remote
 
-local function HideTooltip()
-	if type(GameTooltip_Hide) == "function" then
-		GameTooltip_Hide()
-	end
-end
-
 local function ShowTooltip(tile)
 	local tooltip = GameTooltip
 	local id = tile.entry and tile.entry.id
@@ -50,7 +44,7 @@ local function Tile(group, index)
 		tile.button:SetScript("OnEnter", function()
 			ShowTooltip(tile)
 		end)
-		tile.button:SetScript("OnLeave", HideTooltip)
+		tile.button:SetScript("OnLeave", Slot.HideTooltip)
 		group.tiles[index] = tile
 	end
 	return tile

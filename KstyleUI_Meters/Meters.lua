@@ -172,9 +172,6 @@ local function Disable()
 	end
 	running = false
 	ns.windowsHidden = nil
-	for event in pairs(watchers) do
-		watchers[event] = nil
-	end
 end
 
 K.Modules.Register({ name = MODULE, defaults = ns.defaults, Enable = Enable, Disable = Disable })

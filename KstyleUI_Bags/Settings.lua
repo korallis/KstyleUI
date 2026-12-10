@@ -459,9 +459,7 @@ function Settings.Schema()
 	return Settings.schema
 end
 
-local function Plain(value, kind)
-	return ns.Data.Plain(value, kind)
-end
+local Plain = ns.Data.Plain
 
 function Settings.Custom()
 	local all = Settings.All()

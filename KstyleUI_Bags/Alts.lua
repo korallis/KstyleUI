@@ -21,9 +21,7 @@ local myKey
 local scanQueued = false
 local registered = false
 
-local function Plain(value, kind)
-	return Data.Plain(value, kind)
-end
+local Plain = Data.Plain
 
 local function Now()
 	return type(time) == "function" and Plain(time(), "number") or 0

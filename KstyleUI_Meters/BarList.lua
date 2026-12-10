@@ -79,11 +79,7 @@ end
 
 function BarList.JoinOffsets(lastChar, firstChar, fontSize, pixel, path)
 	local size = Logic.Plain(fontSize) or 0
-	local step = Logic.Plain(pixel)
-	if not step or step <= 0 then
-		step = K.Scale.Pixel(1)
-	end
-	local gap = BarList.DotGap(fontSize, step)
+	local gap = BarList.DotGap(fontSize, pixel)
 	local face = BarList.Bearings(path == nil and Tokens.Font("number") or path)
 	local lsb, rsb = face and face.lsb or {}, face and face.rsb or {}
 	local dotLsb, dotRsb = lsb[DOT] or DOT_BEARING_DEFAULT, rsb[DOT] or DOT_BEARING_DEFAULT
@@ -184,12 +180,10 @@ local function NewRow(list, index, parent, passive)
 	row.name:SetTextColor(Tokens.Color("textEmphasis"))
 	row.value:SetTextColor(Tokens.Color("textEmphasis"))
 	row.percent:SetTextColor(Tokens.Color(list.block and "textEmphasis" or "text"))
-	do
-		row.dot = Text(ink, "RIGHT")
-		row.dot:SetText(DOT)
-		row.dot:SetTextColor(Tokens.Color("textEmphasis"))
-		row.dot:Hide()
-	end
+	row.dot = Text(ink, "RIGHT")
+	row.dot:SetText(DOT)
+	row.dot:SetTextColor(Tokens.Color("textEmphasis"))
+	row.dot:Hide()
 	return row
 end
 
@@ -554,9 +548,7 @@ function StyleRow(list, row)
 	row.wash:Hide()
 	list.figureAsk = ns.ApplyFont(row.value, section, nil, figures, list.valueScale)
 	ns.ApplyFont(row.percent, section, nil, figures, list.valueScale)
-	if row.dot then
-		ns.ApplyFont(row.dot, section, nil, figures, list.valueScale)
-	end
+	ns.ApplyFont(row.dot, section, nil, figures, list.valueScale)
 	if row.marker then PlaceMarker(list, row) end
 	for _, text in ipairs(Widgets.Readability("readableBars") and { row.name, row.value, row.percent } or {}) do
 		local r, g, b = Tokens.Color("textShadow")
@@ -621,11 +613,9 @@ local function PlaceBlockText(list, row)
 	row.value:SetWidth(0)
 	row.value:SetShown(list.valueWidth > 0)
 	local dot = row.dot
-	if dot then
-		dot:Hide()
-		dot:ClearAllPoints()
-	end
-	if joined and dot and list.valueWidth > 0 then
+	dot:Hide()
+	dot:ClearAllPoints()
+	if joined and list.valueWidth > 0 then
 		local size = FontSize(row.value, list.section)
 		local step = K.Scale.Pixel(1) / Widgets.ScaleFactor(list.panel)
 		local x, y = BarList.JoinOffsets(last, first, size, step, (row.value:GetFont()))
@@ -1130,9 +1120,7 @@ function FillRow(list, row, name, classFile, reaction, value, maxValue, valueTex
 		row.amount = valueText
 		row.share = percentText
 		row.percent:SetText(percentText)
-		if row.dot then
-			row.dot:SetText(DOT)
-		end
+		row.dot:SetText(DOT)
 		PlaceBlockText(list, row)
 	else
 		row.percent:SetText(percentText)

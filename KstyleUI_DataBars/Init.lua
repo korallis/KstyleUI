@@ -11,27 +11,20 @@ ns.parts = {}
 ns.defaults = {}
 
 local MODULE = ns.MODULE
-local logged = {}
 local events, callbacks = {}, {}
 local eventOrder, callbackOrder = {}, {}
 
-function ns.Log(message)
-	K.DevTest.Log(MODULE, message)
-end
-
-function ns.LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		ns.Log(message)
-	end
-end
-
-function ns.IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+ns.Log, ns.LogOnce = K.Logger(MODULE)
+ns.IsSecret = K.IsSecret
 
 function ns.IsNumber(value)
 	return not ns.IsSecret(value) and type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+function ns.Footprint(key)
+	local layouts = K.Setup.Layouts
+	local element = layouts.Element(key)
+	return element.width, element.height, element.label, layouts.Default(key)
 end
 
 function ns.GameFrame(name)

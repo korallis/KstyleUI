@@ -624,9 +624,7 @@ function ns.LineBars()
 	return ns.Get("nameplateRows") and ns.Get("lineBars")
 end
 
-function ns.Log(message)
-	K.DevTest.Log(ns.MODULE, message)
-end
+ns.Log, ns.LogOnce = K.Logger(ns.MODULE)
 
 function ns.MeterShown(section)
 	if section == "damage" and ns.damageOverlap then return ns.Get("damage.shown") end
@@ -635,14 +633,6 @@ function ns.MeterShown(section)
 	end
 	local choice = ns.Get("roles." .. K.Specialization.Role())
 	return choice == "both" or choice == section
-end
-
-local logged = {}
-function ns.LogOnce(id, message)
-	if not logged[id] then
-		logged[id] = true
-		ns.Log(message)
-	end
 end
 
 local function Custom(color)

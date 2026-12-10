@@ -1483,18 +1483,8 @@ local function PaintSecond(s)
 	Strip.Paint(view, second, Read(view, second))
 end
 
-local function Footprint(key)
-	local layouts = K.Setup and K.Setup.Layouts
-	local element = layouts and layouts.Element(key)
-	if element then
-		return element.width, element.height, element.label, layouts.Default(key)
-	end
-	ns.LogOnce("footprint:" .. key, key .. " has no footprint in Setup.Layouts; using the fallback size and position")
-	return 278, LINE, key, { anchor = "BOTTOMRIGHT", x = -17, y = 180 }
-end
-
 local function Register(frame, key)
-	local width, height, label, position = Footprint(key)
+	local width, height, label, position = ns.Footprint(key)
 	frame:SetSize(width, height)
 	K.Layout.Register(frame, key, position, {
 		label = label, module = ns.MODULE, resizable = true,
@@ -1696,7 +1686,7 @@ local function MatchOrientation(s, changed)
 		local rows = max(1, #Order(s))
 		K.Layout.Update(KEY, { width = VERTICAL_WIDTH, height = Widgets.Snap(Strip.view.frame, rows * s.fontSize * ROW_SHARE + 2 * Pad(Strip.view.frame)) })
 	elseif not vertical and (changed or layout.height > layout.width) then
-		local width, height = Footprint(KEY)
+		local width, height = ns.Footprint(KEY)
 		K.Layout.Update(KEY, { width = width, height = LineMode(s) and height or max(height, CELLS_HEIGHT) })
 	end
 end
@@ -1706,7 +1696,7 @@ local function MatchLine(s)
 	if not layout or s.orientation == "VERTICAL" or s.placement == "top" and not Widgets.Medallions() then
 		return
 	end
-	local _, height = Footprint(KEY)
+	local _, height = ns.Footprint(KEY)
 	K.Layout.Update(KEY, { width = layout.width, height = LineMode(s) and height or max(layout.height, CELLS_HEIGHT) })
 end
 

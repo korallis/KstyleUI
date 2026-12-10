@@ -39,8 +39,7 @@ function Blizzard.GamepadStyle()
 end
 
 local function ContainerFrames()
-	local count = ns.Data.Plain(NUM_CONTAINER_FRAMES, "number") or FALLBACK_CONTAINER_FRAMES
-	return count
+	return ns.Data.Plain(NUM_CONTAINER_FRAMES, "number") or FALLBACK_CONTAINER_FRAMES
 end
 
 function Blizzard.AnyOpen()

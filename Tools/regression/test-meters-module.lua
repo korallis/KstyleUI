@@ -68,8 +68,23 @@ assert(ns.defaults.damage.fontSize == K.Tokens.Size("number") and ns.defaults.th
 assert(ns.Logic.FitRows(158 - 35 - 15, 18, 3) == 5, "the damage card fits five rows under its cap")
 assert(ns.Logic.FitRows(104 - 12 - 9 - 8 - 12, 18, 2) == 3, "the threat footprint fits three rows under its title inside the content inset")
 -- Rows share out the room the last whole row leaves, so no dead band sits under them.
-assert(ns.Logic.FillRows(89, 18, 2) == 20.75 and ns.Logic.FillRows(89, 18, 2) * 4 + 3 * 2 == 89, "four rows grow to fill 89 units")
-assert(ns.Logic.FillRows(10, 18, 2) == 18, "no whole row keeps the set height")
+do
+	local fillEnv, FK, fns = M.New()
+	M.Enable(fillEnv, FK)
+	M.Write(fillEnv, FK, "nameplateRows", false)
+	local list = fns.Threat.list
+	local pixel = FK.Scale.Pixel(1) / FK.Widgets.ScaleFactor(list.panel)
+	for _, height in ipairs({ 104, 117, 140 }) do
+		list.holder:SetHeight(height)
+		list:Restyle()
+		local rows = list:Capacity()
+		local slack = list.holder:GetHeight() - FK.Widgets.Snap(list.panel, list:Top()) - list.pad - rows * list.rowHeight - (rows - 1) * list.spacing
+		assert(rows >= 2 and slack >= 0 and slack < rows * pixel, height .. ": " .. rows .. " rows grow to fill the card, " .. slack .. " units left")
+	end
+	list.holder:SetHeight(10)
+	list:Restyle()
+	assert(list:Capacity() == 0 and list.rowHeight == list:MinRow(), "no whole row keeps the set height")
+end
 
 -- Enable builds and places the three elements.
 M.Enable(env, K)
