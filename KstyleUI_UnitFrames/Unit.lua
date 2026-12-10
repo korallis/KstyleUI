@@ -36,17 +36,7 @@ local function HasClass(file)
 	return IsSecret(file) or type(file) == "string"
 end
 
-local function Log(message)
-	K.DevTest.Log("UnitFrames", message)
-end
-
-local logged = {}
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Log(message)
-	end
-end
+local Log, LogOnce = K.Logger("UnitFrames")
 
 local function SetColor(bar, r, g, b, a)
 	if a < 1 then

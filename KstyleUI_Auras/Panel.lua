@@ -28,22 +28,9 @@ local FALLBACK = {
 local groups = {}
 local listeners = {}
 local running, pending, waiting, gamepad = false, false, false, false
-local logged = {}
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Log(message)
-	end
-end
-
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local Log, LogOnce = K.Logger(MODULE)
+local IsSecret = K.IsSecret
 
 local function Answer(fn)
 	local ok, value = pcall(fn)

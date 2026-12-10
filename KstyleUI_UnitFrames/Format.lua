@@ -67,9 +67,7 @@ end
 local curve
 local curveTried = false
 
-local function Log(message)
-	K.DevTest.Log("UnitFrames", message)
-end
+local Log = K.Logger("UnitFrames")
 
 local function Linear(low, high)
 	local util = C_CurveUtil

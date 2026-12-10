@@ -205,7 +205,7 @@ if frames then
 	local _, _, _, bx = player.bar:GetPoint(1)
 	local playerCastH = K.Setup.Layouts.Element("unitframes.castbar.player").height
 	assert(math.abs(bx - player.geometry.bar.x) < 1 and player.geometry.bar.x - player.geometry.panel.x == math.floor(0.5 * playerCastH + 0.5), "with the bar inside the glass at the mockup's 0.5 H inset (Slam's bar starts 18 units in on a 37-unit bar; 15 on the 30-unit bar)")
-	local narrowTall = CastBars.Geometry(200, 120, CastBars.SideIcon("player", 200, 120, K.Scale.Root(), { castbarIcon = true, castbarIconSize = 0, castbarIconRight = false, castbarIconX = 0, castbarIconY = 0 }), true, 14)
+	local narrowTall = ns.CastForms.Geometry(200, 120, ns.CastForms.SideIcon("player", 200, 120, K.Scale.Root(), { castbarIcon = true, castbarIconSize = 0, castbarIconRight = false, castbarIconX = 0, castbarIconY = 0 }), true, 14)
 	assert(narrowTall.stacked and narrowTall.bar.w >= 0.5 * narrowTall.panel.w and narrowTall.text.w > 0, "a tall, narrow bar beside its icon keeps at least half its glass for the fill: the insets never eat the panel, got " .. narrowTall.bar.w)
 end
 K.Options.Write("UnitFrames", "player.castbarTimer", false)

@@ -15,9 +15,7 @@ local TEXT_GAP = 4
 local SHEEN = { player = true, target = true }
 local DOCK, DOCK_UNDER, DOCK_SHORT, DOCK_H = { player = 1, target = -1 }, 20, 40, 16
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 local function Plain(value, kind)
 	return not IsSecret(value) and type(value) == kind
@@ -68,6 +66,7 @@ local function Place(view, region, rect)
 	region:SetPoint("TOPLEFT", view.parent, "TOPLEFT", Snap(view.parent, rect.x), -Snap(view.parent, rect.y))
 	region:SetSize(Snap(view.parent, rect.w), Snap(view.parent, rect.h))
 end
+Slab.Place = Place
 
 local function Extra(view, text, rect, justify)
 	if not rect then

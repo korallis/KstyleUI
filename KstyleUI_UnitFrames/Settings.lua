@@ -43,15 +43,8 @@ Settings.LABELS = {
 	boss = L["Boss"],
 }
 
-Settings.ELEMENTS = {
-	player = "unitframes.player",
-	target = "unitframes.target",
-	targettarget = "unitframes.targettarget",
-	focus = "unitframes.focus",
-	focustarget = "unitframes.focustarget",
-	pet = "unitframes.pet",
-	boss = "unitframes.boss",
-}
+Settings.ELEMENTS = {}
+for _, kind in ipairs(KINDS) do Settings.ELEMENTS[kind] = "unitframes." .. kind end
 
 Settings.TEXTS = { "name", "health", "power", "level" }
 
@@ -445,17 +438,7 @@ local function TextureOptions()
 	return out
 end
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
-
-local logged = {}
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Log(message)
-	end
-end
+local _, LogOnce = K.Logger(MODULE)
 
 local function Saved()
 	local Store = K.Store

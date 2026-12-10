@@ -23,14 +23,7 @@ local BESIDE_ICON = {
 local LANE = { TOPLEFT = "BOTTOMLEFT", TOP = "BOTTOM", TOPRIGHT = "BOTTOMRIGHT", LEFT = "BOTTOMLEFT", CENTER = "BOTTOM", RIGHT = "BOTTOMRIGHT", BOTTOMLEFT = "TOPLEFT", BOTTOM = "TOP", BOTTOMRIGHT = "TOPRIGHT" }
 local TIMER_ANCHORS = { inside = "BOTTOM", top = "TOP", center = "CENTER" }
 
-local logged = {}
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		K.DevTest.Log(ns.Model.MODULE, message)
-	end
-end
+local _, LogOnce = K.Logger(ns.Model.MODULE)
 
 local function Engine(button)
 	return type(button.SetIcon) == "function"

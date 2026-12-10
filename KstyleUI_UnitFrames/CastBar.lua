@@ -8,7 +8,6 @@ local Snap, Nudge, Caption, Elapsed, ShowLock, Spark = CastForms.Snap, CastForms
 
 local CastBars = {}
 ns.CastBars = CastBars
-CastBars.Geometry, CastBars.SideIcon = CastForms.Geometry, CastForms.SideIcon
 
 local MODULE = Settings.MODULE
 local HOLD = 0.6
@@ -60,17 +59,7 @@ local onFrame = {}
 local hiddenByModule = {}
 local running = false
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
-
-local logged = {}
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Log(message)
-	end
-end
+local _, LogOnce = K.Logger(MODULE)
 
 local function Direction(channel)
 	local enum = Enum and Enum.StatusBarTimerDirection
