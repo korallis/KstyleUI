@@ -10,6 +10,7 @@ BarRow.__index = BarRow
 ns.BarRow = BarRow
 
 local ICON_CROP = 0.07
+local MORE_BARS = K.L["%d more tracked bars"]
 local ICON_INSET_LINES = 3
 local ICON_INSET_MAX_SHARE = 0.2
 local TEXT_INSET = 10
@@ -273,7 +274,7 @@ function BarRow:Place()
 end
 
 function BarRow:Overflow(hidden)
-	local chip = Style.OverflowChip(self, hidden, false, K.L["%d more tracked bars"])
+	local chip = Style.OverflowChip(self, hidden, false, MORE_BARS)
 	if not chip then return end
 	local cfg = self.cfg
 	Style.ShowChip(chip, self.content, "UP", cfg.spacing, cfg.width, cfg.height, "+" .. hidden, cfg.nameSize)

@@ -10,6 +10,7 @@ Row.__index = Row
 ns.Row = Row
 
 local OVERFLOW = { buffs = true }
+local MORE_BUFFS = K.L["%d more tracked buffs"]
 local COOLDOWN_GROUPS = ns.Settings.COOLDOWN_GROUPS
 local EMPTY = ns.Rules.EMPTY
 local SWIPE_ALPHA = 0.65
@@ -332,7 +333,7 @@ function Row:Rails()
 end
 
 function Row:Overflow(hidden)
-	local chip = Style.OverflowChip(self, hidden, true, K.L["%d more tracked buffs"])
+	local chip = Style.OverflowChip(self, hidden, true, MORE_BUFFS)
 	if not chip then return end
 	local cfg = self.cfg
 	local side = cfg.wrap == "down" and "LEFTBOTTOM" or "LEFT"
