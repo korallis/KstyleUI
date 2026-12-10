@@ -88,16 +88,24 @@ function Parts.RimOf(frame)
 	return rims[frame]
 end
 
-function Parts.Quality(key, rim, quality)
-	if not rim then
-		return
-	end
-	local Skins = ns.Skins
-	if not Skins.Setting(key, "qualityBorders") or IsSecret(quality) or type(quality) ~= "number" or quality < Skins.Setting(key, "qualityFrom") then
+local function PaintQuality(key, rim, quality)
+	if IsSecret(quality) or type(quality) ~= "number" or quality < ns.Skins.Setting(key, "qualityFrom") then
 		rim:SetRimColor(nil)
 		return
 	end
 	rim:SetRimColor(Theme.QualityColor(quality))
+end
+Parts.PaintQuality = PaintQuality
+
+function Parts.Quality(key, rim, quality)
+	if not rim then
+		return
+	end
+	if not ns.Skins.Setting(key, "qualityBorders") then
+		rim:SetRimColor(nil)
+		return
+	end
+	PaintQuality(key, rim, quality)
 end
 
 function Parts.QualityDefaults()

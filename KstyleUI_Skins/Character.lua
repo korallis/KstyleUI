@@ -55,7 +55,7 @@ local function PaintSlot(button)
 	if type(GetInventoryItemQuality) == "function" and type(button.GetID) == "function" then
 		quality = GetInventoryItemQuality("player", button:GetID())
 	end
-	Parts.Quality(KEY, rim, quality)
+	Parts.PaintQuality(KEY, rim, quality)
 end
 
 local function ItemLevel(link)
