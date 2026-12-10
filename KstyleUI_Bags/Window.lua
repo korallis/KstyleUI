@@ -70,8 +70,7 @@ local function NewSection(win, spec, group)
 		view:SetScript("OnReceiveDrag", function()
 			win:Drop()
 		end)
-	end
-	if not group then
+	else
 		view:SetScript("OnMouseWheel", function(_, delta)
 			win:Scroll(section, delta)
 		end)
@@ -198,11 +197,7 @@ function Window.New(spec)
 	win.moneyHover:SetScript("OnEnter", function(frame)
 		win:GoldTooltip(frame)
 	end)
-	win.moneyHover:SetScript("OnLeave", function()
-		if type(GameTooltip_Hide) == "function" then
-			GameTooltip_Hide()
-		end
-	end)
+	win.moneyHover:SetScript("OnLeave", Slot.HideTooltip)
 	local restyle = panel.Restyle
 	panel.Restyle = function(self)
 		restyle(self)

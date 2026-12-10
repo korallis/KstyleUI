@@ -30,9 +30,7 @@ local LIST_FIGURE_ROOM = 36
 local bySlotButton = setmetatable({}, { __mode = "k" })
 local NONE = {}
 
-local function Accent()
-	return Settings.Accent()
-end
+local Accent = Settings.Accent
 
 local function NotePlaced(slot)
 	if not slot.button:IsVisible() then
@@ -588,7 +586,7 @@ function Slot.New(parent, id, opts)
 	return slot
 end
 
-local function HideTooltip()
+function Slot.HideTooltip()
 	if type(GameTooltip_Hide) == "function" then
 		GameTooltip_Hide()
 	end
@@ -603,7 +601,7 @@ function Slot.NewBag(parent, id, pickup, tooltip)
 	button:SetScript("OnDragStart", pickup)
 	button:SetScript("OnReceiveDrag", pickup)
 	button:HookScript("OnEnter", tooltip)
-	button:HookScript("OnLeave", HideTooltip)
+	button:HookScript("OnLeave", Slot.HideTooltip)
 	return slot
 end
 

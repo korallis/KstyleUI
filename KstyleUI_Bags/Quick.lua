@@ -2,7 +2,7 @@
 local _, ns = ...
 
 local K = KstyleUI
-local Data, Settings, L = ns.Data, ns.Settings, ns.L
+local Data, Settings, Slot, L = ns.Data, ns.Settings, ns.Slot, ns.L
 
 local Quick = { on = false }
 ns.Quick = Quick
@@ -68,7 +68,7 @@ local function Build()
 	button:SetAttribute("alt-type2", "spell")
 	button:HookScript("OnEnter", ShowTip)
 	button:HookScript("OnLeave", function()
-		if type(GameTooltip_Hide) == "function" then GameTooltip_Hide() end
+		Slot.HideTooltip()
 		hovered = nil
 		Detach()
 	end)

@@ -234,16 +234,6 @@ do
 	assert(M(helm, "ilvl>=1") and not M(potion, "ilvl>=1") and M(ring, "#30-40") and not M(helm, "#30-40"), "a search dropped from the cache compiles again and still matches")
 end
 
--- Free slots ------------------------------------------------------------------------------------
-
-do
-	local _, _, Data = New({
-		bags = { [0] = { size = 4, items = { [1] = Item("sword"), [3] = Item("potion") } }, [1] = { size = 2, items = {} } },
-	})
-	local free, total = Data.FreeSlots({ 0, 1 })
-	assert(free == 4 and total == 6, "free slots count every empty slot of the listed bags: " .. tostring(free) .. "/" .. tostring(total))
-end
-
 -- Categories ------------------------------------------------------------------------------------
 
 do

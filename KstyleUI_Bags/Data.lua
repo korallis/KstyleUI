@@ -334,7 +334,6 @@ local KEYWORDS = {
 		return record.bound ~= true
 	end,
 }
-local LEVEL_PREFIX = { ["ilvl"] = true, ["#"] = true }
 local COMPARE = {
 	[">"] = function(level, low)
 		return level > low
@@ -358,7 +357,7 @@ local function LevelTerm(text)
 	if not prefix then
 		prefix, rest = match(text, "^(#)%s*(.*)$")
 	end
-	if not prefix or not LEVEL_PREFIX[prefix] then
+	if not prefix then
 		return nil
 	end
 	local op, body = match(rest, "^([<>]=?)%s*(.*)$")
@@ -738,19 +737,4 @@ function Data.TogglePin(itemID)
 	if itemID and pins ~= NONE then
 		pins[itemID] = not pins[itemID] or nil
 	end
-end
-
-function Data.FreeSlots(bags)
-	local free, total = 0, 0
-	local probe = {}
-	for _, bag in ipairs(bags) do
-		local size = Data.NumSlots(bag)
-		total = total + size
-		for slot = 1, size do
-			if Data.Read(bag, slot, probe).empty then
-				free = free + 1
-			end
-		end
-	end
-	return free, total
 end
