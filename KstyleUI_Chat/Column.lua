@@ -3,7 +3,7 @@ local _, ns = ...
 
 local K = KstyleUI
 local Windows = ns.Windows
-local IsSecret, Number, Ratio = ns.IsSecret, ns.Number, ns.Ratio
+local IsSecret, IsText, Number, Ratio = ns.IsSecret, ns.IsText, ns.Number, ns.Ratio
 local max, min, floor = math.max, math.min, math.floor
 
 local Column = {}
@@ -16,10 +16,6 @@ local panel
 local moving
 local kept, dragged, held = {}, {}, {}
 local sideBase, sideSet = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
-
-local function IsText(v)
-	return not IsSecret(v) and type(v) == "string"
-end
 
 local function Free(s, name)
 	local spot = s.sideFree == true and type(s.sidePositions) == "table" and s.sidePositions[name]

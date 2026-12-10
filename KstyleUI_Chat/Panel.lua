@@ -51,7 +51,7 @@ local WAKE_GROUPS = {
 	npc = { "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_EMOTE", "CHAT_MSG_MONSTER_WHISPER", "CHAT_MSG_MONSTER_PARTY", "CHAT_MSG_RAID_BOSS_EMOTE", "CHAT_MSG_RAID_BOSS_WHISPER" },
 }
 
-local IsSecret, Number, Ratio = Format.IsSecret, ns.Number, ns.Ratio
+local IsSecret, IsText, Number, Ratio = Format.IsSecret, ns.IsText, ns.Number, ns.Ratio
 
 local state = {
 	active = false,
@@ -70,25 +70,10 @@ local state = {
 	hover = false,
 	open = false,
 }
-local logged = {}
+local _, LogOnce = K.Logger(ns.NAME)
 local HookHover, SideAlpha
 local mirrored = setmetatable({}, { __mode = "k" })
 local edits = setmetatable({}, { __mode = "k" })
-
-local function Log(message)
-	K.DevTest.Log(ns.NAME, message)
-end
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Log(message)
-	end
-end
-
-local function IsText(v)
-	return not IsSecret(v) and type(v) == "string"
-end
 
 local function Pad()
 	local glass = state.glass

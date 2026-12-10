@@ -11,6 +11,10 @@ function ns.IsSecret(v)
 	return issecretvalue ~= nil and issecretvalue(v) == true
 end
 
+function ns.IsText(v)
+	return not ns.IsSecret(v) and type(v) == "string"
+end
+
 function ns.Number(v, fallback)
 	if ns.IsSecret(v) or type(v) ~= "number" or v ~= v or v <= 0 then
 		return fallback

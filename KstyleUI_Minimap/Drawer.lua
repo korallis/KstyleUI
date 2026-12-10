@@ -24,9 +24,7 @@ local crystals = setmetatable({}, { __mode = "k" })
 local Watch, OnIconCreated
 local waiting = false
 
-local function Log(message)
-	K.DevTest.Log("Minimap", message)
-end
+local Log = K.Logger("Minimap")
 
 function Drawer.Lib()
 	local stub = rawget(_G, "LibStub")
@@ -67,9 +65,7 @@ local function ButtonFor(lib, name)
 	return type(lib.objects) == "table" and lib.objects[name] or nil
 end
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 local function Points(button)
 	local points = {}

@@ -46,9 +46,7 @@ local perfTicker, perfEvery
 local shapeShown, repositionQueued
 local shapeBefore
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
+local Log = K.Logger(MODULE)
 
 local function MaskPath()
 	return Face.MaskPath()

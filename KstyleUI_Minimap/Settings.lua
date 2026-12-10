@@ -457,9 +457,7 @@ local function Lookup(root, key)
 	return node
 end
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 local function IsChannel(value)
 	return not IsSecret(value) and type(value) == "number" and value >= 0 and value <= 1

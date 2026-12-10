@@ -17,9 +17,7 @@ local PVP_LABELS = {
 	combat = L["Combat zone"],
 }
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 local function Call(fn, ...)
 	if type(fn) ~= "function" then

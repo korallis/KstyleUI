@@ -15,7 +15,7 @@ local POSITION = { anchor = "CENTER", x = 0, y = 40 }
 local MENU_TAG = "MENU_FCF_TAB"
 local STRATA = "DIALOG"
 
-local IsSecret = Format.IsSecret
+local IsSecret, IsText = Format.IsSecret, ns.IsText
 
 local state = {
 	active = false,
@@ -23,18 +23,7 @@ local state = {
 	source = nil,
 	menu = nil,
 }
-local logged = {}
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		K.DevTest.Log(ns.NAME, message)
-	end
-end
-
-local function IsText(v)
-	return not IsSecret(v) and type(v) == "string"
-end
+local _, LogOnce = K.Logger(ns.NAME)
 
 local function Plain(v)
 	if IsSecret(v) or type(v) ~= "number" or v ~= v then

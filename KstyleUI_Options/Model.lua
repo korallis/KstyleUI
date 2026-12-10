@@ -7,18 +7,8 @@ ns.Model = Model
 
 local lower, find, gmatch = string.lower, string.find, string.gmatch
 
-local logged = {}
-
-function Model.Log(message)
-	K.DevTest.Log("Options", message)
-end
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Model.Log(message)
-	end
-end
+local Log, LogOnce = K.Logger("Options")
+Model.Log = Log
 
 function Model.Check(fn, settings, what)
 	local ok, result = pcall(fn, settings)

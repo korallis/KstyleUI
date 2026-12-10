@@ -37,9 +37,7 @@ local handBack, Settle, OnRelease, OnParent
 local anchorTries, pieceTries = 0, 0
 local owned, backings, backingOn = {}, {}, {}
 
-local function Log(message)
-	K.DevTest.Log(MODULE, "battleground column: " .. message)
-end
+local Log = K.Logger(MODULE, "battleground column: ")
 
 local function Plain(value)
 	return not Widgets.IsSecret(value) and value ~= nil
