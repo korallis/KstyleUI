@@ -610,16 +610,6 @@ local function NewButton(bar, def, target)
 	return button
 end
 
-local function Footprint(key)
-	local layouts = K.Setup and K.Setup.Layouts
-	local element = layouts and layouts.Element(key)
-	if element then
-		return element.label, layouts.Default(key)
-	end
-	ns.LogOnce("footprint:" .. key, key .. " has no footprint in Setup.Layouts; using the fallback position")
-	return key, { anchor = "BOTTOMRIGHT", x = -16, y = 60 }
-end
-
 local function RepaintMicro()
 	if running then
 		Paint(bars.micro)
@@ -675,7 +665,7 @@ local function Build(id)
 	end
 	bars[id] = bar
 	Arrange(bar)
-	local label, position = Footprint(group.key)
+	local _, _, label, position = ns.Footprint(group.key)
 	K.Layout.Register(holder, group.key, position, { label = label, module = ns.MODULE, scalable = true })
 	bar.registered = true
 	ns.Log("KstyleUI's " .. id .. " bar is built with " .. #bar.entries .. " secure buttons that click Blizzard's")

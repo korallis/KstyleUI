@@ -15,8 +15,6 @@ local STANDINGS = {
 	L["Hated"], L["Hostile"], L["Unfriendly"], L["Neutral"], L["Friendly"], L["Honored"], L["Revered"], L["Exalted"],
 }
 
-Sources.PVP_RANK_FACTION = PVP_RANK_FACTION
-
 local function Call(fn, ...)
 	if type(fn) ~= "function" then
 		return nil

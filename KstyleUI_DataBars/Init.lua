@@ -21,6 +21,12 @@ function ns.IsNumber(value)
 	return not ns.IsSecret(value) and type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
 
+function ns.Footprint(key)
+	local layouts = K.Setup.Layouts
+	local element = layouts.Element(key)
+	return element.width, element.height, element.label, layouts.Default(key)
+end
+
 function ns.GameFrame(name)
 	local frame = _G[name]
 	if type(frame) == "table" and type(frame.GetObjectType) == "function" then

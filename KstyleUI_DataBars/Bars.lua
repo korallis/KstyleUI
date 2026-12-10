@@ -21,8 +21,6 @@ local SLAB_STRATA = "LOW"
 local CHAR_WIDTH_SHARE = 0.5
 local MIN_SIZE = 2
 local MAX_WIDTH, MAX_HEIGHT = 1920, 1080
-local FALLBACK_WIDTH, FALLBACK_HEIGHT = 441, 5
-local FALLBACK_POSITION = { anchor = "BOTTOM", x = 0, y = 0 }
 
 local TEXT_POINTS = {
 	CENTER = { "CENTER", "CENTER", 0, 0 },
@@ -267,19 +265,9 @@ function Bars.Quest(view, s, info)
 	quest:SetVertexColor(c.r, c.g, c.b, c.a or 1)
 end
 
-local function Footprint(key)
-	local layouts = K.Setup and K.Setup.Layouts
-	local element = layouts and layouts.Element(key)
-	if element then
-		return element.width, element.height, element.label, layouts.Default(key)
-	end
-	ns.LogOnce("footprint:" .. key, key .. " has no footprint in Setup.Layouts; using the fallback size and position")
-	return FALLBACK_WIDTH, FALLBACK_HEIGHT, key, { anchor = FALLBACK_POSITION.anchor, x = FALLBACK_POSITION.x, y = FALLBACK_POSITION.y }
-end
-
 local function Register(view)
 	local key = view.def.key
-	local width, height, label, position = Footprint(key)
+	local width, height, label, position = ns.Footprint(key)
 	view.holder:SetSize(width, height)
 	K.Layout.Register(view.holder, key, position, {
 		label = label, module = ns.MODULE, resizable = true,

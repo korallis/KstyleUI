@@ -268,15 +268,10 @@ function ns.Schema()
 		return rows
 	end
 
-	local ACCENT_SOURCES = {
-		{ value = "class", label = L["Class colour"] },
-		{ value = "custom", label = L["Custom colour"] },
-	}
-
 	ns.AddRows({
 		{ type = "header", label = L["General"] },
 		{ type = "toggle", key = "fadeBlizzard", label = L["Fade Blizzard's bars"], help = L["Fades Blizzard's experience and reputation bars while KstyleUI shows its own."] },
-		{ type = "dropdown", key = "accentSource", label = L["Accent"], help = L["The colour of the strip's accent touches: your class colour or your own."], options = ACCENT_SOURCES },
+		{ type = "dropdown", key = "accentSource", label = L["Accent"], help = L["The colour of the strip's accent touches: your class colour or your own."], options = SOURCES_PLAIN },
 		{ type = "color", key = "accentColor", label = L["Accent colour"], help = L["The accent colour when the accent is set to custom."], showWhen = function(settings)
 			return settings.accentSource == "custom"
 		end },
