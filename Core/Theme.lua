@@ -37,11 +37,8 @@ local state = {
 local custom = { Tokens.Color("accentDefault") }
 local accent = {}
 
-local function Fire(event, ...)
-	local callbacks = ns.Callbacks
-	if callbacks and callbacks.Fire then
-		callbacks.Fire(event, ...)
-	end
+local function Fire(...)
+	ns.Callbacks.Fire(...)
 end
 
 local Log = ns.Logger("Theme")

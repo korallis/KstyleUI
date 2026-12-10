@@ -214,22 +214,10 @@ local DPS = {
 	["tooltips.anchor"] = { anchor = "BOTTOMRIGHT", x = -SPARE_X, y = TIP_Y },
 }
 
-local CHANGES = {
-	DPS = {},
-	Tank = {},
-	Healer = {},
-	Birg = {},
-}
-
+local METERS = { ["meters.damage"] = { DAMAGE_W, DAMAGE_H }, ["meters.threat"] = { THREAT_W, THREAT_H } }
 local SIZES = {
-	DPS = {
-		["meters.damage"] = { DAMAGE_W, DAMAGE_H },
-		["meters.threat"] = { THREAT_W, THREAT_H },
-	},
-	Tank = {
-		["meters.damage"] = { DAMAGE_W, DAMAGE_H },
-		["meters.threat"] = { THREAT_W, THREAT_H },
-	},
+	DPS = METERS,
+	Tank = METERS,
 	Healer = {
 		["groupframes.party"] = { PARTY.width, PARTY.healer },
 		["groupframes.raid"] = { 623, 401 },
@@ -237,10 +225,7 @@ local SIZES = {
 		["meters.threat"] = { THREAT_W, THREAT_H },
 		["chat.main"] = { RAIL, 186 },
 	},
-	Birg = {
-		["meters.damage"] = { DAMAGE_W, DAMAGE_H },
-		["meters.threat"] = { THREAT_W, THREAT_H },
-	},
+	Birg = METERS,
 }
 local APPLIED = { ["meters.damage"] = true, ["meters.threat"] = true, ["chat.main"] = true }
 
@@ -351,7 +336,7 @@ local layouts, shown, settings, slots = {}, {}, {}, {}
 for _, name in ipairs(NAMES) do
 	local layout = {}
 	for key, position in pairs(DPS) do
-		layout[key] = copy(CHANGES[name][key] or position)
+		layout[key] = copy(position)
 	end
 	layouts[name] = layout
 	local off = {}
@@ -757,7 +742,6 @@ Layouts.TRAY_BOTTOM = TRAY_BOTTOM
 Layouts.TRAY_WIDTH = TRAY_WIDTH
 Layouts.TRAY_PAD = TRAY_PAD
 Layouts.TRAY_GAP = TRAY_GAP
-Layouts.TRAY_LIFT = LIFT
 Layouts.HEIGHT = HEIGHT
 Layouts.STORY_KEYS = STORY_KEYS
 Layouts.STORY_GAP = GAP
@@ -868,17 +852,7 @@ function Layouts.HubGap(class, saved)
 end
 
 local SEAT_PLACE, SEAT_LINK = { "anchor", "x", "y" }, { "attachTo", "side", "offset", "link" }
-
-local function Same(a, b)
-	if type(a) ~= "table" or type(b) ~= "table" then return a == b end
-	for k, v in pairs(a) do
-		if not Same(v, b[k]) then return false end
-	end
-	for k in pairs(b) do
-		if a[k] == nil then return false end
-	end
-	return true
-end
+local Same = ns.Options.Equal
 
 function Layouts.SlabSeat(bar)
 	local styled, plain, out = ns.Layout.Saved("medallions:actionbars." .. bar) or {}, ns.Layout.Saved("actionbars." .. bar) or {}, {}

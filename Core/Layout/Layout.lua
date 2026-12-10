@@ -192,34 +192,7 @@ function Layout.Setting(key)
 end
 
 local Log, LogOnce = ns.Logger(SECTION)
-
-local function Copy(value)
-	if type(value) ~= "table" then
-		return value
-	end
-	local out = {}
-	for k, v in pairs(value) do
-		out[k] = Copy(v)
-	end
-	return out
-end
-
-local function Same(a, b)
-	if type(a) ~= "table" or type(b) ~= "table" then
-		return a == b
-	end
-	for k, v in pairs(a) do
-		if not Same(v, b[k]) then
-			return false
-		end
-	end
-	for k in pairs(b) do
-		if a[k] == nil then
-			return false
-		end
-	end
-	return true
-end
+local Copy, Same = ns.Options.Copy, ns.Options.Equal
 
 local function Clamp(v, low, high)
 	return min(max(v, low), high)
@@ -2054,20 +2027,6 @@ ns.Callbacks.Register("ScaleChanged", SECTION, function()
 	end
 end)
 
-ns.Callbacks.Register("ProfileChanged", SECTION, function()
-	namedPositions = nil
-	if state.active then
-		snapshot = nil
-		Close()
-	end
-	ResolveAll()
-	Watch.Update()
-	ApplyAll(true)
-	for i = 1, #order do
-		ns.Callbacks.Fire("LayoutChanged", order[i])
-	end
-end)
-
 local function Restyle()
 	ResolveAll()
 	Watch.Update()
@@ -2076,6 +2035,15 @@ local function Restyle()
 		ns.Callbacks.Fire("LayoutChanged", order[i])
 	end
 end
+
+ns.Callbacks.Register("ProfileChanged", SECTION, function()
+	namedPositions = nil
+	if state.active then
+		snapshot = nil
+		Close()
+	end
+	Restyle()
+end)
 
 local restyleQueued = false
 

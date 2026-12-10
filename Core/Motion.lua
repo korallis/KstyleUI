@@ -350,6 +350,7 @@ local function MayToggle(frame)
 	end
 	return not protected
 end
+Motion.MayMove = MayToggle
 
 function Motion.FadeIn(frame, duration, alpha)
 	alpha = alpha or 1

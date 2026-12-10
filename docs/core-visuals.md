@@ -285,6 +285,7 @@ The regression matrix measures the Lua values before the renderer rounds anythin
 | `Level()`, `SetLevel(level) -> ok` | `"full"`, `"reduced"` or `"off"`; anything else is refused. `"off"` finishes every running tween. |
 | `ReducedMotion() -> boolean` | True at `"reduced"` and `"off"`. Widgets check it to skip movement: the panel rise and overshoot, the scroll bounce, the cast sheen and the proc pulse. |
 | `SetReducedMotion(on) -> ok` | `SetLevel("off")` or `SetLevel("full")`, for callers that only switch motion on and off. |
+| `MayMove(frame) -> boolean` | False for a protected frame in combat; a secret `IsProtected` counts as protected. The fades show and hide only when it is true. `Widgets.MayMove` is the same function. |
 
 At `"reduced"` tweens still play, so fades, hover transitions and eased scrolling stay; only movement stops.
 

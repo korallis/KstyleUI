@@ -2099,16 +2099,7 @@ function Widgets.PressOffset(widget)
 	return Widgets.Snap(widget, Tokens.Size("pressOffset") * (widget.pressT or 0))
 end
 
-function Widgets.MayMove(frame)
-	if not InCombatLockdown() then
-		return true
-	end
-	local protected = frame:IsProtected()
-	if IsSecret(protected) then
-		return false
-	end
-	return not protected
-end
+Widgets.MayMove = ns.Motion.MayMove
 
 local anchors = {}
 local function Open(object)

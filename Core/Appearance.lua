@@ -67,13 +67,13 @@ local PALETTE = { "classColors", "powerColors", "paletteDarken" }
 
 local Log = ns.Logger(SECTION)
 
+local function Boolean(v)
+	if type(v) == "boolean" then return v end
+end
+
 local CLEAN = {
-	auraEndings = function(v)
-		if type(v) == "boolean" then return v end
-	end,
-	calmLists = function(v)
-		if type(v) == "boolean" then return v end
-	end,
+	auraEndings = Boolean,
+	calmLists = Boolean,
 	typeSet = function(v)
 		if Tokens.IsFontSet(v) then
 			return v
@@ -104,16 +104,8 @@ local CLEAN = {
 			return math.min(Scale.MAX_USER_SCALE, math.max(Scale.MIN_USER_SCALE, v))
 		end
 	end,
-	uiScaleAuto = function(v)
-		if type(v) == "boolean" then
-			return v
-		end
-	end,
-	uiScaleGame = function(v)
-		if type(v) == "boolean" then
-			return v
-		end
-	end,
+	uiScaleAuto = Boolean,
+	uiScaleGame = Boolean,
 	motion = function(v)
 		if MOTION_LEVELS[v] then
 			return v
@@ -135,9 +127,7 @@ end
 
 local READABILITY = { readableBars = true, worldText = true, chatTabs = true, barColors = true, litBars = true, snapEdges = true, textFloor = true, sectionHeadings = true, oneVoice = true, softBacking = true }
 for key in pairs(READABILITY) do
-	CLEAN[key] = function(value)
-		if type(value) == "boolean" then return value end
-	end
+	CLEAN[key] = Boolean
 end
 
 local readability = {}
