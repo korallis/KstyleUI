@@ -19,9 +19,7 @@ local MIDDLE_DOT = " \194\183 "
 local RESERVED = "\n "
 local LEVEL_FORMAT = "Item level %d"
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local IsSecret = KstyleUI.IsSecret
 
 local function IsNumber(v)
 	return not IsSecret(v) and type(v) == "number" and v == v

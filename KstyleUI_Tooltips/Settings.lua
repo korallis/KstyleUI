@@ -391,9 +391,7 @@ function Settings.Schema()
 	return Settings.schema
 end
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local IsSecret = K.IsSecret
 
 local paths = {}
 
@@ -484,14 +482,4 @@ function Settings.Accent()
 	return K.Theme.Accent()
 end
 
-function Settings.Log(message)
-	K.DevTest.Log(MODULE, message)
-end
-
-local once = {}
-function Settings.LogOnce(id, message)
-	if not once[id] then
-		once[id] = true
-		Settings.Log(message)
-	end
-end
+Settings.Log, Settings.LogOnce = K.Logger(MODULE)

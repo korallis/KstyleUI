@@ -583,7 +583,7 @@ end
 -- PlateCasts(env, K, ns, class) readies the player's interrupt for the scene's class and stands in for the target
 -- sigil's cast settings, so the plates read them as they would beside KstyleUI_UnitFrames.
 function Hud.PlateCasts(env, K, ns, class)
-	for _, id in ipairs(ns.Logic.INTERRUPTS[class] or {}) do
+	for _, id in ipairs(ns.Interrupt.INTERRUPTS[class] or {}) do
 		env._known[id] = true
 	end
 	env._playerClass = class

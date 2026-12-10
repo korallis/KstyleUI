@@ -21,29 +21,23 @@ local function Secret()
 end
 Auras.Secret = Secret
 
+local function InstanceID(ok, aura)
+	if not ok or issecretvalue(aura) or type(aura) ~= "table" then
+		return nil
+	end
+	local id = aura.auraInstanceID
+	if issecretvalue(id) or type(id) ~= "number" then
+		return nil
+	end
+	return id
+end
+
 local function PlayerAura(spell)
 	local api = C_UnitAuras
 	if not (spell and api and api.GetPlayerAuraBySpellID) then
 		return nil
 	end
-	local ok, aura = pcall(api.GetPlayerAuraBySpellID, spell)
-	if not ok then
-		return nil
-	end
-	if issecretvalue(aura) then
-		return nil
-	end
-	if type(aura) ~= "table" then
-		return nil
-	end
-	local id = aura.auraInstanceID
-	if issecretvalue(id) then
-		return nil
-	end
-	if type(id) == "number" then
-		return id
-	end
-	return nil
+	return InstanceID(pcall(api.GetPlayerAuraBySpellID, spell))
 end
 
 local function TargetAura(spell)
@@ -55,24 +49,7 @@ local function TargetAura(spell)
 	if not okName or ns.IsSecret(name) or type(name) ~= "string" then
 		return nil
 	end
-	local ok, aura = pcall(api.GetAuraDataBySpellName, "target", name, HARMFUL)
-	if not ok then
-		return nil
-	end
-	if issecretvalue(aura) then
-		return nil
-	end
-	if type(aura) ~= "table" then
-		return nil
-	end
-	local id = aura.auraInstanceID
-	if issecretvalue(id) then
-		return nil
-	end
-	if type(id) == "number" then
-		return id
-	end
-	return nil
+	return InstanceID(pcall(api.GetAuraDataBySpellName, "target", name, HARMFUL))
 end
 
 local function Search(entry, find)

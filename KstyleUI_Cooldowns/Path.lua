@@ -7,7 +7,6 @@ ns.Path = Path
 local AURA_GROUPS = { buffs = true, bars = true }
 
 local state = {}
-local reasons = {}
 
 function Path.Probe()
 	local ok, why = ns.Data.Available()
@@ -42,7 +41,7 @@ function Path.AurasCanTurnSecret()
 end
 
 local function Set(group, path, why)
-	state[group], reasons[group] = path, why
+	state[group] = path
 	if path == "mirror" then
 		ns.Log(group .. ": mirror path, KstyleUI frames driven by duration objects")
 	elseif path == "reskin" then
@@ -104,10 +103,6 @@ function Path.Get(group)
 	return state[group]
 end
 
-function Path.Reason(group)
-	return reasons[group]
-end
-
 function Path.Fail(group, why)
 	if state[group] ~= "mirror" then
 		return false
@@ -119,6 +114,6 @@ end
 
 function Path.Reset()
 	for group in pairs(state) do
-		state[group], reasons[group] = nil, nil
+		state[group] = nil
 	end
 end

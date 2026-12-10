@@ -19,32 +19,32 @@ local PUMMEL, PUMMEL_2, SHIELD_BASH = 6552, 6554, 72
 
 do
 	local env, _, ns = N.New({ enable = false })
-	local Logic = ns.Logic
+	local Interrupt = ns.Interrupt
 	local function known(list)
 		return function(id)
 			return list[id] == true
 		end
 	end
-	assert(Logic.InterruptSpell("WARRIOR", known({ [PUMMEL] = true })) == PUMMEL, "a warrior who knows Pummel interrupts with it")
-	assert(Logic.InterruptSpell("WARRIOR", known({ [PUMMEL] = true, [PUMMEL_2] = true })) == PUMMEL_2, "the highest rank known comes first")
-	assert(Logic.InterruptSpell("WARRIOR", known({ [SHIELD_BASH] = true })) == SHIELD_BASH, "Shield Bash when Pummel is not known")
-	assert(Logic.InterruptSpell("WARRIOR", known({})) == nil, "no interrupt known yet")
-	assert(Logic.InterruptSpell("HUNTER", known({ [PUMMEL] = true })) == nil, "a hunter has no interrupt on Forever")
-	assert(Logic.InterruptSpell(nil, known({ [PUMMEL] = true })) == nil, "no class, no interrupt")
-	for class, list in pairs(Logic.INTERRUPTS) do
+	assert(Interrupt.Spell("WARRIOR", known({ [PUMMEL] = true })) == PUMMEL, "a warrior who knows Pummel interrupts with it")
+	assert(Interrupt.Spell("WARRIOR", known({ [PUMMEL] = true, [PUMMEL_2] = true })) == PUMMEL_2, "the highest rank known comes first")
+	assert(Interrupt.Spell("WARRIOR", known({ [SHIELD_BASH] = true })) == SHIELD_BASH, "Shield Bash when Pummel is not known")
+	assert(Interrupt.Spell("WARRIOR", known({})) == nil, "no interrupt known yet")
+	assert(Interrupt.Spell("HUNTER", known({ [PUMMEL] = true })) == nil, "a hunter has no interrupt on Forever")
+	assert(Interrupt.Spell(nil, known({ [PUMMEL] = true })) == nil, "no class, no interrupt")
+	for class, list in pairs(Interrupt.INTERRUPTS) do
 		assert(type(class) == "string" and #list > 0, "every class in the table lists spell IDs")
 		for _, id in ipairs(list) do
 			assert(type(id) == "number" and id == math.floor(id) and id > 0, class .. " lists whole spell IDs")
 		end
 	end
 
-	assert(Logic.InterruptReady({ isActive = false, isOnGCD = false }) == true, "no cooldown running: ready")
-	assert(Logic.InterruptReady({ isActive = true, isOnGCD = false }) == false, "a cooldown running: not ready")
-	assert(Logic.InterruptReady({ isActive = true, isOnGCD = true }, true) == true, "the global cooldown alone does not count in SPELL_UPDATE_COOLDOWN")
-	assert(Logic.InterruptReady({ isActive = true, isOnGCD = true }) == false, "outside the cooldown event an active cooldown is not assumed to be only GCD")
-	assert(Logic.InterruptReady({ isActive = env.Secret(true), isOnGCD = false }) == nil, "a secret state decides nothing")
-	assert(Logic.InterruptReady(nil) == nil, "no cooldown info decides nothing")
-	assert(Logic.InterruptReady(env.Secret({ isActive = true })) == nil, "a secret table decides nothing")
+	assert(Interrupt.Ready({ isActive = false, isOnGCD = false }) == true, "no cooldown running: ready")
+	assert(Interrupt.Ready({ isActive = true, isOnGCD = false }) == false, "a cooldown running: not ready")
+	assert(Interrupt.Ready({ isActive = true, isOnGCD = true }, true) == true, "the global cooldown alone does not count in SPELL_UPDATE_COOLDOWN")
+	assert(Interrupt.Ready({ isActive = true, isOnGCD = true }) == false, "outside the cooldown event an active cooldown is not assumed to be only GCD")
+	assert(Interrupt.Ready({ isActive = env.Secret(true), isOnGCD = false }) == nil, "a secret state decides nothing")
+	assert(Interrupt.Ready(nil) == nil, "no cooldown info decides nothing")
+	assert(Interrupt.Ready(env.Secret({ isActive = true })) == nil, "a secret table decides nothing")
 end
 
 -- A warrior's plates: the bar turns the wait colour while Pummel recharges -------------------------------

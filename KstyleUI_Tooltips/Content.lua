@@ -11,10 +11,6 @@ ns.Content = Content
 local registered = false
 local kinds = {}
 
-local function Readable(data)
-	return type(data) == "table" and not Logic.IsSecret(data)
-end
-
 local function Call(api, name, ...)
 	local fn = api and api[name]
 	if type(fn) ~= "function" then
@@ -111,7 +107,7 @@ local function Decorate(tooltip, data)
 		Style.Soften(tooltip)
 	end
 	local kind
-	if Readable(data) and Logic.IsNumber(data.type) then
+	if type(data) == "table" and not Logic.IsSecret(data) and Logic.IsNumber(data.type) then
 		kind = kinds[data.type]
 	end
 	Style.SetTitleRole(tooltip, (kind == Spell or kind == Units.Decorate) and "names" or nil)

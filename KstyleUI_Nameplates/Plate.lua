@@ -89,18 +89,7 @@ local function OnTagEvent(plate, event)
 	plate:UpdateTags(TAG_EVENTS[event])
 end
 
-local fallbackLogged = {}
-
-local function Log(message)
-	K.DevTest.Log(Settings.MODULE, message)
-end
-
-local function LogOnce(key, message)
-	if not fallbackLogged[key] then
-		fallbackLogged[key] = true
-		Log(message)
-	end
-end
+local _, LogOnce = K.Logger(Settings.MODULE)
 ns.LogOnce = LogOnce
 
 local function StyleFont(text, size, outline, role, ownFont)
@@ -1309,8 +1298,6 @@ function Plate:UpdateLevel()
 		self:SetRimWeight(1)
 	end
 end
-
-Plate.UpdateMarker = Plate.UpdateLevel
 
 function Plate.MarkersHidden()
 	return ns.state.inInstance and not Settings.Get("markers.instances")

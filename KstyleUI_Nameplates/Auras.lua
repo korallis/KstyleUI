@@ -1058,5 +1058,3 @@ function Component.Clear(plate)
 	Bind(plate, "none")
 	if plate.kinds then RefreshKinds(plate) end
 end
-
-Auras.AurasSecret = AurasSecret
