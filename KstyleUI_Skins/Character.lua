@@ -474,10 +474,7 @@ end
 local defaults = Parts.QualityDefaults()
 defaults.itemLevels = true
 local settingRows = Parts.QualityRows(L["Colours each equipment slot's border by its item's quality."], L["The lowest item quality that colours a slot border."])
-settingRows[#settingRows + 1] = {
-	type = "toggle", key = "itemLevels", label = L["Item levels"],
-	help = L["Shows each piece of gear's item level on your equipment and on players you inspect."],
-}
+settingRows[#settingRows + 1] = { type = "toggle", key = "itemLevels", label = L["Item levels"], help = L["Shows each piece of gear's item level on your equipment and on players you inspect."] }
 
 Skins.Add({
 	key = KEY,
