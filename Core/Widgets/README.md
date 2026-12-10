@@ -30,7 +30,7 @@ The roadmap's [Core public API](../../docs/superpowers/plans/2026-11-07-kstyleui
 | `Slider.lua` | The slider, its value readout, step snapping and clamping ([Slider](#slider)) |
 | `EditBox.lua` | The text field ([EditBox](#editbox)) |
 | `ColorSwatch.lua` | A colour tile that opens Blizzard's colour picker ([ColorSwatch](#colorswatch)) |
-| `ScrollList.lua` | The virtualised list with recycled rows ([ScrollList](#scrolllist)) |
+| `ScrollList.lua` | The virtualised list with recycled rows ([ScrollList](#scrolllist)), and the slim scroll bar it shares with the text area |
 | `TextArea.lua` | The multi-line text field ([TextArea](#textarea)) |
 | `Dropdown.lua` | The dropdown and the one shared menu that lists its options ([Dropdown](#dropdown)) |
 | `MediaPicker.lua` | Font and texture pickers listing KstyleUI's own media, then LibSharedMedia's when it is loaded ([FontPicker and TexturePicker](#fontpicker-and-texturepicker)) |
@@ -399,6 +399,8 @@ The default row is a button with a `body` label that shows `item.label`, or the 
 Rows sit at whole-pixel offsets in a view that clips them. A 3-unit scroll bar shows while the content overflows: its thumb is `text` at 35% and turns `accent` under the mouse. Dragging the thumb keeps the grabbed point under the pointer; pressing the bar elsewhere centres the thumb there. When the list grows taller, the offset clamps to the new range. A change of width lays every row out again; a change of height only fills the rows that come into view. The wheel works anywhere over the list.
 
 Fields: `view`, `rows` (each with `index` and `list`), `bar`, `track`, `thumb`, `items`.
+
+`Widgets.SlimBar` is that scroll bar, one owner for the list and `TextArea`. `New(owner)` makes `owner.bar` (its `owner` field points back), `owner.track` and `owner.thumb` with the drag and hover scripts. `Place(owner, inset, top, bottom)` sets the 3-unit bar 2 units plus `inset` in from the owner's right edge, with `top` and `bottom` as its vertical offsets, and `Space(owner)` is the 7 units the owner leaves it. `Paint(owner, view, range, content)` shows the bar while `range` is above 0 and sizes and places the thumb. `ScrollTo` and `GetOffset` are the methods both widgets share, and `Plain(v, fallback)` gives `fallback` for a secret, a NaN or a value that is not a number, so the drag never compares a secret.
 
 ## TextArea
 
