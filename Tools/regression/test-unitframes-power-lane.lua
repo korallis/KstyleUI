@@ -12,7 +12,9 @@ for _, style in ipairs({ "frames", "medallions" }) do
 		assert(g.healthSub == nil, "the in-card power number replaces the secondary health percentage")
 		assert(g.name.x + g.name.w <= g.powerText.x, "the name and power number have separate room")
 	else
-		assert(g.powerReserve == nil and g.powerText.y == g.power.y and g.powerText.h == g.power.h, "Frames uses the existing power bar without moving its layout")
+		local _, size = view.powerText:GetFont()
+		assert(g.powerReserve == nil and near(g.powerText.y + g.powerText.h / 2, g.power.y + g.power.h / 2) and g.powerText.h >= size,
+			"Frames writes the number on the existing power bar without moving its layout, centred on it in a box as tall as its font")
 		assert(view.powerFillClip:IsShown(), "Frames must keep its fill-clipped ink visible")
 	end
 	assert(view.powerText:GetJustifyH() == "RIGHT", "the number is right-aligned")
@@ -38,6 +40,15 @@ for _, style in ipairs({ "frames", "medallions" }) do
 	env.UnitPowerType = function() return env.Secret(0), env.Secret("MANA") end
 	env.FireEvent("UNIT_POWER_UPDATE", "player")
 	assert(U.Shown(env, view.powerText) == "37", "a secret power type takes the current-value fallback")
+	local fetched, checked, isSecret = env.Secret(0), false, env.issecretvalue
+	env.UnitPowerType = function() return fetched, env.Secret("MANA") end
+	env.issecretvalue = function(value)
+		checked = checked or rawequal(value, fetched)
+		return isSecret(value)
+	end
+	ns.Format.Power(view.powerText, "player", "auto", nil)
+	env.issecretvalue = isSecret
+	assert(checked and U.Shown(env, view.powerText) == "37", "a power type Format fetches itself is checked for a secret before it is compared")
 	env.UnitPowerType = powerType
 	ns.Format.Power(view.powerText, "player", "auto", env.Secret(3))
 	assert(U.Shown(env, view.powerText) == "37", "a supplied secret power type is not compared")

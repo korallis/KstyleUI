@@ -134,16 +134,16 @@ local function Paint(view, kind)
 	local r, g, b = SampleColor(s, sample, s.healthColor, s.healthCustom)
 	ns.Unit.SetColor(view.health, r, g, b, s.healthAlpha)
 	Style.HealthTint(view, r, g, b)
-	local split = view.geometry and view.geometry.healthSub
+	local geometry = view.geometry or {}
 	if view.form == "plate" then
-		Format.Sample(view.healthText, split and Format.Main(s.healthText) or s.healthText, sample.health, sample.healthMax, s.healthDecimal)
-		Format.SampleDetail(view.healthSub, split and s.healthText or "none", sample.health, sample.healthMax)
+		Format.Sample(view.healthText, geometry.healthMain and Format.Main(s.healthText) or s.healthText, sample.health, sample.healthMax, s.healthDecimal)
+		Format.SampleDetail(view.healthSub, geometry.healthSub and s.healthText or "none", sample.health, sample.healthMax)
 	end
 	view.power:SetBarRange(0, sample.powerMax)
 	view.power:SetValue(sample.power)
 	Style.PowerFill(view, SampleColor(s, sample, s.powerColor, s.powerCustom))
 	Style.PowerText(view, SampleColor(s, sample, "power"))
-	Format.Sample(view.powerText, s.powerText, sample.power, sample.powerMax, nil, not s.powerPercentSign)
+	Format.Sample(view.powerText, s.powerText, sample.power, sample.powerMax, nil, not s.powerPercentSign or view.geometry and view.geometry.powerBare)
 	if s.healPrediction then
 		view.incoming:SetBarRange(0, sample.healthMax)
 		view.incoming:SetValue(sample.healthMax * INCOMING_SHARE)

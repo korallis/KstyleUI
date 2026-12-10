@@ -457,9 +457,9 @@ function Unit.Health(view, unit, instant)
 		view.healthSub:SetText("")
 	elseif form ~= "plate" then
 		LumenHealth(view, unit, form, format)
-	elseif view.geometry and view.geometry.healthSub then
+	elseif view.geometry and view.geometry.healthMain then
 		Format.Health(view.healthText, unit, Format.Main(format), view.s.healthDecimal)
-		Format.HealthDetail(view.healthSub, unit, format)
+		Format.HealthDetail(view.healthSub, unit, view.geometry.healthSub and format or "none")
 	else
 		Format.Health(view.healthText, unit, format, view.s.healthDecimal)
 	end
@@ -469,6 +469,19 @@ function Unit.Health(view, unit, instant)
 		if form == "line" then ns.Line.Health(view, unit) end
 	end
 	Unit.Prediction(view, unit)
+end
+
+local function Bare(view)
+	local g = view.geometry
+	if not g then return false end
+	if g.markedLanes and view.markerCut then return g.markedBare == true end
+	return g.powerBare == true
+end
+
+function Unit.PowerSign(view)
+	if view.shownBare ~= nil and Bare(view) ~= view.shownBare and view.unit and UnitExists(view.unit) then
+		Unit.Power(view, view.unit, true)
+	end
 end
 
 function Unit.Power(view, unit, instant)
@@ -495,7 +508,9 @@ function Unit.Power(view, unit, instant)
 	end
 	bar:SetBarRange(0, max)
 	SetValue(bar, UnitPower(unit, shown), instant)
-	Format.Power(view.powerText, unit, view.s.powerText, shown, not view.s.powerPercentSign)
+	local bare = Bare(view)
+	view.shownBare = bare
+	Format.Power(view.powerText, unit, view.s.powerText, shown, not view.s.powerPercentSign or bare)
 end
 
 local function CostOf(spellID, powerType)
@@ -664,7 +679,18 @@ local function BoundName(view, bound)
 	end
 end
 
-local function SetName(view, name)
+function Unit.NameMoved(view)
+	local laid = view.nameLaid
+	if not laid then return false end
+	local _, size = view.name:GetFont()
+	return type(size) == "number" and math.abs(size - laid) > 1e-6
+end
+
+local function Settle(view)
+	if not view.laying and view.uf and Unit.NameMoved(view) then ns.Frames.Relayout(view.uf) end
+end
+
+local function Fit(view, name)
 	local text = view.name
 	local path, full, flags = ns.Settings.Font(view.kind, "name")
 	ns.Slab.Caption(view)
@@ -721,6 +747,21 @@ local function SetName(view, name)
 		end
 	end
 	BoundName(view, not (Number(width) and Number(room) and width <= room))
+end
+
+local function SetName(view, name)
+	Fit(view, name)
+	Settle(view)
+end
+
+function Unit.Rebound(view)
+	local g, text = view.geometry, view.name
+	if not view.plainName then
+		BoundName(view, true)
+		return
+	end
+	local width = text.GetUnboundedStringWidth and text:GetUnboundedStringWidth()
+	if g and g.nameRoom and Number(width) then BoundName(view, width > g.nameRoom) end
 end
 
 function Unit.Refit(view)

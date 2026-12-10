@@ -126,6 +126,16 @@ function Indicators.Fit(view)
 	if on ~= view.markerCut then
 		view.markerCut = on
 		ns.Style.PlaceName(view, on and lane or g.name)
+		if g.markedLanes then
+			if on then
+				ns.Style.PlaceHealth(view, g.markedHealth)
+				ns.Style.PlacePower(view, g.markedPower)
+			else
+				ns.Style.PlaceHealth(view, g.healthText)
+				ns.Style.PlacePower(view, g.powerText)
+			end
+			ns.Unit.PowerSign(view)
+		end
 		ns.Unit.Refit(view)
 	end
 	if not (on and g.markerCentred) then

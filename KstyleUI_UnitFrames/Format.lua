@@ -16,6 +16,13 @@ local BOTH = { [0] = "%s / %s  %.0f%%", [true] = "%s / %s  %.1f%%", [2] = "%s / 
 local MAX = "/ %s"
 
 local VALUE_EM = { current = 0.9, currentMax = 1.8, both = 1.8 }
+local FIT_EM = { auto = 2.8, percent = 2.8 }
+local BARE_EM = { auto = 1.8, percent = 1.8 }
+
+function Format.FitWidth(format, size, bare)
+	local em = (bare and BARE_EM or FIT_EM)[format]
+	return em and ceil(em * size) or Format.ColumnWidth(format, size)
+end
 
 function Format.ColumnWidth(format, size, decimal, values)
 	local em = COLUMN[format] or 0
@@ -24,6 +31,37 @@ function Format.ColumnWidth(format, size, decimal, values)
 	end
 	if values then em = em + (VALUE_EM[format] or 0) end
 	return ceil(em * size)
+end
+
+local function Values(digit, lead)
+	return { lead .. digit .. digit, lead .. "." .. digit .. "K", "1" .. digit .. "." .. digit .. "K" }
+end
+
+function Format.Widest(format, digit, lead)
+	digit, lead = digit or "8", lead or "8"
+	local percents = { PERCENT.bare:format(100), lead .. digit }
+	local signed, bare = {}, {}
+	local function Add(text, sign)
+		signed[#signed + 1], bare[#bare + 1] = text .. (sign or ""), text
+	end
+	if format == "auto" or format == "percent" then
+		for _, percent in ipairs(percents) do Add(percent, "%") end
+		if format == "auto" then Add("1" .. digit .. digit) end
+	elseif format == "current" then
+		for _, value in ipairs(Values(digit, lead)) do Add(value) end
+	elseif format == "currentMax" or format == "both" then
+		for _, value in ipairs(Values(digit, lead)) do
+			local pair = CURRENT_MAX:format(value, value)
+			if format == "currentMax" then
+				Add(pair)
+			else
+				for _, percent in ipairs(percents) do Add(pair .. "  " .. percent, "%") end
+			end
+		end
+	else
+		return nil
+	end
+	return signed, bare
 end
 
 local curve
@@ -268,8 +306,9 @@ end
 function Format.PowerMode(unit, format, powerType)
 	if format == "legacy" then return "none" end
 	if format ~= "auto" then return format end
-	if issecretvalue and issecretvalue(powerType) then return "current" end
+	if K.Widgets.IsSecret(powerType) then return "current" end
 	if powerType == nil and UnitPowerType then powerType = UnitPowerType(unit) end
+	if K.Widgets.IsSecret(powerType) then return "current" end
 	return powerType == 0 and "percent" or "current"
 end
 

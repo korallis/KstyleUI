@@ -37,7 +37,7 @@ assert(Format.ColumnWidth("percent", 22) > pct, "a bigger font takes more room")
 local function mid(r)
 	return r.y + r.h / 2
 end
-local g = Geometry.Frame(base({ healthText = "both" }), 266, 46, 1)
+local g = Geometry.Frame(base({ healthText = "both", powerText = "percent" }), 266, 46, 1)
 assert(not g.compact, "46 units tall is a full frame")
 assert(near(g.portrait.x, 0) and near(g.portrait.y, 0) and near(g.portrait.w, 46) and near(g.portrait.h, 46), "the portrait is the frame's height, at the left")
 assert(near(g.panel.x, 46) and near(g.panel.x + g.panel.w, 266) and near(g.panel.h, 46), "the bars' column starts at the portrait's edge, with no gap, and fills the rest of the frame")
@@ -71,6 +71,25 @@ assert(near(g.healthSub.x + g.healthSub.w, g.healthText.x + g.healthText.w), "cu
 assert(g.powerText and near(mid(g.powerText), mid(g.healthSub)), "the power text shares the row under the track")
 assert(near(g.powerText.x, g.power.x + g.power.w + 4), "the power text starts after the power bar")
 assert(g.powerText.x + g.powerText.w <= g.healthSub.x + 1e-6, "the power text stops before current and max")
+-- Current and max as the power text needs 77 units at the 11-unit text floor a 9-unit font draws at, more than the
+-- row's half (60.5): it takes the room beside the bar on its own, the current/max leaves the row and the track reads
+-- its percentage. Codex's review r2 of PR #1163: every number format goes through the one placer by its widest text.
+local moved = Geometry.Frame(base({ healthText = "both" }), 266, 46, 1)
+assert(moved.powerText.w >= Format.ColumnWidth("currentMax", 11) and moved.healthSub == nil and moved.healthMain,
+	"current and max as the power text take the row beside the bar whole, and the current/max leaves the row")
+
+-- A compact plate keeps its name and health text where the number across the bar's row keeps its glyphs clear of
+-- theirs, and gives the number the column at the bar's end where it would not: there the health text gives way, then
+-- the name. Codex's review r2 of PR #1163; test-unitframes-focus-power-glyphs walks the focus.
+local kept = Geometry.Frame(base({ healthText = "both" }), 120, 30, 1)
+assert(kept.compact and near(kept.powerText.x, kept.power.x) and near(kept.powerText.w, kept.power.w)
+	and kept.healthText.w > 0 and kept.name.w > 0, "Current and max across a compact plate's bar keeps the name and health text above it")
+local close = base({ healthText = "both", powerText = "current",
+	fonts = { name = { size = 11 }, health = { size = 11 }, power = { size = 16 }, level = { size = 9 } } })
+local column = Geometry.Frame(close, 120, 30, 1)
+assert(column.compact and column.powerText.w < column.power.w and column.healthText == nil
+	and column.name.x + column.name.w <= column.powerText.x,
+	"a 16-unit Current too close to the name and health text takes the column at the bar's end, the health text giving way, then the name")
 assert(g.badge and g.badge.w >= 14, "the level badge is at least 14 units")
 local P = g.portrait.w
 assert(near(g.badge.w, math.ceil(0.36 * P)) and near(g.badge.h, g.badge.w), "the octagon badge is 36% of the portrait, as the design file draws it")
@@ -230,6 +249,9 @@ local function apart(a, sa, b, sb)
 	local b1, b2 = glyphs(b, sb)
 	return a2 <= b1 + 1e-6 or b2 <= a1 + 1e-6
 end
+-- The layout keeps a number's centre this far inside the frame's top and bottom edges (Geometry's SNAP_SLACK at one
+-- unit a pixel): snapping the box's top and height may otherwise move a centre on an edge outside it.
+local EDGE_SLACK = 1.5
 local FONT_SETS = { { 11, 12, 9 }, { 11, 16, 9 }, { 12, 14, 10 }, { 14, 20, 12 }, { 9, 9, 8 }, { 16, 24, 14 } }
 for _, sizes in ipairs(FONT_SETS) do
 	local nameSize, healthSize, powerSize = sizes[1], sizes[2], sizes[3]
@@ -243,7 +265,7 @@ for _, sizes in ipairs(FONT_SETS) do
 			assert(apart(f.healthText, healthSize, f.healthSub, healthSize * Geometry.DETAIL_SHARE), where .. "the percentage and current and max never overlap")
 		end
 		if f.powerText then
-			assert(f.healthSub or s.healthText ~= "both", where .. "the power text shows only with the row under the track")
+			assert(f.healthMain or s.healthText ~= "both", where .. "the power text shows only with the row under the track, the current/max beside it or the track reading its own percentage")
 			assert(apart(f.healthText, healthSize, f.powerText, powerSize), where .. "the health and power texts never overlap")
 		end
 		if f.name then
@@ -253,6 +275,64 @@ for _, sizes in ipairs(FONT_SETS) do
 end
 local short = Geometry.Frame(base({ healthText = "both", powerHeight = 3, fonts = { name = { size = 11 }, health = { size = 12 }, power = { size = 9 }, level = { size = 9 } } }), 266, 36, 1)
 assert(short.name and short.healthSub == nil and short.powerText == nil, "at 36 units the defaults keep the name and drop the row under the track")
+
+-- The power number rides its bar on every form at every height from 14 to 160 units, with the power bar under the
+-- health bar or above it: a number written on its bar has its centre on the bar, and on a frame that draws its glass
+-- (a plate) its box stays inside the glass, as the strict render's guard requires. A box kept inside a glass the row
+-- and vitals forms never draw once slid off its pill onto the health text, and a box built before the bars swapped
+-- was left behind. Each style's focus settings give every Lumen form the fields it reads.
+local function copy(t)
+	local out = {}
+	for k, v in pairs(t) do
+		out[k] = type(v) == "table" and copy(v) or v
+	end
+	return out
+end
+local riding, held = {}, 0
+for _, frames in ipairs({ false, true }) do
+	local styleEnv, styleK, styleNs = U.New({ frames = frames })
+	styleK.Options.Write("UnitFrames", "focus.power", true)
+	styleEnv.RunTimers()
+	local focus = styleNs.Frames.Get("focus").views[1].s
+	for _, form in ipairs({ "plate", "vitals", "sigil", "card", "row", "column", "bar", "slab" }) do
+		for _, above in ipairs({ false, true }) do
+			local s = copy(focus)
+			s.form, s.powerAbove, s.powerText = form, above, "auto"
+			for height = 14, 160 do
+				local f = styleNs.Geometry.Frame(copy(s), 200, height, 1)
+				local box, bar, frameGlass = f.powerText, f.power, f.glass
+				local where = (frames and "Frames " or "Medallions ") .. form .. (above and ", power above health" or "") .. " at " .. height .. " units: "
+				if box and bar and form ~= "slab" and box.x < bar.x + bar.w then
+					riding[form] = true
+					local centre = mid(box)
+					local function Meets(at)
+						for key, element in pairs({ name = "name", healthText = "health", healthSub = "health", levelText = "level", caption = "level" }) do
+							local r = f[key]
+							local reach = 0.35 * (s.fonts.power.size + s.fonts[element].size)
+							if r and r.w > 0 and r.h > 0 and r.x < box.x + box.w and box.x < r.x + r.w and math.abs(at - mid(r)) < reach - 1e-6 then return key end
+						end
+						return false
+					end
+					local onBar = centre >= bar.y - 1e-6 and centre <= bar.y + bar.h + 1e-6
+					local atEdge = bar.y + bar.h < EDGE_SLACK or bar.y > height - EDGE_SLACK
+					local safe = centre >= EDGE_SLACK - 1e-6 and centre <= height - EDGE_SLACK + 1e-6
+					assert(onBar or Meets(mid(bar)) or atEdge and safe, where .. "the number's centre " .. centre .. " lies on its bar, " .. bar.y .. " to " .. bar.y + bar.h
+						.. ", unless it would meet a text there or the whole bar lies within the pixel grid's allowance of the frame's edge, and then the centre lies that allowance inside")
+					assert(not Meets(centre), where .. "the number's glyphs meet the " .. tostring(Meets(centre)))
+					if f.chrome and bar.y >= frameGlass.y and bar.y + bar.h <= frameGlass.y + frameGlass.h then
+						held = held + 1
+						assert(box.y >= frameGlass.y - 1e-6 and box.y + box.h <= frameGlass.y + frameGlass.h + 1e-6, where .. "the number's box "
+							.. box.y .. " to " .. box.y + box.h .. " stays inside the glass " .. frameGlass.y .. " to " .. frameGlass.y + frameGlass.h)
+					end
+				end
+			end
+		end
+	end
+end
+for _, form in ipairs({ "plate", "vitals", "card", "row", "column" }) do
+	assert(riding[form], "the sweep met a number on its bar on the " .. form)
+end
+assert(held > 0, "the sweep met numbers inside a drawn glass")
 
 -- A frame never gets a negative size, even far below the minimum.
 local tiny = Geometry.Frame(base(), 10, 4, 1)

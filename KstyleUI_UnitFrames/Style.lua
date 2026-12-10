@@ -180,6 +180,8 @@ function Style.New(parent, kind)
 	for _, key in ipairs(TEXT_KEYS) do
 		view[key] = NewText(top, key)
 	end
+	view.numberRuler = NewText(top, "powerText")
+	view.numberRuler:Hide()
 	local clip = CreateFrame("Frame", nil, top)
 	clip:SetFrameLevel(top:GetFrameLevel() + 1)
 	clip:SetClipsChildren(true)
@@ -292,7 +294,7 @@ local function PlaceBar(view, bar, rect)
 end
 
 local function PlaceText(view, text, rect)
-	if not rect then
+	if not rect or Snap(view, rect.w) <= 0 then
 		text:Hide()
 		return
 	end
@@ -722,6 +724,14 @@ function Style.Baseline(view)
 	ValuePoints(view, g)
 end
 
+function Style.PlaceHealth(view, rect)
+	PlaceText(view, view.healthText, rect)
+end
+
+function Style.PlacePower(view, rect)
+	PlaceText(view, view.powerText, rect)
+end
+
 function Style.PlaceName(view, rect)
 	local g = view.geometry
 	if (g.form == "vitals" or g.form == "column") and g.nameAuto then
@@ -804,6 +814,77 @@ end
 
 local NO_LINE = { Leave = function() return false end, Layout = function() end, Settle = function() end }
 
+local function RulerWidth(ruler, text)
+	ruler:SetText(text)
+	return Widgets.TextWidth(ruler)
+end
+
+local function WidestDigits(ruler)
+	local digit, lead, digitW, leadW = nil, nil, -1, -1
+	for d = 0, 9 do
+		local w = RulerWidth(ruler, tostring(d))
+		if not w then return nil end
+		if w > digitW then digit, digitW = tostring(d), w end
+		if d > 0 and w > leadW then lead, leadW = tostring(d), w end
+	end
+	return digit, lead
+end
+
+local function WidestOf(view, ruler, texts)
+	local most, px = 0, Widgets.Border(view.parent)
+	for _, text in ipairs(texts) do
+		local w = RulerWidth(ruler, text)
+		if not w then return nil end
+		most = math.max(most, w)
+	end
+	return math.ceil(most / px - 1e-6) * px
+end
+
+local function MeasureNumber(view, s)
+	local path, size, flags = view.powerText:GetFont()
+	if not (path and type(size) == "number") then return nil end
+	local ruler = view.numberRuler
+	Widgets.SetFont(ruler, path, size, flags)
+	local digit, lead = WidestDigits(ruler)
+	if not digit then return nil end
+	local signedTexts, bareTexts = ns.Format.Widest(s.powerText, digit, lead)
+	local signed, bare = WidestOf(view, ruler, signedTexts), WidestOf(view, ruler, bareTexts)
+	local first = WidestOf(view, ruler, (ns.Format.Widest("current", digit, lead)))
+	local least = WidestOf(view, ruler, { lead .. "..." })
+	if not (signed and bare and first and least and bare > 0) then return nil end
+	return { size = size, signed = signed, bare = bare, first = first, least = least }
+end
+
+local function MeasureLevel(view, level)
+	local path, size, flags = level:GetFont()
+	if not (path and type(size) == "number") then return nil end
+	local ruler = view.numberRuler
+	Widgets.SetFont(ruler, path, size, flags)
+	local digit, lead = WidestDigits(ruler)
+	return digit and WidestOf(view, ruler, { lead .. digit })
+end
+
+local function DrawnSizes(view, s)
+	local drawn = {}
+	local level = s.form == "slab" and view.slabLevel or view.levelText
+	for element, text in pairs({ name = view.name, health = view.healthText, sub = view.healthSub, level = level, caption = view.caption }) do
+		local _, size = text:GetFont()
+		if type(size) == "number" then drawn[element] = size end
+	end
+	return drawn
+end
+
+local function Measure(view, s)
+	s.textFloor, s.number, s.drawn, s.pixel = nil, nil, nil, nil
+	s.levelWidth = s.form == "slab" and MeasureLevel(view, ns.Slab.LevelText(view)) or nil
+	if s.power and ns.Format.Widest(s.powerText) then
+		s.textFloor = Widgets.FontSize(view.powerText, 0)
+		s.number = MeasureNumber(view, s)
+		s.drawn, s.pixel = DrawnSizes(view, s), Widgets.Border(view.parent)
+	end
+	view.nameLaid = s.drawn and s.drawn.name
+end
+
 function Style.Geometry(kind, s, width, height)
 	local barH, gap, top = 0, 0, false
 	if s.textBar then barH, gap, top = BarRoom(s, height) end
@@ -831,6 +912,7 @@ end
 
 function Style.Layout(view, s, width, height)
 	local Line = ns.Line or NO_LINE
+	Measure(view, s)
 	local g, barRect = Style.Geometry(view.kind, s, width, height)
 	view.barRect = barRect
 	view.geometry = g

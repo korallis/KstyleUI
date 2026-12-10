@@ -346,7 +346,9 @@ do
 	assert(not env2._watched[view.button], "a switched-off frame has no unit watch")
 	K2.Options.Write("UnitFrames", "player.enabled", true)
 	assert(#env2._errors == 0, "enabling a frame later raises no error: " .. tostring(env2._errors[1]))
-	assert(env2._watched[view.button] and U.Shown(env2, view.healthText) == "3.1K / 3.9K  78%", "and it shows its unit at once, on one line at the Medallions size")
+	assert(env2._watched[view.button] and U.Shown(env2, view.healthText) == "78%" and U.Shown(env2, view.healthSub) == "3.1K / 3.9K",
+		"and it shows its unit at once at the Medallions size: the percentage on the track, current and max in the row")
+	assert(view.power:IsVisible() and U.Shown(env2, view.powerText) == "50%", "the row keeps its power bar and number, the name giving up room for them")
 end
 
 -- A player whose class is secret, as under SecretWhenUnitIdentityRestricted: the game's class colour for

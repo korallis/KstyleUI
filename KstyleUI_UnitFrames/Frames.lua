@@ -718,6 +718,36 @@ local function Slots(kind, s, w, h)
 	return { { x = 0, y = 0, w = w, h = h } }
 end
 
+local function CastLane(s, slot, frameH, gap, room)
+	if not (s.castbar and (s.form == "slab" or s.form == "plate")) then return nil end
+	if s.inlineCast then return { gap = slot.h + SLAB_CAST_GAP - frameH, h = SLAB_CAST_H } end
+	if room > 0 then return { gap = gap, h = room } end
+	return nil
+end
+
+local function LayOut(uf, view, slot, frameH, gap, room)
+	local before = view.geometry or {}
+	uf.s.castLane = view.castbar and CastLane(uf.s, slot, frameH, gap, room) or nil
+	local g = Style.Layout(view, uf.s, slot.w, frameH)
+	Reach(view, g, slot.w, slot.h)
+	if ((before.healthSub == nil) ~= (g.healthSub == nil) or before.healthMain ~= g.healthMain or before.compact ~= g.compact) and Active(view) and UnitExists(view.unit) then
+		Unit.HealthColor(view, view.unit)
+		Unit.Health(view, view.unit, true)
+	end
+	if (before.power == nil) ~= (g.power == nil) and Active(view) and UnitExists(view.unit) then
+		Unit.Power(view, view.unit, true)
+	elseif Active(view) then
+		Unit.PowerSign(view)
+	end
+	if (before.medal == nil) ~= (g.medal == nil) and Active(view) and UnitExists(view.unit) then
+		Unit.Portrait(view, view.unit)
+	end
+	if before.nameRoom ~= g.nameRoom and g.nameAuto then
+		Unit.Rebound(view)
+	end
+	return g
+end
+
 function Frames.CastRoom(kind, s, slotH)
 	local gap = CAST_GAP[kind]
 	local castH = gap and (s.form == "plate" or s.form == "slab") and s.castbar and s.castbarHeight or 0
@@ -785,19 +815,10 @@ function Frames.Relayout(uf)
 		K.Widgets.Size(button, slot.w, slot.h)
 		local room, gap = Frames.CastRoom(uf.kind, uf.s, slot.h)
 		local frameH = room > 0 and slot.h - room - gap or slot.h
-		local before = view.geometry or {}
-		local g = Style.Layout(view, uf.s, slot.w, frameH)
-		Reach(view, g, slot.w, slot.h)
-		if ((before.healthSub == nil) ~= (g.healthSub == nil) or before.compact ~= g.compact) and Active(view) and UnitExists(view.unit) then
-			Unit.HealthColor(view, view.unit)
-			Unit.Health(view, view.unit, true)
-		end
-		if (before.power == nil) ~= (g.power == nil) and Active(view) and UnitExists(view.unit) then
-			Unit.Power(view, view.unit, true)
-		end
-		if (before.medal == nil) ~= (g.medal == nil) and Active(view) and UnitExists(view.unit) then
-			Unit.Portrait(view, view.unit)
-		end
+		view.laying = true
+		local g = LayOut(uf, view, slot, frameH, gap, room)
+		if Unit.NameMoved(view) then g = LayOut(uf, view, slot, frameH, gap, room) end
+		view.laying = nil
 		if view.tagged and Active(view) and UnitExists(view.unit) then
 			Unit.TextTags(view, view.unit)
 			Unit.BarIcon(view, view.unit)

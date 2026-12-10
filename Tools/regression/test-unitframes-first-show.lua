@@ -1,4 +1,4 @@
--- test-unitframes-first-show.lua: AGENTS.md's Draw on first show for the unit frames under Medallions and Frames. At login the player's frame, and on its first show each frame the unit watch shows (target, target of target, focus, focus target, pet, five bosses), shows no texture with an invalid rect: the scrim, caption rule and badge disc shown after their layout, the medallion's sheen and low-health ring, and every piece a frame laid out while its unit was absent. So do the frames shown again after a restyle while hidden, out of combat and in combat with no anchoring the game blocks in lockdown, at motion Full, Calm and Off, the player and target restyled at Off and back to Full, and every frame after a reload with all its units there. A protected frame shown in combat draws its open children at once and its own textures once combat ends.
+-- test-unitframes-first-show.lua: AGENTS.md's Draw on first show for the unit frames under Medallions and Frames. At login the player's frame, and on its first show each frame the unit watch shows (target, target of target, focus, focus target, pet, five bosses), shows no texture with an invalid rect: the scrim, caption rule and badge disc shown after their layout, the medallion's sheen and low-health ring, and every piece a frame laid out while its unit was absent. So do the frames shown again after a restyle while hidden, out of combat and in combat with no anchoring the game blocks in lockdown, at motion Full, Calm and Off, the player and target restyled at Off and back to Full, and every frame after a reload with all its units there. A protected frame shown in combat draws its open children at once and its own textures once combat ends. With the focus Power bar turned on before any focus, the first focus draws its mana bar and percent on the Medallions slab and plate and the Frames card and plate, in and out of combat.
 local U = dofile("Tools/regression/unitframes_env.lua")
 
 -- The owner's in-game reading of 2026-11-27: a texture anchored while it or a parent was hidden read IsRectValid false
@@ -142,4 +142,27 @@ do
 	assert(recorded == "Frame:ClearAllPoints Texture:SetPoint", "in combat the model records anchoring a protected frame and its own texture: " .. recorded)
 	env.SetCombat(false)
 end
-print("ok unitframes first show: the player's frame at login and every frame the unit watch shows draw each texture, also after a restyle while hidden, in and out of combat with nothing the game blocks, at every motion level")
+-- The focus Power bar turned on with no focus: the first focus, a mage, draws its mana bar and percent on the Medallions
+-- slab and plate and on the Frames card and plate, out of combat and in combat.
+local MAGE = { name = "Din", class = "MAGE", isPlayer = true, level = 54, health = 3900, healthMax = 3900, power = 2900, powerMax = 4400, powerType = 0, powerToken = "MANA", reaction = 5 }
+for _, style in ipairs({ "medallions", "frames" }) do
+	for _, focusStyle in ipairs({ "column", "plate" }) do
+		for _, combat in ipairs({ false, true }) do
+			local what = style .. ", focus style " .. focusStyle .. (combat and ", in combat" or "") .. ", the focus power bar on before any focus"
+			local env, K, ns = U.New({ frames = style == "frames" })
+			Lockdown(env, ns)
+			K.Options.Write("UnitFrames", "focus.style", focusStyle)
+			K.Options.Write("UnitFrames", "focus.power", true)
+			env.RunTimers()
+			if combat then env.SetCombat(true) end
+			U.SetUnit(env, "focus", MAGE)
+			env.FireEvent("PLAYER_FOCUS_CHANGED")
+			env.RunTimers()
+			local view = ns.Frames.Get("focus").views[1]
+			assert(view.power:IsVisible() and view.powerText:IsVisible() and U.Shown(env, view.powerText) == "66%", what .. ": the mana bar and 66% show")
+			Drawn(env, K, ns, { "focus" }, what)
+			if combat then env.SetCombat(false) end
+		end
+	end
+end
+print("ok unitframes first show: the player's frame at login and every frame the unit watch shows draw each texture, also after a restyle while hidden, in and out of combat with nothing the game blocks, at every motion level, the focus mana bar included")

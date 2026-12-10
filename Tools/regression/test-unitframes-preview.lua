@@ -50,7 +50,9 @@ assert(preview and preview ~= pane.placeholder and preview.Refresh, "the preview
 assert(preview.kind == "player", "the preview starts on the player frame")
 local view = preview.views.player
 assert(U.Shown(env, view.name) == "VALERIN", "the sample name in capitals")
-assert(U.Shown(env, view.healthText) == "3.1K / 3.9K  " .. math.ceil(3120 / 3980 * 100) .. "%", "at the Medallions size the sample reads current and max, then the percent by Blizzard's ceil formula, on one line")
+assert(U.Shown(env, view.healthText) == math.ceil(3120 / 3980 * 100) .. "%" and U.Shown(env, view.healthSub) == "3.1K / 3.9K",
+	"at the Medallions size the sample reads the percent by Blizzard's ceil formula on the track, current and max in the row")
+assert(view.power:IsVisible() and view.powerText:IsVisible(), "the row keeps the sample's power bar and number, the name giving up room for them")
 assert(view.icons.leader:IsShown(), "the player sample shows where the leader icon sits")
 do
 	-- The sample's power bar reads the player's own power type (the owner's ruling of 2026-11-08: power is never
@@ -235,6 +237,29 @@ K.Options.Write("UnitFrames", "edit", "boss")
 settle()
 local card = preview.views.boss
 assert(card.geometry.form == "card" and U.Shown(env, card.capLabel) == K.L["Boss"] and U.Shown(env, card.caption) == K.L["Boss"], "the boss sample is a card with its section cap")
+
+-- A narrow compact focus sample drops its number's percent sign where the frame would: the sample's number reads 66
+-- in a column only wide enough for that, and 66% once the row has room for the sign.
+K.Options.Write("UnitFrames", "focus.power", true)
+K.Options.Write("UnitFrames", "focus.powerText", "auto")
+K.Options.Write("UnitFrames", "focus.castbar", false)
+K.Options.Write("UnitFrames", "focus.textBar", false)
+K.Options.Write("UnitFrames", "edit", "focus")
+local signs = {}
+for width = 160, 220, 5 do
+	K.Layout.Set("unitframes.focus", "width", width)
+	K.Layout.Set("unitframes.focus", "height", 32)
+	preview.Refresh(preview)
+	settle()
+	local sample = preview.views.focus
+	local g = sample.geometry
+	if g.powerText then
+		local want = g.powerBare and "66" or "66%"
+		assert(g.compact and U.Shown(env, sample.powerText) == want, "the compact focus sample " .. width .. " units wide reads " .. want .. ", got " .. U.Shown(env, sample.powerText))
+		signs[want] = true
+	end
+end
+assert(signs["66"] and signs["66%"], "the narrow focus samples drop the percent sign and then keep it")
 
 assert(uf.Frames.Get("player"), "the live frames exist alongside the preview")
 assert(#env._errors == 0, "no errors: " .. tostring(env._errors[1]))
