@@ -6,9 +6,7 @@ ns.Logic = Logic
 
 local format = string.format
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = KstyleUI.IsSecret
 Logic.IsSecret = IsSecret
 
 local function IsNumber(value)

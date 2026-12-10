@@ -2,7 +2,7 @@
 local Load = dofile("Tools/regression/load_files.lua")
 local Stubs = dofile("Tools/regression/stubs/wow.lua")
 
-local env = Load({ "KstyleUI_Cooldowns/Init.lua", "KstyleUI_Cooldowns/Grid.lua" }, Stubs.NewEnv())
+local env = Load({ "Core/Init.lua", "KstyleUI_Cooldowns/Init.lua", "KstyleUI_Cooldowns/Grid.lua" }, Stubs.NewEnv())
 local Grid = env._addons.KstyleUI_Cooldowns.Grid
 assert(type(Grid) == "table", "Grid.lua must set ns.Grid")
 
