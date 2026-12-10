@@ -1,8 +1,7 @@
 -- test-bags-part-failure.lua: a Bags part that throws while it starts is stopped again and left out, and the other parts
 -- start and work. The error is still reported, events, settings and theme changes reach only the parts that started, and
 -- switching Bags off stops only those, in reverse. A failed bag window gives Blizzard's bags back. Turned on again, every
--- part starts. While Bags stands down for the gamepad, settings still reach the bag and bank windows, as before.
--- DC-20261210-3: Bags started its parts one after another, so one that threw stopped the rest and turned the module off.
+-- part starts. While Bags stands down for the gamepad, settings still reach the bag and bank windows.
 local B = dofile("Tools/regression/bags_env.lua")
 local W = B.W
 
@@ -95,7 +94,6 @@ local function Shown(window)
 	return window ~= nil and window.panel:IsShown() == true
 end
 
--- What a player gets from each part, after pressing the bag key, a merchant visit and a bank visit.
 local function Play(env, K, ns)
 	local out = {}
 	out.bagsTaken = tostring(Taken(env, K))
@@ -129,10 +127,9 @@ local function Play(env, K, ns)
 	return table.concat(keys, " ")
 end
 
--- What each part gives a player while it runs; a part that failed gives none of it, and Blizzard's frames stay.
-local OWN = {
+local LOST_WHEN_FAILED = {
 	Inventory = { bagsTaken = "false", bagWindow = "false", bankOpensBags = "false" },
-	Bank = { bankTaken = "false", bankWindow = "false" },
+	Bank = { bankTaken = "false", bankWindow = "false", bankOpensBags = "false" },
 	Junk = { junkSold = "false" },
 	Alts = { alts = "false" },
 }
@@ -141,7 +138,7 @@ local function Without(healthy, failing)
 	local out = {}
 	for pair in healthy:gmatch("%S+") do
 		local key, value = pair:match("^([^=]+)=(.*)$")
-		out[#out + 1] = key .. "=" .. (OWN[failing][key] or value)
+		out[#out + 1] = key .. "=" .. (LOST_WHEN_FAILED[failing][key] or value)
 	end
 	return table.concat(out, " ")
 end
@@ -156,7 +153,6 @@ do
 	assert(healthy == "alts=true bagWindow=true bagsTaken=true bankOpensBags=true bankTaken=true bankWindow=true junkSold=true",
 		"every part works on a clean start: " .. healthy)
 
-	-- Standing down for the gamepad, Bags still passes setting changes to its bag and bank windows, as it always has.
 	env.SetGamepad(true)
 	Run(env)
 	Reset(probe.calls)
@@ -189,22 +185,47 @@ for _, failing in ipairs(NAMES) do
 		B.Enable(env, K)
 		Contained(1)
 
+		local bagWindow = ns.Inventory.window
+		if failing == "Inventory" and bagWindow then
+			env.SetMerchant(true)
+			Run(env)
+			assert(not bagWindow.junkButton:IsShown(), label .. ": the failed bag window does not follow a merchant visit")
+			env.SetMerchant(false)
+			Run(env)
+		end
+
 		Reset(calls)
 		K.Options.Write("Bags", "nearestCorner", not K.Store.Module("Bags").nearestCorner)
 		Run(env)
 		Expect(calls, "SettingsChanged", Each({ "Inventory", "Bank" }, failing), label .. ": a setting reaches the running windows only")
-		local window = ns[failing].window
-		if window then
-			local painted = 0
-			local paint = window.Paint
-			window.Paint = function(...)
-				painted = painted + 1
-				return paint(...)
+		for _, name in ipairs({ "Inventory", "Bank" }) do
+			local window = ns[name].window
+			if window then
+				local painted, rescaled, laying = 0, 0, false
+				local layout, paint, rescale = window.Layout, window.Paint, window.ScaleChanged
+				window.Layout = function(...)
+					laying = true
+					layout(...)
+					laying = false
+				end
+				window.Paint = function(...)
+					if not laying then
+						painted = painted + 1
+					end
+					return paint(...)
+				end
+				window.ScaleChanged = function(...)
+					rescaled = rescaled + 1
+					return rescale(...)
+				end
+				K.Callbacks.Fire("ThemeChanged")
+				K.Callbacks.Fire("LayoutChanged", ns[name].KEY)
+				Run(env)
+				window.Layout, window.Paint, window.ScaleChanged = nil, nil, nil
+				local want = name == failing and 0 or 1
+				assert(painted == want and rescaled == want, label .. ": Bags paints and rescales the " .. name
+					.. " window only while it runs: painted " .. painted .. ", rescaled " .. rescaled)
 			end
-			K.Callbacks.Fire("ThemeChanged")
-			Run(env)
-			window.Paint = nil
-			assert(painted == 0, label .. ": a theme change leaves the failed window alone")
 		end
 		assert(#env._errors == 1, label .. ": the running parts take changes without errors: " .. Errors(env))
 
@@ -242,8 +263,6 @@ for _, failing in ipairs(NAMES) do
 	end
 end
 
--- A part that throws when Bags takes over again after the gamepad style is left out the same way, and the next switch
--- back to keyboard and mouse starts it again.
 do
 	local env, K, ns, probe = Bags(nil, "early")
 	B.Enable(env, K)

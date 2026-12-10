@@ -454,39 +454,39 @@ local function IsBanker(kind)
 	return false
 end
 
-ns.On("BANKFRAME_OPENED", Opened)
-ns.On("BANKFRAME_CLOSED", GameClosed)
-ns.On("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, kind)
+ns.On(Bank, "BANKFRAME_OPENED", Opened)
+ns.On(Bank, "BANKFRAME_CLOSED", GameClosed)
+ns.On(Bank, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, kind)
 	if IsBanker(kind) and not atBank then
 		ns.Log("the bank opened without BANKFRAME_OPENED; following PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
 		Opened()
 	end
 end)
-ns.On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, kind)
+ns.On(Bank, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, kind)
 	if IsBanker(kind) and atBank then
 		GameClosed()
 	end
 end)
-ns.On("BAG_UPDATE_DELAYED", Refresh)
-ns.On("BAG_CONTAINER_UPDATE", Refresh)
-ns.On("BANK_TABS_CHANGED", Refresh)
-ns.On("EQUIPMENT_SETS_CHANGED", Refresh)
-ns.On("PLAYERBANKSLOTS_CHANGED", Refresh)
-ns.On("PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", Refresh)
-ns.On("GET_ITEM_INFO_RECEIVED", InfoArrived)
-ns.On("BAG_UPDATE_COOLDOWN", function()
+ns.On(Bank, "BAG_UPDATE_DELAYED", Refresh)
+ns.On(Bank, "BAG_CONTAINER_UPDATE", Refresh)
+ns.On(Bank, "BANK_TABS_CHANGED", Refresh)
+ns.On(Bank, "EQUIPMENT_SETS_CHANGED", Refresh)
+ns.On(Bank, "PLAYERBANKSLOTS_CHANGED", Refresh)
+ns.On(Bank, "PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", Refresh)
+ns.On(Bank, "GET_ITEM_INFO_RECEIVED", InfoArrived)
+ns.On(Bank, "BAG_UPDATE_COOLDOWN", function()
 	local window = Bank.window
 	if window and open then
 		window:UpdateCooldowns()
 	end
 end)
-ns.On("PLAYER_MONEY", function()
+ns.On(Bank, "PLAYER_MONEY", function()
 	local window = Bank.window
 	if window then
 		window:UpdateMoney()
 	end
 end)
-ns.On("ITEM_LOCK_CHANGED", function(_, bag, slot)
+ns.On(Bank, "ITEM_LOCK_CHANGED", function(_, bag, slot)
 	local window = Bank.window
 	if window and open and bag and slot then
 		window:UpdateLock(bag, slot)

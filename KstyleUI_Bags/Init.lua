@@ -4,13 +4,13 @@ local addonName, ns = ...
 ns.addonName = addonName
 ns.handlers = {}
 
-function ns.On(event, fn)
+function ns.On(owner, event, fn)
 	local list = ns.handlers[event]
 	if not list then
 		list = {}
 		ns.handlers[event] = list
 	end
-	list[#list + 1] = fn
+	list[#list + 1] = { owner = owner, fn = fn }
 end
 
 ns.Log = KstyleUI.Logger("Bags")

@@ -441,17 +441,17 @@ local function Register()
 	end)
 end
 
-ns.On("BAG_UPDATE_DELAYED", ScanSoon)
-ns.On("BAG_CONTAINER_UPDATE", ScanSoon)
-ns.On("BANKFRAME_OPENED", function()
+ns.On(Alts, "BAG_UPDATE_DELAYED", ScanSoon)
+ns.On(Alts, "BAG_CONTAINER_UPDATE", ScanSoon)
+ns.On(Alts, "BANKFRAME_OPENED", function()
 	if me then
 		Alts.ScanBank()
 	end
 end)
-ns.On("BANK_TABS_CHANGED", BankChanged)
-ns.On("PLAYERBANKSLOTS_CHANGED", BankChanged)
-ns.On("PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", BankChanged)
-ns.On("PLAYER_LOGOUT", function()
+ns.On(Alts, "BANK_TABS_CHANGED", BankChanged)
+ns.On(Alts, "PLAYERBANKSLOTS_CHANGED", BankChanged)
+ns.On(Alts, "PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", BankChanged)
+ns.On(Alts, "PLAYER_LOGOUT", function()
 	if me then
 		Alts.ScanBags()
 	end

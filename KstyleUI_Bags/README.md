@@ -29,7 +29,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 
 | File | What it holds |
 | --- | --- |
-| `Init.lua` | The addon table, `ns.On(event, fn)` (the module's event list) and `ns.Log(message)` (devlog lines under `Bags`) |
+| `Init.lua` | The addon table, `ns.On(owner, event, fn)` (the module's event list, each handler with the part that owns it) and `ns.Log(message)` (devlog lines under `Bags`) |
 | `Locale.lua` | `ns.L`, the core's locale table |
 | `Data.lua` | `ns.Data`: the bags that exist, what a slot holds, junk, item levels, item categories (built-in and custom), the search grammar and its matches, grid maths, pinned item IDs and the footer's currency line. No frames. |
 | `Settings.lua` | `ns.Settings`: the defaults, the settings page and checked reads |
@@ -41,13 +41,13 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 | `Remote.lua` | `ns.Remote`: the read-only view of a saved character's items the picker shows in the bag window |
 | `Blizzard.lua` | `ns.Blizzard`: the secure hooks on Blizzard's bag functions and the hiding of Blizzard's bag frames |
 | `Junk.lua` | `ns.Junk`: selling junk at a merchant |
-| `Inventory.lua` | `ns.Inventory`: the bag window |
+| `Inventory.lua` | `ns.Inventory`: the bag window, which takes Blizzard's bags while it runs |
 | `Bank.lua` | `ns.Bank`: the bank window |
 | `Alts.lua` | `ns.Alts`: each character's items, scanned into KstyleUI's account data: the counts tooltips show and the catalogue the picker browses |
 | `Preview.lua` | The settings window's live preview |
 | `Module.lua` | Registers the module, its settings page and preview, its events and callbacks, and its `/kstyle test` check; follows the interface style |
 
-Tests: `Tools/regression/test-bags-data.lua`, `test-bags-window.lua`, `test-bags-hooks.lua`, `test-bags-bank.lua`, `test-bags-junk.lua`, `test-bags-alts.lua` (counts, tooltips and the picker's read-only view) and `test-bags-gamepad.lua`, and `test-bags-grouping.lua` (the groups, packed empties, merged and picked-up counts, and a regroup that waits for combat), `test-bags-first-show.lua` (every texture draws on each open and bag change), which load the module through `Tools/regression/bags_env.lua`, a fake inventory with Blizzard's open and close functions.
+Tests: `Tools/regression/test-bags-data.lua`, `test-bags-window.lua`, `test-bags-hooks.lua`, `test-bags-bank.lua`, `test-bags-junk.lua`, `test-bags-alts.lua` (counts, tooltips and the picker's read-only view) and `test-bags-gamepad.lua`, `test-bags-part-failure.lua` (a part that throws while it starts), and `test-bags-grouping.lua` (the groups, packed empties, merged and picked-up counts, and a regroup that waits for combat), `test-bags-first-show.lua` (every texture draws on each open and bag change), which load the module through `Tools/regression/bags_env.lua`, a fake inventory with Blizzard's open and close functions.
 
 ## The bag window
 
@@ -149,6 +149,10 @@ In game a texture anchored while it or a parent was hidden is not drawn when it 
 Held items can be placed during combat, as in Blizzard's bags; placement is immediate and never queued for later.
 
 The window opens, closes, searches and refreshes in combat: the item buttons are not protected, and moving or hiding one taints nothing. Making one is different: an item button made in lockdown cannot use items. So the module makes every slot's button out of combat, at `Enable` and whenever a bag changes, and a slot that appears in combat waits for `Combat.Queue`.
+
+## Parts
+
+`Module.lua` runs the bag window (`Inventory`), the bank (`Bank`), junk selling (`Junk`) and the other characters' counts (`Alts`) through `KstyleUI.Parts` (`Core/Parts.lua`): `Enable` in that order when the module takes the bags, `Disable` in reverse when it gives them back. A part whose `Enable` throws is disabled again at once and left out until the module next takes the bags. Its event handlers skip it (`ns.On` names each handler's owner), and so do setting changes and the module's own repaint and rescale of its window. Giving the bags back does not disable it a second time. The error is still reported and the other parts keep working. The bag window owns Blizzard's bags: `Inventory.Enable` hides them and `Inventory.Disable` gives them back, so a bag window that fails to start leaves the player Blizzard's bags while the bank, junk selling and the counts keep running. `Inventory.Open` and the junk refresh do nothing while it does not hold them, so the bank does not open a failed bag window. While the module stands down for the gamepad style, setting changes still reach the bag and bank windows it built, as before. `test-bags-part-failure.lua` throws in each part's `Enable` in turn, before and after it has run, both when the module turns on and on a switch back from the gamepad style.
 
 ## Gamepad
 

@@ -248,7 +248,7 @@ function Window:UpdateDropTargets()
 	end
 end
 
-ns.On("CURSOR_CHANGED", function()
+ns.On(Window, "CURSOR_CHANGED", function()
 	for _, win in ipairs(windows) do
 		if win.open then
 			win:UpdateDropTargets()

@@ -1,10 +1,19 @@
--- Meters.lua: registers the Meters module, runs its three parts and shares one event frame between them.
+-- Meters.lua: registers the Meters module, runs its parts through KstyleUI.Parts and shares one event frame between them.
 local _, ns = ...
 
 local K = KstyleUI
 local MODULE = ns.MODULE
 
-local parts = { ns.Damage, ns.Damage2, ns.Threat, ns.Swing, ns.Timer, ns.History }
+local function Start(part)
+	part:Start()
+end
+
+local function Stop(part)
+	ns.UnwatchAll(part)
+	part:Stop()
+end
+
+local parts = K.Parts.New({ ns.Damage, ns.Damage2, ns.Threat, ns.Swing, ns.Timer, ns.History }, Start, Stop)
 local watchers = {}
 local running = false
 
@@ -96,11 +105,15 @@ local function YieldDamage()
 	end
 end
 
+local function Apply(part, section)
+	if section == nil or section == part.section then
+		part:Apply()
+	end
+end
+
 local function ApplyAll()
 	YieldDamage()
-	for _, part in ipairs(parts) do
-		K.Call(part.Apply, part)
-	end
+	parts.Each(Apply)
 end
 
 local function OnSetting(_, module, key)
@@ -111,24 +124,27 @@ local function OnSetting(_, module, key)
 	if section == "roles" or section == "damage" or section == "damage2" then
 		section = nil
 	end
-	for _, part in ipairs(parts) do
-		if section == nil or section == part.section then
-			K.Call(part.Apply, part)
-		end
+	parts.Each(Apply, section)
+end
+
+local function Resize(part, key)
+	if part.Resized and (part.key == key or key == "meters.damage" and part == ns.Threat) then
+		part:Resized()
 	end
 end
 
 local function OnLayout(_, key)
-	for _, part in ipairs(parts) do
-		if part.key == key and part.Resized then
-			K.Call(part.Resized, part)
-		end
+	parts.Each(Resize, key)
+end
+
+local function Docked(part, key)
+	if key == "meters.damage" and part.DamageDockChanged then
+		part:DamageDockChanged()
 	end
-	if key == "meters.damage" then ns.Threat:Resized() end
 end
 
 local function OnDock(_, key)
-	if key == "meters.damage" then ns.Threat:DamageDockChanged() end
+	parts.Each(Docked, key)
 end
 
 _G.BINDING_HEADER_KSTYLEUI_ACTIONBARS = "KstyleUI"
@@ -153,9 +169,7 @@ local function Enable()
 	YieldDamage()
 	running = true
 	Keys()
-	for _, part in ipairs(parts) do
-		K.Call(part.Start, part)
-	end
+	parts.Start()
 	K.Callbacks.Register("SettingChanged", MODULE, OnSetting)
 	K.Callbacks.Register("ThemeChanged", MODULE, ApplyAll)
 	K.Callbacks.Register("ScaleChanged", MODULE, ApplyAll)
@@ -166,10 +180,7 @@ local function Enable()
 end
 
 local function Disable()
-	for _, part in ipairs(parts) do
-		K.Call(part.Stop, part)
-		ns.UnwatchAll(part)
-	end
+	parts.Stop()
 	running = false
 	ns.windowsHidden = nil
 end

@@ -1,7 +1,6 @@
 -- test-meters-part-failure.lua: a Meters part that throws while it starts is stopped again and left out, and the other
 -- parts start and work. The error is still reported, theme, setting, layout and dock changes and the shared events reach
 -- only the parts that started, and switching Meters off stops only those, in reverse. Turned on again, every part starts.
--- DC-20261210-3: Meters started its parts in a plain loop, so a part that threw stayed half started and kept being called.
 local M = dofile("Tools/regression/meters_env.lua")
 
 local NAMES = { "Damage", "Damage2", "Threat", "Swing", "Timer", "History" }
@@ -15,7 +14,6 @@ local function Errors(env)
 	return table.concat(out, " | ")
 end
 
--- Every part shown: the damage meter in a group, its second window, threat, swing, the combat timer and both history views.
 local function Meters(fail, how)
 	local env, K, ns = M.New({ game = function(e) e._group = { raid = false, size = 2 } end })
 	for key, value in pairs({ ["damage2.shown"] = true, ["timer.shown"] = true, ["history.icons"] = true, ["history.bars"] = true }) do
@@ -84,7 +82,6 @@ local function Each(names, except)
 	return out
 end
 
--- What a player sees of each part: its frames shown, hidden, or never built.
 local function Frame(frame)
 	if not frame then
 		return "none"
@@ -204,6 +201,24 @@ for _, failing in ipairs(NAMES) do
 		M.Disable(env, K)
 		assert(#env._errors == 2, label .. ": the clean run raises nothing: " .. Errors(env))
 	end
+end
+
+do
+	local env, K, ns, probe = Meters()
+	M.Enable(env, K)
+	local stop = ns.Threat.Stop
+	ns.Threat.Stop = function()
+		error("injected meters stop failure")
+	end
+	M.Disable(env, K)
+	ns.Threat.Stop = stop
+	assert(#env._errors == 1 and Errors(env):find("injected meters stop failure", 1, true), "the stop error is reported: " .. Errors(env))
+	M.Enable(env, K)
+	Reset(probe.calls)
+	env.FireEvent("PLAYER_ENTERING_WORLD")
+	env.RunTimers()
+	Expect(probe.calls, "OnEvent", Each(NAMES), "on again after a stop that threw")
+	assert(#env._errors == 1, "and nothing else throws: " .. Errors(env))
 end
 
 print("meters part failure ok")
