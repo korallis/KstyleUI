@@ -50,9 +50,7 @@ local trackOrder, trackCount = setmetatable({}, { __mode = "v" }), 0
 local lineRoots = setmetatable({}, WEAK)
 local painting = false
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 local function AnySecret(...)
 	for i = 1, select("#", ...) do
@@ -148,9 +146,7 @@ function Style.MetricsEnabled()
 	return not K.Store.IsLoaded() or K.Store.Module(MODULE).windowMetrics ~= false
 end
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
+local Log = K.Logger(MODULE)
 
 local loggedFonts = {}
 

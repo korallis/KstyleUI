@@ -3,7 +3,7 @@ local _, ns = ...
 
 local K = KstyleUI
 local Skin, L = K.Skin, K.L
-local Style, Skins, Kit = ns.Style, ns.Skins, ns.PartC
+local Style, Parts, Skins, Kit = ns.Style, ns.Parts, ns.Skins, ns.PartC
 
 local KEY = "lootRolls"
 local FRAME_COUNT = 4
@@ -33,7 +33,7 @@ local function Paint(frame)
 	if not state then
 		return
 	end
-	Kit.Quality(KEY, state.rim, RollQuality(frame))
+	Parts.Quality(KEY, state.rim, RollQuality(frame))
 end
 
 local function SkinRoll(frame)
@@ -76,8 +76,8 @@ Skins.Add({
 	label = L["Loot rolls"],
 	help = L["Restyles the need, greed and pass rolls in a group."],
 	frame = "GroupLootFrame1",
-	defaults = Kit.QualityDefaults(),
-	rows = Kit.QualityRows(L["Colours each roll's item border by its quality."]),
+	defaults = Parts.QualityDefaults(),
+	rows = Parts.QualityRows(L["Colours each roll's item border by its quality."]),
 	metrics = { "GroupLootFrame1", "GroupLootFrame2", "GroupLootFrame3", "GroupLootFrame4" },
 	Apply = Apply,
 	OnSetting = OnSetting,

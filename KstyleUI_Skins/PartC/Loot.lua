@@ -25,7 +25,7 @@ local function Quality(row, elementData)
 end
 
 local function Paint(row, state)
-	Kit.Quality(KEY, state.rim, state.quality)
+	Parts.Quality(KEY, state.rim, state.quality)
 	local label = row.QualityText
 	if label then
 		local quality = state.quality
@@ -105,8 +105,8 @@ Skins.Add({
 	label = L["Loot window"],
 	help = L["Restyles the loot window: a glass panel and a tile for each item."],
 	frame = "LootFrame",
-	defaults = Kit.QualityDefaults(),
-	rows = Kit.QualityRows(L["Colours each loot icon's border by its item's quality."]),
+	defaults = Parts.QualityDefaults(),
+	rows = Parts.QualityRows(L["Colours each loot icon's border by its item's quality."]),
 	metrics = true,
 	Apply = Apply,
 	OnSetting = OnSetting,

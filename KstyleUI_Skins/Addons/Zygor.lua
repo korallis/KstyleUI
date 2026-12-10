@@ -11,7 +11,6 @@ local ADDON = "ZygorGuidesViewerForever"
 local RAIL = "rail"
 local FIT = "fit"
 local HOLDER = "KstyleUI_ZygorCard"
-local DEFAULT_PRESET = "DPS"
 local MOVED = 1
 local MIN_WIDTH = 120
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -20,9 +19,7 @@ local state = { z = nil, frame = nil, master = nil, holder = nil, placed = nil, 
 local Place, Schedule, Restore, Fit, Text
 local faceFlags = setmetatable({}, { __mode = "k" })
 
-local function Log(message)
-	K.DevTest.Log(MODULE, "zygor: " .. message)
-end
+local Log = K.Logger(MODULE, "zygor: ")
 
 local function T(name, fn)
 	return K.DevTest.Timed("Zygor " .. name, fn)
@@ -48,11 +45,6 @@ local function On()
 	return K.Modules.IsRunning(MODULE) and ns.Skins.IsOn(KEY) and ns.Skins.Setting(KEY, RAIL) == true
 end
 
-local function Preset()
-	local Layout = K.Layout
-	return Layout and type(Layout.Setting) == "function" and Layout.Setting("preset") or DEFAULT_PRESET
-end
-
 local function Shown()
 	local z, quests, Setup = Zygor(), ns.Quests, K.Setup
 	local Layouts = Setup and Setup.Layouts
@@ -60,17 +52,11 @@ local function Shown()
 		return false
 	end
 	local _, rh = Setup.RootSize()
-	return Layouts.Story(Preset(), rh, true) ~= nil
+	return Layouts.Story(ns.Guide.Preset(), rh, true) ~= nil
 end
 
 local function Spec()
-	local Setup = K.Setup
-	local Layouts = Setup and Setup.Layouts
-	if not (Layouts and type(Layouts.Story) == "function") then
-		return nil
-	end
-	local rw, rh = Setup.RootSize()
-	local story = Layouts.Story(Preset(), rh, true, rw) or Layouts.Story(DEFAULT_PRESET, rh, true, rw)
+	local story = ns.Guide.Story(true)
 	return story and story.guide
 end
 
@@ -78,25 +64,14 @@ local function Remember(master, frame)
 	if state.original then
 		return
 	end
-	local function Points(region)
-		local points = {}
-		for i = 1, region:GetNumPoints() do
-			points[i] = { region:GetPoint(i) }
-		end
-		return points
-	end
 	state.original = {
-		points = Points(master),
+		points = ns.Parts.KeepPoints(master),
 		width = master:GetWidth(),
 		height = master:GetHeight(),
-		framePoints = Points(frame),
+		framePoints = ns.Parts.KeepPoints(frame),
 		frameWidth = frame:GetWidth(),
 		frameHeight = frame:GetHeight(),
 	}
-end
-
-local function Hold(on)
-	state.held = on
 end
 
 local function Origin(region)
@@ -316,7 +291,7 @@ function Place()
 	local frame = z and z.Frame
 	local master = frame and frame:GetParent()
 	local spec = Spec()
-	local story = K.Setup.Story(Preset(), true)
+	local story = K.Setup.Story(ns.Guide.Preset(), true)
 	local band = story and story.guide
 	if not (master and spec and band) then
 		return Skip("no " .. (not master and "window" or not spec and "slot" or "story band") .. " (shown=" .. tostring(Shown()) .. ")")
@@ -339,7 +314,7 @@ function Place()
 	end
 	state.key = key
 	Remember(master, frame)
-	Hold(true)
+	state.held = true
 	state.z, state.frame, state.master = z, frame, master
 	Holder(spec)
 	Register(spec)
@@ -369,24 +344,18 @@ Place = T("Place", Place)
 function Restore()
 	state.placed, state.key, state.followed = nil, nil, nil
 	local z, master, frame, original = state.z, state.master, state.frame, state.original
-	Hold(false)
+	state.held = false
 	if not (z and master and frame) then
 		return
 	end
 	state.original = nil
 	if original then
 		master:SetClampedToScreen(true)
-		master:ClearAllPoints()
-		for _, point in ipairs(original.points) do
-			master:SetPoint(unpack(point))
-		end
+		ns.Parts.RestorePoints(master, original.points)
 		if Plain(original.width) and Plain(original.height) then
 			master:SetSize(original.width, original.height)
 		end
-		frame:ClearAllPoints()
-		for _, point in ipairs(original.framePoints) do
-			frame:SetPoint(unpack(point))
-		end
+		ns.Parts.RestorePoints(frame, original.framePoints)
 		if Plain(original.frameWidth) and Plain(original.frameHeight) then
 			frame:SetSize(original.frameWidth, original.frameHeight)
 		end
@@ -909,9 +878,7 @@ ns.Guide.Add(KEY, {
 	Enabled = function()
 		return Zygor() ~= nil and ns.Skins.IsOn(KEY) and ns.Skins.Setting(KEY, RAIL) == true
 	end,
-	Visible = function()
-		return Shown()
-	end,
+	Visible = Shown,
 	Schedule = function() Via("Guide")() end,
 })
 

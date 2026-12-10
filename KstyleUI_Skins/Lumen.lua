@@ -24,9 +24,7 @@ Lumen.FALLBACKS, Lumen.TEXTURES = FALLBACKS, TEXTURES
 Lumen.CAP_SIZE, Lumen.TEXT_SIZE = CAP_SIZE, TEXT_SIZE
 Lumen.RING_UNITS, Lumen.RING_FILL = RING_UNITS, RING_FILL
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 function Lumen.Color(name)
 	local ok, r, g, b, a = pcall(Tokens.Color, Widgets.ColorName(S1_NAMES[name] or name))
@@ -115,6 +113,8 @@ local function Enabled(frame)
 	local enabled = frame:IsEnabled()
 	return IsSecret(enabled) or enabled ~= false
 end
+
+Lumen.Enabled = Enabled
 
 local function PaintRing(ring)
 	local check = ring.check

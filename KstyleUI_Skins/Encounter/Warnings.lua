@@ -19,9 +19,7 @@ ns.Encounter = Encounter
 local styled = setmetatable({}, { __mode = "k" })
 local frame, plate, lane
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 local function Plain(value)
 	if IsSecret(value) or type(value) ~= "number" or value ~= value or value <= 0 then

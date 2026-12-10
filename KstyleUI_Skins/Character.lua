@@ -8,7 +8,6 @@ local Style, Parts, Skins = ns.Style, ns.Parts, ns.Skins
 local KEY = "character"
 local ICON_CROP = 0.07
 local HALF_TURN = math.pi / 2
-local QUALITY_POOR, QUALITY_COMMON, QUALITY_UNCOMMON, QUALITY_RARE, QUALITY_EPIC = 0, 1, 2, 3, 4
 
 local SLOTS = {
 	"CharacterHeadSlot", "CharacterNeckSlot", "CharacterShoulderSlot", "CharacterBackSlot", "CharacterChestSlot",
@@ -31,13 +30,8 @@ local rows = setmetatable({}, WEAK)
 local levelTexts = setmetatable({}, WEAK)
 local levelLinks = setmetatable({}, WEAK)
 
-local function Log(message)
-	K.DevTest.Log("Skins", KEY .. ": " .. message)
-end
-
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local Log = K.Logger("Skins", KEY .. ": ")
+local IsSecret = K.IsSecret
 
 local function Frame(name)
 	local frame = _G[name]
@@ -61,11 +55,7 @@ local function PaintSlot(button)
 	if type(GetInventoryItemQuality) == "function" and type(button.GetID) == "function" then
 		quality = GetInventoryItemQuality("player", button:GetID())
 	end
-	if IsSecret(quality) or type(quality) ~= "number" or quality < Skins.Setting(KEY, "qualityFrom") then
-		rim:SetRimColor(nil)
-		return
-	end
-	rim:SetRimColor(Theme.QualityColor(quality))
+	Parts.PaintQuality(KEY, rim, quality)
 end
 
 local function ItemLevel(link)
@@ -481,36 +471,18 @@ local function OnSetting(_, field)
 	end
 end
 
+local defaults = Parts.QualityDefaults()
+defaults.itemLevels = true
+local settingRows = Parts.QualityRows(L["Colours each equipment slot's border by its item's quality."], L["The lowest item quality that colours a slot border."])
+settingRows[#settingRows + 1] = { type = "toggle", key = "itemLevels", label = L["Item levels"], help = L["Shows each piece of gear's item level on your equipment and on players you inspect."] }
+
 Skins.Add({
 	key = KEY,
 	label = L["Character sheet"],
 	help = L["Restyles the character window: equipment, stats, reputation and currency."],
 	frame = "CharacterFrame",
-	defaults = { qualityBorders = true, qualityFrom = QUALITY_UNCOMMON, itemLevels = true },
-	rows = {
-		{
-			type = "toggle", key = "qualityBorders", label = L["Quality borders"],
-			help = L["Colours each equipment slot's border by its item's quality."],
-		},
-		{
-			type = "dropdown", key = "qualityFrom", label = L["Colour borders from"],
-			options = {
-				{ value = QUALITY_POOR, label = L["Poor and better"] },
-				{ value = QUALITY_COMMON, label = L["Common and better"] },
-				{ value = QUALITY_UNCOMMON, label = L["Uncommon and better"] },
-				{ value = QUALITY_RARE, label = L["Rare and better"] },
-				{ value = QUALITY_EPIC, label = L["Epic and better"] },
-			},
-			help = L["The lowest item quality that colours a slot border."],
-			disableWhen = function(settings)
-				return settings.qualityBorders ~= true
-			end,
-		},
-		{
-			type = "toggle", key = "itemLevels", label = L["Item levels"],
-			help = L["Shows each piece of gear's item level on your equipment and on players you inspect."],
-		},
-	},
+	defaults = defaults,
+	rows = settingRows,
 	metrics = true,
 	Apply = Apply,
 	OnSetting = OnSetting,

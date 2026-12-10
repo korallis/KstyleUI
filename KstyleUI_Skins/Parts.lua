@@ -1,12 +1,13 @@
--- Parts.lua: the pieces skins draw on KstyleUI's own child frames: quality rims, accent lines, side tabs, the quest card's title cap on a window (a gilt diamond, the title at the left, a rule to the close glyph), the docked-tab treatment that grows a window's glass around the tabs Blizzard hangs past its edge (a side column behind a seam hairline, a bottom tab strip inset with none), dropdowns, list rows and fill bars.
+-- Parts.lua: the pieces skins draw on KstyleUI's own child frames: quality rims and their settings, accent lines, side tabs, the quest card's title cap on a window (a gilt diamond, the title at the left, a rule to the close glyph), the docked-tab treatment that grows a window's glass around the tabs Blizzard hangs past its edge (a side column behind a seam hairline, a bottom tab strip inset with none), dropdowns, list rows and fill bars.
 local _, ns = ...
 
 local K = KstyleUI
-local Skin, Tokens, Widgets = K.Skin, K.Tokens, K.Widgets
+local Skin, Tokens, Widgets, Theme, L = K.Skin, K.Tokens, K.Widgets, K.Theme, K.L
 
 local Parts = {}
 ns.Parts = Parts
 
+local QUALITY_POOR, QUALITY_COMMON, QUALITY_UNCOMMON, QUALITY_RARE, QUALITY_EPIC = 0, 1, 2, 3, 4
 local LEVEL_BELOW = 1
 local LINE_UNITS = 2
 local BAR_UNITS = 10
@@ -33,13 +34,8 @@ local chevrons = setmetatable({}, WEAK)
 local painting = false
 local rowOwner = {}
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
-
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local Log = K.Logger(MODULE)
+local IsSecret = K.IsSecret
 
 local function IsTexture(region)
 	return type(region) == "table" and type(region.GetObjectType) == "function" and region:GetObjectType() == "Texture"
@@ -90,6 +86,61 @@ end
 
 function Parts.RimOf(frame)
 	return rims[frame]
+end
+
+local function PaintQuality(key, rim, quality)
+	if IsSecret(quality) or type(quality) ~= "number" or quality < ns.Skins.Setting(key, "qualityFrom") then
+		rim:SetRimColor(nil)
+		return
+	end
+	rim:SetRimColor(Theme.QualityColor(quality))
+end
+Parts.PaintQuality = PaintQuality
+
+function Parts.Quality(key, rim, quality)
+	if not rim then
+		return
+	end
+	if not ns.Skins.Setting(key, "qualityBorders") then
+		rim:SetRimColor(nil)
+		return
+	end
+	PaintQuality(key, rim, quality)
+end
+
+function Parts.QualityDefaults()
+	return { qualityBorders = true, qualityFrom = QUALITY_UNCOMMON }
+end
+
+function Parts.QualityRows(help, fromHelp)
+	return {
+		{ type = "toggle", key = "qualityBorders", label = L["Quality borders"], help = help },
+		{
+			type = "dropdown", key = "qualityFrom", label = L["Colour borders from"],
+			options = {
+				{ value = QUALITY_POOR, label = L["Poor and better"] },
+				{ value = QUALITY_COMMON, label = L["Common and better"] },
+				{ value = QUALITY_UNCOMMON, label = L["Uncommon and better"] },
+				{ value = QUALITY_RARE, label = L["Rare and better"] },
+				{ value = QUALITY_EPIC, label = L["Epic and better"] },
+			},
+			help = fromHelp or L["The lowest item quality that colours a border."],
+			disableWhen = function(settings)
+				return settings.qualityBorders ~= true
+			end,
+		},
+	}
+end
+
+function Parts.KeepPoints(region)
+	local points = {}
+	for i = 1, region:GetNumPoints() do points[i] = { region:GetPoint(i) } end
+	return points
+end
+
+function Parts.RestorePoints(region, points)
+	region:ClearAllPoints()
+	for _, point in ipairs(points) do region:SetPoint(unpack(point)) end
 end
 
 local function RestyleLine(line)
@@ -915,9 +966,8 @@ function Parts.FillBar(bar, opts)
 	track:SetFrameLevel(math.max(0, bar:GetFrameLevel() - LEVEL_BELOW))
 	track.edge = Widgets.BarEdge(track)
 	local state = { bar = bar, fill = fill, track = track, area = bar.FillArea or bar, tone = opts and opts.tone }
-	state.textPoints = {}
+	state.textPoints = bar.Text and Parts.KeepPoints(bar.Text) or {}
 	if bar.Text then
-		for i = 1, bar.Text:GetNumPoints() do state.textPoints[i] = { bar.Text:GetPoint(i) } end
 		state.textJustify = bar.Text:GetJustifyH()
 	end
 	state.r, state.g, state.b, state.a = fill:GetVertexColor()

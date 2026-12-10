@@ -3,20 +3,9 @@ local _, ns = ...
 
 local K = KstyleUI
 local L = K.L
-local Skins, Style = ns.Skins, ns.Style
+local Skins, Style, Copy = ns.Skins, ns.Style, ns.Copy
 
 local MODULE = "Skins"
-
-local function Copy(value)
-	if type(value) ~= "table" then
-		return value
-	end
-	local out = {}
-	for k, v in pairs(value) do
-		out[k] = Copy(v)
-	end
-	return out
-end
 
 local function WindowOn(key)
 	return function(settings)

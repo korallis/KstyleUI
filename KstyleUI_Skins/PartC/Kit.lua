@@ -2,8 +2,8 @@
 local _, ns = ...
 
 local K = KstyleUI
-local Skin, Theme, Tokens, Widgets, L = K.Skin, K.Theme, K.Tokens, K.Widgets, K.L
-local Style, Parts, Skins, PartB = ns.Style, ns.Parts, ns.Skins, ns.PartBKit
+local Skin, Theme, Tokens, Widgets = K.Skin, K.Theme, K.Tokens, K.Widgets
+local Style, Parts, PartB = ns.Style, ns.Parts, ns.PartBKit
 
 local Kit = {}
 ns.PartC = Kit
@@ -15,7 +15,6 @@ local ICON_CROP = 0.07
 local WASH_ALPHA = 0.12
 local LEVEL_ABOVE = 1
 local NEUTRAL_SPREAD = 0.05
-local QUALITY_POOR, QUALITY_COMMON, QUALITY_UNCOMMON, QUALITY_RARE, QUALITY_EPIC = 0, 1, 2, 3, 4
 local ITEM_KEEP = { "icon", "Icon", "searchOverlay", "ItemContextOverlay", "IconOverlay", "IconOverlay2", "IconQuestTexture", "JunkIcon" }
 local FOLLOW = { "Show", "Hide", "SetShown" }
 
@@ -30,9 +29,7 @@ local logged = {}
 
 ns.previewParts = ns.previewParts or {}
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 Kit.IsSecret = IsSecret
 
@@ -104,11 +101,7 @@ function Kit.Texts(frame, role, colorName)
 	return count
 end
 
-function Kit.Accent(frame)
-	if PartB and type(PartB.Accent) == "function" then
-		PartB.Accent(frame)
-	end
-end
+Kit.Accent = PartB.Accent
 
 local function Accented(skin)
 	return function(frame, ...)
@@ -183,17 +176,6 @@ function Kit.Item(button)
 	return rim
 end
 
-function Kit.Quality(key, rim, quality)
-	if not rim then
-		return
-	end
-	if not Skins.Setting(key, "qualityBorders") or IsSecret(quality) or type(quality) ~= "number" or quality < Skins.Setting(key, "qualityFrom") then
-		rim:SetRimColor(nil)
-		return
-	end
-	rim:SetRimColor(Theme.QualityColor(quality))
-end
-
 function Kit.ColorRim(rim, r, g, b)
 	if not rim then
 		return
@@ -207,30 +189,6 @@ function Kit.ColorRim(rim, r, g, b)
 		return
 	end
 	rim:SetRimColor(Theme.Brighten(r, g, b))
-end
-
-function Kit.QualityDefaults()
-	return { qualityBorders = true, qualityFrom = QUALITY_UNCOMMON }
-end
-
-function Kit.QualityRows(help)
-	return {
-		{ type = "toggle", key = "qualityBorders", label = L["Quality borders"], help = help },
-		{
-			type = "dropdown", key = "qualityFrom", label = L["Colour borders from"],
-			options = {
-				{ value = QUALITY_POOR, label = L["Poor and better"] },
-				{ value = QUALITY_COMMON, label = L["Common and better"] },
-				{ value = QUALITY_UNCOMMON, label = L["Uncommon and better"] },
-				{ value = QUALITY_RARE, label = L["Rare and better"] },
-				{ value = QUALITY_EPIC, label = L["Epic and better"] },
-			},
-			help = L["The lowest item quality that colours a border."],
-			disableWhen = function(settings)
-				return settings.qualityBorders ~= true
-			end,
-		},
-	}
 end
 
 function Kit.TabSystem(system)
@@ -437,10 +395,7 @@ function Kit.EditBox(box, keepKeys)
 	if type(instructions) == "table" and type(instructions.SetFont) == "function" then
 		Style.Text(instructions, "body", "textDisabled")
 	end
-	if PartB and type(PartB.EditBox) == "function" then
-		return PartB.EditBox(box)
-	end
-	return Skin.EditBox(box)
+	return PartB.EditBox(box)
 end
 
 local function Desaturated(texture)

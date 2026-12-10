@@ -8,7 +8,7 @@ local Style, Parts, Skins, Lumen = ns.Style, ns.Parts, ns.Skins, ns.Lumen
 local KEY = "tracker"
 local LINE_DEFAULT, HEADER_EXTRA = 12, 2
 local PANEL_LEFT, PANEL_TOP, PANEL_BOTTOM = 16, -4, -8
-local RAIL_FALLBACK, DEFAULT_PRESET = 318, "DPS"
+local RAIL_FALLBACK = 318
 local CAPTION_Y, CAPTION_RIGHT = 2, 24
 local DISC_UNITS, RING_UNITS, NUMERAL_SIZE = 18, 24, 11
 local RING_ALPHA, HOVER_RING_ALPHA = 0.9, 0.45
@@ -32,13 +32,8 @@ local rehushing = false
 local Tracker = {}
 ns.Tracker = Tracker
 
-local function Log(message)
-	K.DevTest.Log("Skins", KEY .. ": " .. message)
-end
-
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local Log = K.Logger("Skins", KEY .. ": ")
+local IsSecret = K.IsSecret
 
 local function PlainSize(value)
 	if IsSecret(value) or type(value) ~= "number" or value <= 0 then
@@ -491,8 +486,7 @@ local function PaintAll(collapsed)
 end
 
 local function RailWidth()
-	local Setup, Layout = K.Setup, K.Layout
-	local preset = Layout and type(Layout.Setting) == "function" and Layout.Setting("preset") or DEFAULT_PRESET
+	local Setup, preset = K.Setup, ns.Guide.Preset()
 	local story = Setup and type(Setup.Story) == "function" and Setup.Story(preset, false)
 	return story and story.tracker.right - story.tracker.left or RAIL_FALLBACK
 end
