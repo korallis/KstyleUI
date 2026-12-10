@@ -27,7 +27,7 @@ local function fmt(r)
 end
 
 local env, K, ns = U.New({ frames = frames, lumen = true })
-local Frames, Overflow, Settings = ns.Frames, ns.Overflow, ns.Settings
+local Frames, Overflow, Settings = ns.Frames, K.Widgets.Overflow, ns.Settings
 local root = K.Scale.Root()
 
 local function noErrors(where)

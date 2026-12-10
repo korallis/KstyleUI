@@ -17,18 +17,8 @@ local TILE_EDGE = "black"
 local EDGE_TOKENS = { buffs = "edgeInner", debuffs = "hostile" }
 local KIND = Model.KIND
 
-local logged = {}
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		K.DevTest.Log(MODULE, message)
-	end
-end
-
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local _, LogOnce = K.Logger(MODULE)
+local IsSecret = K.IsSecret
 
 local function Units(base)
 	local units = {}
@@ -128,7 +118,7 @@ local function TimerReach(desc, group, timer, snap)
 		if rule then
 			ok, label = pcall(rule.FormatNumber, rule, seconds)
 		else
-			ok, label = true, Model.FormatTime(seconds, timer.format)
+			ok, label = true, Widgets.Duration.Format(seconds, timer.format)
 		end
 		if ok and type(label) == "string" and not IsSecret(label) then
 			text:SetText(label)

@@ -14,9 +14,7 @@ Spot.PASS_THROUGH = { "RightButton", "MiddleButton", "Button4", "Button5" }
 
 local stand, driver, queued, failed, warned
 
-local function Log(message)
-	K.DevTest.Log(Settings.MODULE, message)
-end
+local Log = K.Logger(Settings.MODULE)
 
 local function CanDrive()
 	if type(RegisterStateDriver) == "function" and type(UnregisterStateDriver) == "function" then

@@ -126,14 +126,14 @@ local function Build(view)
 	K.Layout.Register(holder, Fan.KEY, DefaultPosition(), {
 		label = K.L["Your target debuffs"], module = Settings.MODULE, scalable = true, defaultPosition = DefaultPosition,
 	})
-	local chip, why = ns.Overflow.New(content, "target", FILTER, Fan.MAX)
+	local chip, why = Widgets.Overflow.New(content, "target", FILTER, Fan.MAX)
 	if chip then
 		fan.overflow = chip
 		fan.overflowOptions = {
 			enabled = true, groups = { { filter = FILTER } }, cap = Fan.MAX, cell = SIZE, after = true,
 			point = "TOP", rel = content, relPoint = "TOP", x = 0, y = -46, level = content:GetFrameLevel() + 8,
 		}
-		ns.Overflow.Apply(chip, fan.overflowOptions)
+		Widgets.Overflow.Apply(chip, fan.overflowOptions)
 	else
 		K.DevTest.Log(Settings.MODULE, "crest debuffs: overflow unavailable: " .. tostring(why))
 	end
@@ -152,7 +152,7 @@ function Fan.Restyle(view)
 			Style(entry, fan.textStyle, entry.ink and view.auras.ink)
 			ns.Auras.Precise(view, entry)
 		end
-		if fan.overflow then ns.Overflow.Apply(fan.overflow, fan.overflowOptions) end
+		if fan.overflow then Widgets.Overflow.Apply(fan.overflow, fan.overflowOptions) end
 	end
 end
 
@@ -189,7 +189,7 @@ function Fan.Apply(view, enabled)
 		end
 		if fan.overflow then
 			fan.overflowOptions.groups[1].filter, fan.overflowOptions.groups[1].candidates = filter, candidates
-			ns.Overflow.Enable(fan.overflow, on)
+			Widgets.Overflow.Enable(fan.overflow, on)
 		end
 		if not on then fan.content:Hide() end
 		K.Layout.SetLive(Fan.KEY, on)

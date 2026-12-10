@@ -9,17 +9,7 @@ ns.CastEffects = CastEffects
 
 local STREAK_SHARE, STREAK_RUN = 0.35, 0.25
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
-
-local function Color(name, fallback)
-	local ok, r, g, b = pcall(Tokens.Color, name)
-	if ok then
-		return r, g, b
-	end
-	return Tokens.Color(fallback)
-end
+local IsSecret = K.IsSecret
 
 local function Streak(cb)
 	local holder = cb.medStreak
@@ -35,17 +25,13 @@ local function Streak(cb)
 	streak:SetAlpha(0)
 	local group = streak:CreateAnimationGroup()
 	local move = group:CreateAnimation("Translation")
-	move:SetDuration(STREAK_RUN)
 	move:SetSmoothing("IN_OUT")
 	local rise = group:CreateAnimation("Alpha")
 	rise:SetFromAlpha(0)
 	rise:SetToAlpha(1)
-	rise:SetDuration(STREAK_RUN / 2)
 	local fall = group:CreateAnimation("Alpha")
 	fall:SetFromAlpha(1)
 	fall:SetToAlpha(0)
-	fall:SetStartDelay(STREAK_RUN / 2)
-	fall:SetDuration(STREAK_RUN / 2)
 	group:SetScript("OnFinished", function()
 		streak:SetAlpha(0)
 		if ns.CastBars.Outcomes() then cb.flash:Hide() end
@@ -80,12 +66,7 @@ function CastEffects.Flash(cb, colorName, alpha)
 	if not effects.ClaimFor(cb, effects.PRIORITY.cast, seconds, cb.medStop) then
 		return true
 	end
-	local r, g, b
-	if colorName == "hostile" then
-		r, g, b = Tokens.Color("hostile")
-	else
-		r, g, b = Color(on and "white" or "steelLit", "textEmphasis")
-	end
+	local r, g, b = Tokens.Color(colorName == "hostile" and "hostile" or on and "white" or "steelLit")
 	cb.flash.wash:SetVertexColor(r, g, b, alpha)
 	cb.flash:Show()
 	cb.flash.group:Stop()

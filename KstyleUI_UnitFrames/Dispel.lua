@@ -13,13 +13,7 @@ local issecretvalue = issecretvalue or function() return false end
 local FILTERS = { PLAYER = "HARMFUL|RAID", GROUP = "HARMFUL|RAID_PLAYER_DISPELLABLE" }
 local TYPES = { { "Magic", "dispelMagic" }, { "Curse", "dispelCurse" }, { "Poison", "dispelPoison" }, { "Disease", "dispelDisease" }, { "Bleed", "dispelBleed" } }
 
-local logged = {}
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		K.DevTest.Log(Settings.MODULE, message)
-	end
-end
+local _, LogOnce = K.Logger(Settings.MODULE)
 
 local function Color(key)
 	local c = Settings.Module()[key]

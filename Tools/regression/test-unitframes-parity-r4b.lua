@@ -136,9 +136,9 @@ clean("idle")
 if frames then
 	-- Spell icon size: framed and caption icons shrink and centre on the bar; 0 restores the exact rectangle.
 	local function G(width, height, icon, timer, size, em, right, own)
-		local side = icon and ns.CastBars.SideIcon("player", width, height, K.Scale.Root(),
+		local side = icon and ns.CastForms.SideIcon("player", width, height, K.Scale.Root(),
 			{ castbarIcon = true, castbarIconSize = own or 0, castbarIconRight = right == true, castbarIconX = 0, castbarIconY = 0 })
-		return ns.CastBars.Geometry(width, height, side, timer, size, em)
+		return ns.CastForms.Geometry(width, height, side, timer, size, em)
 	end
 	local base = G(200, 20, true, true, 10)
 	local small = G(200, 20, true, true, 10, nil, false, 12)

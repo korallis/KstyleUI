@@ -25,9 +25,7 @@ local RANK = {
 	rare = { "medRankElite", "steelLit" }, worldboss = { "medRankBoss", "giltLit" },
 }
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = K.IsSecret
 
 local function Plain(value, kind)
 	return not IsSecret(value) and type(value) == kind
@@ -65,16 +63,7 @@ local function Curves()
 	return curves
 end
 
-function Line.ResetCurves()
-	curves, curvesTried = nil, false
-end
-
-local function Place(view, region, rect)
-	local Snap = Widgets.Snap
-	region:ClearAllPoints()
-	region:SetPoint("TOPLEFT", view.parent, "TOPLEFT", Snap(view.parent, rect.x), -Snap(view.parent, rect.y))
-	region:SetSize(Snap(view.parent, rect.w), Snap(view.parent, rect.h))
-end
+local Place = ns.Slab.Place
 
 local function Parts(view)
 	local m = view.medallion

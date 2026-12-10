@@ -51,9 +51,7 @@ local UNIT_EVENTS = {
 local frames, order = {}, {}
 local running = false
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
+local Log = K.Logger(MODULE)
 
 local function Owner(unit)
 	return MODULE .. ":" .. unit
@@ -97,19 +95,13 @@ end
 local HANDLERS = {
 	Target = function() end,
 	Range = Frames.Range,
-	Health = function(view, unit)
-		Unit.Health(view, unit)
-	end,
+	Health = Unit.Health,
 	MaxHealth = function(view, unit)
 		Unit.HealthRange(view, unit)
 		Unit.Health(view, unit)
 	end,
-	Prediction = function(view, unit)
-		Unit.Prediction(view, unit)
-	end,
-	Power = function(view, unit)
-		Unit.Power(view, unit)
-	end,
+	Prediction = Unit.Prediction,
+	Power = Unit.Power,
 	PowerType = function(view, unit)
 		Unit.PowerColor(view, unit)
 		Unit.Power(view, unit, true)
@@ -124,9 +116,7 @@ local HANDLERS = {
 		Unit.Level(view, unit)
 		Indicators.Extra(view, unit)
 	end,
-	Portrait = function(view, unit)
-		Unit.Portrait(view, unit)
-	end,
+	Portrait = Unit.Portrait,
 	Colors = function(view, unit)
 		Unit.HealthColor(view, unit, true)
 		Unit.Health(view, unit)

@@ -456,7 +456,3 @@ function Model.AccentColor(settings)
 	end
 	return K.Theme.Accent()
 end
-
-function Model.FormatTime(seconds, timerFormat)
-	return KstyleUI.Widgets.Duration.Format(seconds, timerFormat)
-end

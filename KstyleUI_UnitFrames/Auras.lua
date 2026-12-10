@@ -4,7 +4,7 @@ local _, ns = ...
 local K = KstyleUI
 local Widgets, Tokens = K.Widgets, K.Tokens
 local Settings = ns.Settings
-local Overflow = ns.Overflow
+local Overflow = Widgets.Overflow
 
 local Auras = {}
 ns.Auras = Auras
@@ -71,17 +71,7 @@ local pending = {}
 local waiting = false
 local running = false
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
-
-local logged = {}
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Log(message)
-	end
-end
+local Log, LogOnce = K.Logger(MODULE)
 
 function Auras.Open()
 	if InCombatLockdown() then

@@ -11,9 +11,7 @@ local CALLBACKS = { "CooldownViewerSettings.OnDataChanged", "EditMode.Exit" }
 
 local owner = {}
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = KstyleUI.IsSecret
 
 local function Plain(value)
 	if IsSecret(value) then

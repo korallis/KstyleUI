@@ -73,7 +73,7 @@ function Preview.Build(...)
 	local function StyleSample(entry, ctx)
 		Button.Style(entry, ctx)
 		local seconds = entry.spec.seconds
-		entry.timer:SetText(ctx.rule and seconds and ctx.rule:FormatNumber(seconds) or Model.FormatTime(seconds, ctx.timer.format))
+		entry.timer:SetText(ctx.rule and seconds and ctx.rule:FormatNumber(seconds) or Widgets.Duration.Format(seconds, ctx.timer.format))
 		entry.timer:SetShown(ctx.timer.format ~= "none")
 		if seconds and seconds < ctx.timer.expiring then
 			entry.timer:SetTextColor(Tokens.Color("timerExpiring"))

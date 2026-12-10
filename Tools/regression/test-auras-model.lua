@@ -151,7 +151,7 @@ local times = {
 	{ 24, "none", "" },
 }
 for _, case in ipairs(times) do
-	local text = Model.FormatTime(case[1], case[2])
+	local text = K.Widgets.Duration.Format(case[1], case[2])
 	check(text == case[3], case[2] .. " " .. case[1] .. " s reads " .. case[3] .. ", got " .. tostring(text))
 end
 
