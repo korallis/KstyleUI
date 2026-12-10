@@ -99,14 +99,7 @@ function Panel:Restyle()
 		Widgets.Point(cap.label, "LEFT", cap.gem, "CENTER", Widgets.Snap(self, TEXT_FROM_GEM), 0)
 		cap.label:SetSize(0, heading)
 		cap.rule:SetHeight(Widgets.Border(self))
-		cap.gem:SetVertexColor(Widgets.Rgba("capsGold", 1))
-		Widgets.PaintCapMaterial(cap.gem, cap.rule, RULE_ALPHA)
-		Widgets.TextColor(cap.label, "capsGold")
-		if Widgets.Readability("sectionHeadings") then
-			cap.label:SetTextColor(Tokens.Color("capsGold"))
-			cap.gem:SetVertexColor(Tokens.Color("capsGold"))
-			local r, g, b = Tokens.Color("capsGold")
-			cap.rule:SetColorTexture(r, g, b, RULE_ALPHA)
+		if Widgets.PaintCap(cap.gem, cap.rule, cap.label, RULE_ALPHA) then
 			Widgets.RuleBelow(cap.rule, cap, cap.label, Widgets.Snap(self, GEM_CENTRE + TEXT_FROM_GEM))
 		else
 			cap.rule:ClearAllPoints()

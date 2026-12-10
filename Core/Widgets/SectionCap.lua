@@ -4,7 +4,6 @@ local _, ns = ...
 local Widgets = ns.Widgets
 local Tokens, Scale = ns.Tokens, ns.Scale
 
-local GEM_ALPHA = 1
 local RULE_ALPHA = 0.5
 local GEM_CENTRE = 7.4
 local GEM_SIZE = 8
@@ -57,6 +56,20 @@ function Widgets.PaintCapMaterial(gem, rule, alpha)
 	if not gem.headerTracked and gem.cardHeader ~= false then
 		Widgets.CardHeader(gem)
 	end
+end
+
+function Widgets.PaintCap(gem, rule, label, alpha)
+	gem:SetVertexColor(Widgets.Rgba("capsGold", 1))
+	Widgets.PaintCapMaterial(gem, rule, alpha)
+	Widgets.TextColor(label, "capsGold")
+	local readable = Widgets.Readability("sectionHeadings")
+	if readable then
+		label:SetTextColor(Tokens.Color("capsGold"))
+		gem:SetVertexColor(Tokens.Color("capsGold"))
+		local r, g, b = Tokens.Color("capsGold")
+		rule:SetColorTexture(r, g, b, alpha)
+	end
+	return readable
 end
 
 function Widgets.RuleBelow(rule, cap, label, left, factor)
@@ -169,17 +182,9 @@ function Cap:SetLine(on)
 end
 
 function Cap:Paint()
-	self.gem:SetVertexColor(Widgets.Rgba("capsGold", GEM_ALPHA))
 	self.rule:SetColorTexture(Widgets.Rgba("capsGold", RULE_ALPHA))
-	Widgets.PaintCapMaterial(self.gem, self.rule, RULE_ALPHA)
-	Widgets.TextColor(self.label, "capsGold")
+	Widgets.PaintCap(self.gem, self.rule, self.label, RULE_ALPHA)
 	Widgets.TextColor(self.count, "muted")
-	if Widgets.Readability("sectionHeadings") then
-		self.label:SetTextColor(Tokens.Color("capsGold"))
-		self.gem:SetVertexColor(Tokens.Color("capsGold"))
-		local r, g, b = Tokens.Color("capsGold")
-		self.rule:SetColorTexture(r, g, b, RULE_ALPHA)
-	end
 end
 
 function Cap:Restyle()
