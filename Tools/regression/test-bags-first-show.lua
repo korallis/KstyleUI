@@ -1,4 +1,4 @@
--- test-bags-first-show.lua: AGENTS.md's Draw on first show for the bag window, in its default and compact layouts. The window and its slots are laid out while hidden, so on the first open, on a reopen after a bag change while closed, after a slot size change while closed, on a bag change, a removed item and a junk item landing in an empty slot while open, on a plain reopen, and on a first open in combat, at once with the item buttons not protected (the module's README) and when combat ends with them protected (as test-bags-grouping models them, with no anchoring the game blocks), also when the window closes before combat ends, every shown texture of the window draws, its title cap, close glyph and slot icons included: none is left with an invalid rect.
+-- test-bags-first-show.lua: AGENTS.md's Draw on first show for the bag window, in its default and compact layouts. The window and its slots are laid out while hidden, so on the first open, on a reopen after a bag change while closed, after a slot size change while closed, on a bag change, a removed item and a junk item landing in an empty slot while open, on a plain reopen, and on a first open in combat, at once with the item buttons not protected (the module's README) and when combat ends with them protected (as test-bags-grouping models them, with no anchoring the game blocks), also when the window closes before combat ends, every shown texture of the window draws, its title cap, close glyph and slot icons included: none is left with an invalid rect. With the category list on, which lays the closed window out and builds the list's chevrons while hidden, the fold chevron's glyph draws on the first open, folded and unfolded, on a reopen and on a first open in combat, as does the unfold chevron by the title when Hide the folded list is on.
 local B = dofile("Tools/regression/bags_env.lua")
 local W, Item = B.W, B.Item
 
@@ -109,6 +109,54 @@ for _, compact in ipairs({ false, true }) do
 	Toggle(env)
 	assert(#env._blockedAnchors == 0, layout .. ", opened and closed in combat: the game blocks " .. #env._blockedAnchors .. " anchoring calls")
 	Drawn(env, K, ns, layout .. ", opened and closed in combat, then reopened after it")
+end
+
+local function NewList(hide)
+	local env, K, ns = New(false)
+	K.Options.Write("Bags", "sidebar", true)
+	K.Options.Write("Bags", "sidebarHide", hide)
+	env.RunTimers()
+	assert(ns.Inventory.window.list and not ns.Inventory.window.panel:IsVisible(), "turning the category list on builds it in the closed window")
+	return env, K, ns
+end
+
+local function ChevronDrawn(env, K, ns, what, name)
+	Drawn(env, K, ns, what)
+	assert(ns.Inventory.window.list[name].glyph:IsVisible(), what .. ": the " .. name .. " chevron shows its glyph")
+end
+
+local function ClickChevron(env, ns, name)
+	W.Click(ns.Inventory.window.list[name])
+	env.RunTimers()
+	W.Settle(env)
+end
+
+for _, hide in ipairs({ false, true }) do
+	local mode = hide and "category list, folded list hidden" or "category list"
+	local folded = hide and "expand" or "fold"
+	local env, K, ns = NewList(hide)
+	Toggle(env)
+	ChevronDrawn(env, K, ns, mode .. ", the first open", "fold")
+	ClickChevron(env, ns, "fold")
+	assert(ns.Inventory.window.folded, mode .. ": a click on the fold chevron folds the list")
+	ChevronDrawn(env, K, ns, mode .. ", folded while open", folded)
+	Toggle(env)
+	Toggle(env)
+	ChevronDrawn(env, K, ns, mode .. ", reopened folded", folded)
+	ClickChevron(env, ns, folded)
+	assert(not ns.Inventory.window.folded, mode .. ": a click on the " .. folded .. " chevron unfolds the list")
+	ChevronDrawn(env, K, ns, mode .. ", unfolded again", "fold")
+
+	env, K, ns = NewList(hide)
+	W.Lockdown(env, SecureButtons(ns))
+	env.SetCombat(true)
+	Toggle(env)
+	local glyph = ns.Inventory.window.list.fold.glyph
+	assert(#env._blockedAnchors == 0, mode .. ", a first open in combat: the game blocks " .. #env._blockedAnchors .. " anchoring calls, the first " .. tostring(env._blockedAnchors[1]))
+	assert(glyph:IsVisible() and glyph:IsRectValid(), mode .. ", a first open in combat: the fold chevron's glyph draws at once")
+	env.SetCombat(false)
+	env.RunTimers()
+	ChevronDrawn(env, K, ns, mode .. ", a first open in combat, once combat ends", "fold")
 end
 
 print("bags first show ok")
