@@ -13,19 +13,12 @@ local MEMORIES = {
 }
 
 local seen = {}
-local logged = {}
+local _, LogOnce = ns.Logger(OWNER)
 
 ns.CVars = {}
 
 function ns.CVars.Loaded()
 	return seen.VARIABLES_LOADED == true
-end
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		ns.DevTest.Log(OWNER, message)
-	end
 end
 
 local function IsText(v)

@@ -5,9 +5,7 @@ local Effects = ns.Effects
 
 local OWNER = "EffectBursts"
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = ns.IsSecret
 
 ns.Events.Register(OWNER, "PLAYER_LEVEL_UP", function()
 	local medallion = Effects.playerMedallion

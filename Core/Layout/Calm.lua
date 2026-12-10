@@ -40,9 +40,7 @@ local calm, wait, listening = false, nil, false
 local hovered, owned = {}, {}
 local driver, ticker
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local IsSecret = ns.IsSecret
 
 local function Accessible(frame)
 	local check = frame.CanBeAccessedInContext

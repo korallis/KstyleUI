@@ -62,21 +62,8 @@ function Ease.outBack(t)
 	return 1 + (BACK + 1) * u * u * u + BACK * u * u
 end
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
-
-local logged = {}
-local function LogOnce(key, message)
-	if logged[key] then
-		return
-	end
-	logged[key] = true
-	local devtest = ns.DevTest
-	if devtest and devtest.Log then
-		pcall(devtest.Log, "Motion", message)
-	end
-end
+local IsSecret = ns.IsSecret
+local _, LogOnce = ns.Logger("Motion")
 
 local function Report(err)
 	local handler = geterrorhandler and geterrorhandler()

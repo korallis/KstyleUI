@@ -15,9 +15,7 @@ local hiddenParent
 local listening = false
 local schedule, apply
 
-local function log(message)
-	ns.DevTest.Log("Safe", message)
-end
+local log = ns.Logger("Safe")
 
 local function caller()
 	if debugstack then
