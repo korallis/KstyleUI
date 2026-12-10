@@ -2264,7 +2264,7 @@ Saved as `KstyleUIDB.profiles[<profile>].Minimap.<key>`.
 | `tooltipScale` | slider | `1` | 0.5 to 2, step 0.05 | Tooltip size | Scales the tooltips of the map's buttons, zone, clock and readouts. |
 | `accent.source` | dropdown | `"class"` | `"class"` Class colour, `"custom"` Custom colour | Accent colour | The zoom slider's fill and the active buttons follow your class colour or your own colour. |
 | `accent.color` | color | `{ r = 0.6667, g = 0.8275, b = 0.4471 }` | a colour { r, g, b }, each 0 to 1 | Custom colour | The hairline colour when it does not follow your class. |
-| `column.side` | dropdown | `"right"` | `"right"` Inside the right edge, `"left"` Inside the left edge, `"inside"` Inside the right edge | Button column side | Which edge of the map the small buttons line. |
+| `column.side` | dropdown | `"right"` | `"right"` Inside the right edge, `"left"` Inside the left edge | Button column side | Which edge of the map the small buttons line. |
 | `column.hover` | toggle | `true` | `true` or `false` | Buttons only on hover | Shows the tracking, calendar and addon buttons only while the pointer is over the map. |
 | `column.growth` | dropdown | `"down"` | `"down"` From the top, downward, `"up"` From the bottom, upward | Button order | Whether the buttons start at the top or the bottom of the column. |
 | `column.size` | slider | `19.5` | 14 to 96, step 1 | Button size | The width and height of each button in the column. |

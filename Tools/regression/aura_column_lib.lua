@@ -76,7 +76,7 @@ function M.Run(uiScale)
 			end
 			assert(#timers >= 4, at .. ": four timers are laid out")
 			for _, name in ipairs(Layouts.Names()) do
-				local layout = Layouts.Get(name, rh)
+				local layout = Layouts.Get(name)
 				local pos = layout["unitframes.target"]
 				local w, h, offset = Layouts.Footprint(name, "unitframes.target")
 				local l, bo = Layouts.Rect({ width = element.width, height = element.height }, pos, rw, rh)

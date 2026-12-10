@@ -93,7 +93,7 @@ do
 	if frames then
 		local Layouts = K.Setup.Layouts
 		local rw, rh = root:GetWidth(), root:GetHeight()
-		local layout = Layouts.Get("DPS", rh)
+		local layout = Layouts.Get("DPS")
 		function footprint(key)
 			local w, h = Layouts.Footprint("DPS", key)
 			local l, b, r, t = Layouts.Rect({ width = w, height = h }, layout[key], rw, rh)
