@@ -356,7 +356,7 @@ local function Indicators(out, w, h, o, pad, gap)
 end
 
 
-local function InsideBlock(a, aw, ah, laneGap, px)
+local function Grid(a, height, px, tooWide)
 	local count = max(0, min(a.count or 0, (a.columns or 1) * (a.rows or 1)))
 	if count <= 0 then
 		return nil
@@ -365,7 +365,7 @@ local function InsideBlock(a, aw, ah, laneGap, px)
 	local rows = max(1, min(a.rows or 1, count))
 	local size = a.size
 	while rows >= 1 do
-		size = Whole(min(a.size, (ah - (rows - 1) * spacing) / rows), px)
+		size = Whole(min(a.size, (height - (rows - 1) * spacing) / rows), px)
 		if size >= MIN_ICON or rows == 1 then
 			break
 		end
@@ -375,7 +375,7 @@ local function InsideBlock(a, aw, ah, laneGap, px)
 		return nil
 	end
 	local columns = min(a.columns or 1, ceil(count / rows))
-	while columns > 0 and aw - Line(columns, size, spacing) - laneGap < aw / 2 do
+	while columns > 0 and tooWide(Line(columns, size, spacing)) do
 		columns = columns - 1
 	end
 	if columns <= 0 then
@@ -384,6 +384,14 @@ local function InsideBlock(a, aw, ah, laneGap, px)
 	rows = min(rows, ceil(count / columns))
 	if rows > 1 and count < columns * rows then
 		rows = max(1, floor(count / columns))
+	end
+	return columns, rows, size, spacing
+end
+
+local function InsideBlock(a, aw, ah, laneGap, px)
+	local columns, rows, size, spacing = Grid(a, ah, px, function(line) return aw - line - laneGap < aw / 2 end)
+	if not columns then
+		return nil
 	end
 	return { columns = columns, rows = rows, cells = columns * rows, size = size, width = Line(columns, size, spacing), height = Line(rows, size, spacing) }
 end
@@ -473,33 +481,9 @@ function Geometry.Button(w, h, o)
 end
 
 local function OverlayBlock(a, bar, room, px)
-	local count = max(0, min(a.count or 0, (a.columns or 1) * (a.rows or 1)))
-	if count <= 0 then
+	local columns, rows, size, spacing = Grid(a, room.bottom - room.top, px, function(line) return line > bar.width * BLOCK_SHARE end)
+	if not columns then
 		return nil
-	end
-	local spacing = a.spacing or 0
-	local rows = max(1, min(a.rows or 1, count))
-	local size = a.size
-	while rows >= 1 do
-		size = Whole(min(a.size, (room.bottom - room.top - (rows - 1) * spacing) / rows), px)
-		if size >= MIN_ICON or rows == 1 then
-			break
-		end
-		rows = rows - 1
-	end
-	if size < MIN_PART then
-		return nil
-	end
-	local columns = min(a.columns or 1, ceil(count / rows))
-	while columns > 0 and Line(columns, size, spacing) > bar.width * BLOCK_SHARE do
-		columns = columns - 1
-	end
-	if columns <= 0 then
-		return nil
-	end
-	rows = min(rows, ceil(count / columns))
-	if rows > 1 and count < columns * rows then
-		rows = max(1, floor(count / columns))
 	end
 	local width, height = Line(columns, size, spacing), Line(rows, size, spacing)
 	local right = a.position:find("RIGHT$") ~= nil

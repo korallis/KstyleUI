@@ -617,10 +617,7 @@ local function Bind(f)
 		if not f.indicators then
 			return
 		end
-		local ok, err = pcall(Configure, f)
-		if not ok then
-			Style.LogOnce("slotsConfigure", "configuring the indicators failed: " .. tostring(err))
-		end
+		Style.Try("slotsConfigure", "configuring the indicators failed: ", Configure, f)
 	end
 	f.indicators:Show()
 	SetUnit(f, f.unit or "none")
@@ -631,10 +628,7 @@ local function Applied(f)
 	if f.sample then
 		Slots.LayoutSamples(f)
 	elseif f.indicators then
-		local ok, err = pcall(Configure, f)
-		if not ok then
-			Style.LogOnce("slotsConfigure", "configuring the indicators failed: " .. tostring(err))
-		end
+		Style.Try("slotsConfigure", "configuring the indicators failed: ", Configure, f)
 	end
 end
 Style.appliers[#Style.appliers + 1] = Applied

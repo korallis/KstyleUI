@@ -665,9 +665,7 @@ local function StyleGroup(container, key)
 	end
 	if not changed then return true end
 	for i = 1, count do
-		local ok, err = pcall(StyleIcon, container:GetAuraGroupFrame(key, i))
-		if not ok then
-			Style.LogOnce("auraStyle", "restyling an aura icon failed: " .. tostring(err))
+		if not Style.Try("auraStyle", "restyling an aura icon failed: ", StyleIcon, container:GetAuraGroupFrame(key, i)) then
 			return false
 		end
 	end
@@ -693,10 +691,7 @@ function RestyleNow(f)
 		StyleGroup(f.buffs, BUFFS)
 	end
 	for i = 1, #Auras.restylers do
-		local ok, err = pcall(Auras.restylers[i], f)
-		if not ok then
-			Style.LogOnce("auraRestyler", "restyling a group frame aura part failed: " .. tostring(err))
-		end
+		Style.Try("auraRestyler", "restyling a group frame aura part failed: ", Auras.restylers[i], f)
 	end
 	if not container then
 		f.auraInputsDirty = nil
@@ -708,17 +703,11 @@ function RestyleNow(f)
 		end
 	end
 	for _, entry in ipairs(f.debuffGlows or {}) do
-		local ok, err = pcall(entry.restyle, entry.glow)
-		if not ok then
-			Style.LogOnce("glowStyle", "restyling the debuff glow failed: " .. tostring(err))
-		end
+		Style.Try("glowStyle", "restyling the debuff glow failed: ", entry.restyle, entry.glow)
 	end
 	if f.dispelWash then
 		Under(f, f.dispelFrame)
-		local ok, err = pcall(LayoutDispel, f.dispelWash, f.dispelRing, f.dispelFrame, f.chrome:Chamfer(), true)
-		if not ok then
-			Style.LogOnce("dispelStyle", "laying out the dispel highlight failed: " .. tostring(err))
-		end
+		Style.Try("dispelStyle", "laying out the dispel highlight failed: ", LayoutDispel, f.dispelWash, f.dispelRing, f.dispelFrame, f.chrome:Chamfer(), true)
 	end
 	f.auraInputsDirty = nil
 end
@@ -818,10 +807,7 @@ local function BuildIcon(button, key)
 end
 
 local function InitIcon(button, key)
-	local ok, err = pcall(BuildIcon, button, key)
-	if not ok then
-		Style.LogOnce("auraButton", "building a debuff icon failed: " .. tostring(err))
-	end
+	Style.Try("auraButton", "building a debuff icon failed: ", BuildIcon, button, key)
 end
 
 local function GroupInit(key)
@@ -832,9 +818,7 @@ end
 
 function Auras.Dress(button, owner, size, key)
 	owners[button:GetParent()] = owner
-	local ok, err = pcall(BuildIcon, button, key)
-	if not ok then
-		Style.LogOnce("auraButton", "building an indicator icon failed: " .. tostring(err))
+	if not Style.Try("auraButton", "building an indicator icon failed: ", BuildIcon, button, key) then
 		return
 	end
 	local p = parts[button]
@@ -915,8 +899,7 @@ local function ConfigureType(f, filter)
 	local highlights, on = f.highlights, Settings.current.dispel.icon ~= "NONE"
 	if on and highlights and f.typeSlot == nil and Enum and Enum.CustomAuraButtonDispelTypeTextureStyle and K.ColorVision then
 		f.typeSlot = pcall(highlights.AddAuraSlot, highlights, TYPE_SLOT, filter, { initializeFrame = function(slot)
-			local built, err = pcall(BuildType, slot, f)
-			if not built then Style.LogOnce("typeBuild", "building the dispel type icon failed: " .. tostring(err)) end
+			Style.Try("typeBuild", "building the dispel type icon failed: ", BuildType, slot, f)
 		end })
 	end
 	if f.typeSlot then
@@ -959,22 +942,13 @@ local function SetUnit(f, unit)
 	end
 	local ok, err = pcall(container.SetUnit, container, unit)
 	if f.highlights then
-		local lit, litErr = pcall(f.highlights.SetUnit, f.highlights, unit)
-		if not lit then
-			Style.LogOnce("highlightUnit", "a highlight container refused a unit: " .. tostring(litErr))
-		end
+		Style.Try("highlightUnit", "a highlight container refused a unit: ", f.highlights.SetUnit, f.highlights, unit)
 	end
 	if f.dispelMore then
-		local set, moreErr = pcall(f.dispelMore.ghost.SetUnit, f.dispelMore.ghost, unit)
-		if not set then
-			Style.LogOnce("dispelMoreUnit", "the dispel overflow ghost refused a unit: " .. tostring(moreErr))
-		end
+		Style.Try("dispelMoreUnit", "the dispel overflow ghost refused a unit: ", f.dispelMore.ghost.SetUnit, f.dispelMore.ghost, unit)
 	end
 	if f.debuffChip then
-		local set, chipErr = pcall(Widgets.Overflow.SetUnit, f.debuffChip, unit)
-		if not set then
-			Style.LogOnce("debuffChipUnit", "the debuff count chip refused a unit: " .. tostring(chipErr))
-		end
+		Style.Try("debuffChipUnit", "the debuff count chip refused a unit: ", Widgets.Overflow.SetUnit, f.debuffChip, unit)
 	end
 	if ok then
 		f.aurasUnit = unit
@@ -1199,10 +1173,7 @@ local function NewContainer(f)
 			local made, glowErr = pcall(highlights.AddAuraSlot, highlights, key, GLOW_FILTER, {
 				candidateFilters = candidates,
 				initializeFrame = function(slot)
-					local built, buildErr = pcall(Auras.BuildGlow, slot, f)
-					if not built then
-						Style.LogOnce("glowBuild", "building the debuff glow failed: " .. tostring(buildErr))
-					end
+					Style.Try("glowBuild", "building the debuff glow failed: ", Auras.BuildGlow, slot, f)
 				end,
 			})
 			if made then
@@ -1225,10 +1196,7 @@ local function NewContainer(f)
 		end
 		local slotted, slotErr = pcall(highlights.AddAuraSlot, highlights, SLOT, DISPEL_FILTERS[a.dispelFilter] or DISPEL_FILTERS.PLAYER, {
 			initializeFrame = function(slot)
-				local built, buildErr = pcall(BuildDispel, slot, f)
-				if not built then
-					Style.LogOnce("dispelBuild", "building the dispel highlight failed: " .. tostring(buildErr))
-				end
+				Style.Try("dispelBuild", "building the dispel highlight failed: ", BuildDispel, slot, f)
 			end,
 		})
 		f.dispelSlot = slotted
@@ -1449,16 +1417,10 @@ local function Layout(f)
 		return
 	end
 	if f.auras then
-		local ok, err = pcall(Configure, f)
-		if not ok then
-			Style.LogOnce("auraConfigure", "configuring debuffs failed: " .. tostring(err))
-		end
+		Style.Try("auraConfigure", "configuring debuffs failed: ", Configure, f)
 	end
 	if f.buffs then
-		local ok, err = pcall(ConfigureBuffs, f)
-		if not ok then
-			Style.LogOnce("buffConfigure", "configuring heal icons failed: " .. tostring(err))
-		end
+		Style.Try("buffConfigure", "configuring heal icons failed: ", ConfigureBuffs, f)
 	end
 end
 
