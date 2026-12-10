@@ -29,10 +29,6 @@ function G.IsAnchor(anchor)
 	return type(anchor) == "string" and FRACTION[anchor] ~= nil
 end
 
-function G.IsHandle(handle)
-	return type(handle) == "string" and HANDLE[handle] ~= nil
-end
-
 function G.Fraction(anchor)
 	local f = FRACTION[anchor]
 	return f[1], f[2]

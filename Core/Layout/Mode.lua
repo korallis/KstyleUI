@@ -305,6 +305,19 @@ function Mode.Select(key)
 	PlaceTags(old, key)
 end
 
+local function Rule(line, parent, pos, border, vertical)
+	line:ClearAllPoints()
+	if vertical then
+		line:SetPoint("TOPLEFT", parent, "TOPLEFT", pos, 0)
+		line:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", pos, 0)
+		line:SetWidth(border)
+	else
+		line:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, pos)
+		line:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, pos)
+		line:SetHeight(border)
+	end
+end
+
 local function ShowGuide(guide, at, vertical)
 	if at == nil then
 		guide:Hide()
@@ -319,16 +332,7 @@ local function ShowGuide(guide, at, vertical)
 	end
 	local fade = clear and not shown
 	guide.at, guide.border = pos, border
-	guide:ClearAllPoints()
-	if vertical then
-		guide:SetPoint("TOPLEFT", overlay, "TOPLEFT", pos, 0)
-		guide:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", pos, 0)
-		guide:SetWidth(border)
-	else
-		guide:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", 0, pos)
-		guide:SetPoint("BOTTOMRIGHT", overlay, "BOTTOMRIGHT", 0, pos)
-		guide:SetHeight(border)
-	end
+	Rule(guide, overlay, pos, border, vertical)
 	Widgets.Tint(guide, "accent", clear and 1 or GUIDE_ALPHA)
 	if fade then
 		Motion.FadeIn(guide, (Motion.Moment("snap")))
@@ -764,17 +768,7 @@ local function PlaceLine(i, vertical, at, centre, pixel, border)
 		line:SetColorTexture(Tokens.Color("white"))
 		gridLines[i] = line
 	end
-	local pos = G.Align(at - border / 2, pixel)
-	line:ClearAllPoints()
-	if vertical then
-		line:SetPoint("TOPLEFT", grid, "TOPLEFT", pos, 0)
-		line:SetPoint("BOTTOMLEFT", grid, "BOTTOMLEFT", pos, 0)
-		line:SetWidth(border)
-	else
-		line:SetPoint("BOTTOMLEFT", grid, "BOTTOMLEFT", 0, pos)
-		line:SetPoint("BOTTOMRIGHT", grid, "BOTTOMRIGHT", 0, pos)
-		line:SetHeight(border)
-	end
+	Rule(line, grid, G.Align(at - border / 2, pixel), border, vertical)
 	if centre then
 		Widgets.Tint(line, "accent", GRID_CENTRE_ALPHA)
 	else

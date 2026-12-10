@@ -418,10 +418,8 @@ local function BuildClassicWelcome(page)
 	local list = Paragraph(page, "body", "textEmphasis", 520)
 	Widgets.Point(list, "TOPLEFT", caption, "BOTTOMLEFT", 0, -gap("gapSmall"))
 	page.caption, page.list = caption, list
-	WelcomeSteps(page)
 	local note = Paragraph(page, "body", "text", 520)
 	Widgets.Point(note, "TOPLEFT", list, "BOTTOMLEFT", 0, -gap("gapHuge"))
-	note:SetText(L["Close this window and KstyleUI applies your current picks, which start as the DPS layout with every module on. Keep my UI leaves the game's own interface as it is."])
 	return title, note
 end
 
@@ -481,9 +479,7 @@ local function BuildBrandedWelcome(page)
 	Widgets.Point(list, "TOPLEFT", caption, "BOTTOMLEFT", 0, -gutter)
 	local note = Paragraph(page, "body", "text", width - pad * 2)
 	Widgets.Point(note, "BOTTOMLEFT", page, "BOTTOMLEFT", pad, gutter)
-	note:SetText(L["Close this window and KstyleUI applies your current picks, which start as the DPS layout with every module on. Keep my UI leaves the game's own interface as it is."])
 	page.hero, page.pictures, page.features, page.caption, page.list = hero, pictures, features, caption, list
-	WelcomeSteps(page)
 	page.title, page.note, page.body, page.version = title, note, body, version
 	return title, note
 end
@@ -686,41 +682,6 @@ local function Roles()
 end
 
 local Preview = {}
-local FitLabel
-
-local function PlaceSlot(preview, s, line, style)
-	local want = Layouts.Slot(preview.layout, nil, style)
-	local l, b, r, t = Layouts.Rect(want, want, REFERENCE_WIDTH, REFERENCE_HEIGHT, style)
-	local slot = preview.slot
-	slot:Show()
-	slot:ClearAllPoints()
-	Widgets.Point(slot, "BOTTOMLEFT", preview, "BOTTOMLEFT", Widgets.Snap(preview, l * s), Widgets.Snap(preview, b * s))
-	slot:SetSize(Widgets.Snap(preview, (r - l) * s), Widgets.Snap(preview, (t - b) * s))
-	slot.fill:SetColorTexture(Widgets.Rgba("accent", SLOT_FILL))
-	local top, bottom, left, right = slot.edges[1], slot.edges[2], slot.edges[3], slot.edges[4]
-	for _, edge in ipairs(slot.edges) do
-		edge:SetColorTexture(Widgets.Rgba("accent", SLOT_EDGE))
-		edge:ClearAllPoints()
-	end
-	Widgets.Point(top, "TOPLEFT")
-	Widgets.Point(top, "TOPRIGHT")
-	top:SetHeight(line)
-	Widgets.Point(bottom, "BOTTOMLEFT")
-	Widgets.Point(bottom, "BOTTOMRIGHT")
-	bottom:SetHeight(line)
-	Widgets.Point(left, "TOPLEFT")
-	Widgets.Point(left, "BOTTOMLEFT")
-	left:SetWidth(line)
-	Widgets.Point(right, "TOPRIGHT")
-	Widgets.Point(right, "BOTTOMRIGHT")
-	right:SetWidth(line)
-	local label = slot.label
-	label:ClearAllPoints()
-	Widgets.Point(label, "CENTER", slot, "CENTER", 0, 0)
-	label:SetJustifyH("CENTER")
-	Widgets.StyleText(label, "caption")
-	label:SetShown(FitLabel(label, STORY, slot:GetWidth(), slot:GetHeight()))
-end
 
 local function Widest(label, lines)
 	local widest = 0
@@ -766,7 +727,39 @@ local function Fit(label, element, width, height)
 	return false
 end
 
-FitLabel = Fit
+local function PlaceSlot(preview, s, line, style)
+	local want = Layouts.Slot(preview.layout, nil, style)
+	local l, b, r, t = Layouts.Rect(want, want, REFERENCE_WIDTH, REFERENCE_HEIGHT, style)
+	local slot = preview.slot
+	slot:Show()
+	slot:ClearAllPoints()
+	Widgets.Point(slot, "BOTTOMLEFT", preview, "BOTTOMLEFT", Widgets.Snap(preview, l * s), Widgets.Snap(preview, b * s))
+	slot:SetSize(Widgets.Snap(preview, (r - l) * s), Widgets.Snap(preview, (t - b) * s))
+	slot.fill:SetColorTexture(Widgets.Rgba("accent", SLOT_FILL))
+	local top, bottom, left, right = slot.edges[1], slot.edges[2], slot.edges[3], slot.edges[4]
+	for _, edge in ipairs(slot.edges) do
+		edge:SetColorTexture(Widgets.Rgba("accent", SLOT_EDGE))
+		edge:ClearAllPoints()
+	end
+	Widgets.Point(top, "TOPLEFT")
+	Widgets.Point(top, "TOPRIGHT")
+	top:SetHeight(line)
+	Widgets.Point(bottom, "BOTTOMLEFT")
+	Widgets.Point(bottom, "BOTTOMRIGHT")
+	bottom:SetHeight(line)
+	Widgets.Point(left, "TOPLEFT")
+	Widgets.Point(left, "BOTTOMLEFT")
+	left:SetWidth(line)
+	Widgets.Point(right, "TOPRIGHT")
+	Widgets.Point(right, "BOTTOMRIGHT")
+	right:SetWidth(line)
+	local label = slot.label
+	label:ClearAllPoints()
+	Widgets.Point(label, "CENTER", slot, "CENTER", 0, 0)
+	label:SetJustifyH("CENTER")
+	Widgets.StyleText(label, "caption")
+	label:SetShown(Fit(label, STORY, slot:GetWidth(), slot:GetHeight()))
+end
 
 local function Name(rect, width, height)
 	local label, element = rect.label, rect.element

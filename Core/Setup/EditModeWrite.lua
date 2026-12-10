@@ -23,16 +23,7 @@ local function Fn(holder, name)
 	return IsTable(holder) and type(holder[name]) == "function"
 end
 
-local function Copy(value)
-	if type(value) ~= "table" then
-		return value
-	end
-	local out = {}
-	for k, v in pairs(value) do
-		out[k] = Copy(v)
-	end
-	return out
-end
+local Copy, Same = ns.Options.Copy, ns.Options.Equal
 
 local function FindSystem(layout, system, index)
 	for _, entry in ipairs(IsTable(layout.systems) and layout.systems or {}) do
@@ -70,23 +61,6 @@ local function Place(layout, place)
 	entry.isInDefaultPosition = false
 	for setting, value in pairs(place.settings) do
 		SetSetting(entry, setting, value)
-	end
-	return true
-end
-
-local function Same(a, b)
-	if type(a) ~= "table" or type(b) ~= "table" then
-		return a == b
-	end
-	for key, value in pairs(a) do
-		if not Same(value, b[key]) then
-			return false
-		end
-	end
-	for key in pairs(b) do
-		if a[key] == nil then
-			return false
-		end
 	end
 	return true
 end
@@ -358,9 +332,7 @@ function EditMode.Write(name, story, replace, keep, backup)
 	local activated, refusal = pcall(C_EditMode.SetActiveLayout, index)
 	if not activated then
 		log("Edit Mode: SetActiveLayout failed (" .. tostring(refusal) .. "); pick " .. layoutName .. " in Edit Mode")
-	end
-	if not activated then
-		last = { state = "failed", name = name, layout = layoutName, reason = "SetActiveLayout failed", why = L["Edit Mode saved it but did not switch to it. Try again, or pick it in Edit Mode."], notes = notes }
+		last ={ state = "failed", name = name, layout = layoutName, reason = "SetActiveLayout failed", why = L["Edit Mode saved it but did not switch to it. Try again, or pick it in Edit Mode."], notes = notes }
 		Tell(notes)
 		return true
 	end
@@ -400,6 +372,25 @@ function EditMode.ActiveName()
 	return all and (Own(all, active)) or nil
 end
 
+local function Commit(all, active, layout, places, kept, later, where)
+	local saved, err = pcall(C_EditMode.SaveLayouts, { layouts = all, activeLayout = active })
+	if not saved then
+		log("Edit Mode: C_EditMode.SaveLayouts failed (" .. tostring(err) .. "); " .. kept)
+		return false
+	end
+	Remember(layout, places)
+	local activated, refusal = pcall(C_EditMode.SetActiveLayout, active)
+	if not activated then
+		log("Edit Mode: SetActiveLayout failed (" .. tostring(refusal) .. "); " .. later)
+	end
+	local labels = {}
+	for i, place in ipairs(places) do
+		labels[i] = place.label
+	end
+	log("Edit Mode: placed " .. table.concat(labels, ", ") .. where .. layout.layoutName)
+	return true
+end
+
 local function WriteRows()
 	queued = false
 	if Light() then
@@ -431,22 +422,7 @@ local function WriteRows()
 	if not changed then
 		return false
 	end
-	local saved, err = pcall(C_EditMode.SaveLayouts, { layouts = all, activeLayout = active })
-	if not saved then
-		log("Edit Mode: C_EditMode.SaveLayouts failed (" .. tostring(err) .. "); Blizzard's essential and utility cooldowns stay where they were")
-		return false
-	end
-	Remember(layout, rows)
-	local activated, refusal = pcall(C_EditMode.SetActiveLayout, active)
-	if not activated then
-		log("Edit Mode: SetActiveLayout failed (" .. tostring(refusal) .. "); the rows move at the next reload")
-	end
-	local labels = {}
-	for i, place in ipairs(rows) do
-		labels[i] = place.label
-	end
-	log("Edit Mode: placed " .. table.concat(labels, ", ") .. " on KstyleUI's own rows in " .. layoutName)
-	return true
+	return Commit(all, active, layout, rows, "Blizzard's essential and utility cooldowns stay where they were", "the rows move at the next reload", " on KstyleUI's own rows in ")
 end
 
 local function Mine(layout, place)
@@ -480,22 +456,7 @@ function EditMode.Restyle(name, story, stamped)
 	if #moved == 0 then
 		return false
 	end
-	local saved, err = pcall(C_EditMode.SaveLayouts, { layouts = all, activeLayout = active })
-	if not saved then
-		log("Edit Mode: C_EditMode.SaveLayouts failed (" .. tostring(err) .. "); Blizzard's cooldown viewers keep their places")
-		return false
-	end
-	Remember(layout, moved)
-	local activated, refusal = pcall(C_EditMode.SetActiveLayout, active)
-	if not activated then
-		log("Edit Mode: SetActiveLayout failed (" .. tostring(refusal) .. "); the viewers move at the next reload")
-	end
-	local labels = {}
-	for i, place in ipairs(moved) do
-		labels[i] = place.label
-	end
-	log("Edit Mode: placed " .. table.concat(labels, ", ") .. " for the HUD style in " .. layout.layoutName)
-	return true
+	return Commit(all, active, layout, moved, "Blizzard's cooldown viewers keep their places", "the viewers move at the next reload", " for the HUD style in ")
 end
 
 function EditMode.PlaceRows()

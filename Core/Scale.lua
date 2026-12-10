@@ -49,11 +49,8 @@ local state = {
 	textFloor = true,
 }
 
-local function Fire(event, ...)
-	local callbacks = ns.Callbacks
-	if callbacks and callbacks.Fire then
-		callbacks.Fire(event, ...)
-	end
+local function Fire(...)
+	ns.Callbacks.Fire(...)
 end
 
 local Log = ns.Logger("Scale")
@@ -379,9 +376,7 @@ function Scale.Aspect()
 	return state.aspect
 end
 
-function Scale.Arrangement()
-	return ArrangementSetting()
-end
+Scale.Arrangement = ArrangementSetting
 
 function Scale.Pixel(n)
 	return (n or 1) * state.pixel

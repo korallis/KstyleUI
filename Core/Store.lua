@@ -453,9 +453,7 @@ function Store.WithDefaults(section, values)
 	return out
 end
 
-function Store.WithoutDefaults(settings)
-	return stripProfile(settings)
-end
+Store.WithoutDefaults = stripProfile
 
 function Store.IsLoaded()
 	return db ~= nil
