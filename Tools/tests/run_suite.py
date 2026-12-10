@@ -29,6 +29,7 @@ HELPERS = ("Tools/tests/run_suite.py", "Tools/tests/subprocess_budget.py")
 TOOL_TESTS = {
     "test_affected.py": ("Tools/regression/*.py", "Tools/regression/run-all.sh", "Tools/regression/trace.lua",
                          "Tools/regression/fs.lua", "Tools/regression/load_files.lua"),
+    "test_apt_install.py": ("Tools/hooks/apt-install.sh",),
     "test_check_package.py": ("Tools/hooks/check-package.sh",),
     "test_check_pr.py": ("Tools/hooks/check-pr.sh", ".github/PULL_REQUEST_TEMPLATE.md"),
     "test_crlf.py": ("Tools/dev/crlf.py", ".gitattributes"),
