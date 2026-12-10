@@ -266,17 +266,7 @@ function Model.Lookup(root, key)
 	return node
 end
 
-local function Copy(value)
-	if type(value) ~= "table" then
-		return value
-	end
-	local out = {}
-	for k, v in pairs(value) do
-		out[k] = Copy(v)
-	end
-	return out
-end
-Model.Copy = Copy
+local Copy = K.Options.Copy
 
 local FIELDS = { "min", "max", "step", "shown", "options", "hasAlpha", "maxLetters", "scope", "pin", "advanced" }
 

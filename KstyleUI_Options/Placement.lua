@@ -42,7 +42,6 @@ local STRATA = {
 	{ value = "MEDIUM", label = L["Medium"] },
 	{ value = "HIGH", label = L["High"] },
 }
-Pages.ANCHORS, Pages.SHOWN, Pages.STRATA = ANCHORS, SHOWN, STRATA
 
 local ELEMENT_FIELDS = { "anchor", "x", "y", "width", "height", "scale", "shown", "alphaCombat", "alphaIdle", "strata" }
 local FALLBACK = { anchor = "CENTER", x = 0, y = 0, scale = 1, shown = "always", alphaCombat = 1, alphaIdle = 1, strata = "MEDIUM" }
@@ -202,7 +201,7 @@ function Pages.ElementItems(element, page, level)
 			return settings and settings.link and settings.link[field]
 		end, function(value)
 			local settings = ElementSettings(key)
-			local changed = Model.Copy(settings and settings.link or {})
+			local changed = K.Options.Copy(settings and settings.link or {})
 			changed[field] = value ~= "" and value ~= 0 and value or nil
 			set("link")(next(changed) and changed or nil)
 		end

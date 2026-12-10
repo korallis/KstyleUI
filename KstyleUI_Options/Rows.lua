@@ -27,9 +27,7 @@ local TASK_HEIGHT = 36
 local SAMPLE_WIDTH, SAMPLE_HEIGHT = 180, 90
 local HEIGHT_CACHE = 6000
 
-local function Snap(frame, units)
-	return Widgets.Snap(frame, units)
-end
+local Snap = Widgets.Snap
 
 local function Gap(frame, name)
 	return Snap(frame, Tokens.Size(name or "gapMedium"))
