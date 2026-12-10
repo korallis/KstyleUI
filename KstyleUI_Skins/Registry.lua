@@ -11,6 +11,7 @@ local MODULE = "Skins"
 local MAX_HELP = 100
 
 local order, byKey = {}, {}
+local pieces = K.Parts.New(order, "Start", "Stop")
 local applied, waiting, hooked, failed, switched, stillOn = {}, {}, {}, {}, {}, {}
 local closed, running, reporting = false, false, false
 
@@ -73,6 +74,9 @@ function Skins.Add(def)
 	end
 	if def.rows ~= nil and (type(def.rows) ~= "table" or type(def.defaults) ~= "table") then
 		Fail(key .. ": rows must be a list of settings rows, with defaults for their keys")
+	end
+	if (def.Start ~= nil or def.Stop ~= nil) and (type(def.Start) ~= "function" or type(def.Stop) ~= "function") then
+		Fail(key .. ": Start and Stop come as a pair of functions; Stop undoes what Start did")
 	end
 	order[#order + 1] = def
 	byKey[key] = def
@@ -393,11 +397,13 @@ function Skins.Start()
 	end
 	ArmAll()
 	ns.Style.SyncButtonFonts()
+	pieces.Start()
 end
 
 function Skins.Stop()
 	running = false
 	waiting = {}
+	pieces.Stop()
 	for _, def in ipairs(order) do
 		Switch(def, false)
 	end

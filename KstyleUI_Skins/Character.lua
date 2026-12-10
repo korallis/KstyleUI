@@ -23,6 +23,8 @@ local TOKEN_CHECKS = { "InactiveCheckbox", "BackpackCheckbox" }
 
 local SLOT_AMMO, SLOT_SHIRT, SLOT_TABARD = 0, 4, 19
 local NO_LEVEL = { [SLOT_AMMO] = true, [SLOT_SHIRT] = true, [SLOT_TABARD] = true }
+local LEVELS_OWNER = "Skins.ItemLevels"
+local LEVEL_SETTINGS = { [KEY .. ".enabled"] = true, [KEY .. ".itemLevels"] = true }
 
 local WEAK = { __mode = "k" }
 local slots = setmetatable({}, WEAK)
@@ -32,6 +34,7 @@ local levelLinks = setmetatable({}, WEAK)
 
 local Log = K.Logger("Skins", KEY .. ": ")
 local IsSecret = K.IsSecret
+local stillOn = Skins.StillOn(KEY)
 
 local function Frame(name)
 	local frame = _G[name]
@@ -88,11 +91,14 @@ local function ShowLevel(button, unit, link)
 	return true
 end
 
+local function LevelsOn()
+	return stillOn() and Skins.Setting(KEY, "itemLevels")
+end
+
 local function PaintLevel(button, unit)
 	local id = button:GetID()
-	local on = not IsSecret(id) and not IsSecret(unit) and type(unit) == "string" and not NO_LEVEL[id]
-		and K.Modules.IsRunning("Skins") and Skins.IsOn(KEY) and Skins.Setting(KEY, "itemLevels")
-	local link = on and type(GetInventoryItemLink) == "function" and GetInventoryItemLink(unit, id)
+	local readable = not IsSecret(id) and not IsSecret(unit) and type(unit) == "string" and not NO_LEVEL[id]
+	local link = readable and type(GetInventoryItemLink) == "function" and GetInventoryItemLink(unit, id)
 	if IsSecret(link) or type(link) ~= "string" then
 		link = false
 	end
@@ -130,21 +136,40 @@ local function PaintLevels()
 	end
 end
 
-K.Callbacks.Register("SettingChanged", "Skins.ItemLevels", function(_, module, key)
-	if module == "Skins" and key == "character.itemLevels" then
-		PaintLevels()
+local function ClearLevels()
+	for button in pairs(levelLinks) do
+		levelLinks[button] = false
 	end
-end)
-K.Callbacks.Register("ProfileChanged", "Skins.ItemLevels", PaintLevels)
+	for _, text in pairs(levelTexts) do
+		text:Hide()
+	end
+end
+
+local function SyncLevels()
+	if LevelsOn() then
+		PaintLevels()
+	else
+		ClearLevels()
+	end
+end
+
+local function OnLevelSetting(_, module, key)
+	if module == "Skins" and LEVEL_SETTINGS[key] then
+		SyncLevels()
+	end
+end
 
 local function OnSlotEvent(button, event, slot)
+	if not LevelsOn() then
+		return
+	end
 	local id = event == "PLAYER_EQUIPMENT_CHANGED" and button:GetID()
 	if event == nil or not IsSecret(id) and id == slot then
 		PaintLevel(button, "player")
 	end
 end
 
-local inspectHooked = false
+local loaderHooked, inspectHooked = false, false
 
 local function HookInspect()
 	if inspectHooked or type(InspectPaperDollItemSlotButton_Update) ~= "function" then
@@ -152,14 +177,27 @@ local function HookInspect()
 	end
 	inspectHooked = true
 	hooksecurefunc("InspectPaperDollItemSlotButton_Update", function(button)
-		PaintLevel(button, InspectUnit())
+		if LevelsOn() then
+			PaintLevel(button, InspectUnit())
+		end
 	end)
 end
 
-if type(InspectFrame_LoadUI) == "function" then
-	hooksecurefunc("InspectFrame_LoadUI", HookInspect)
+local function StartLevels()
+	K.Callbacks.Register("SettingChanged", LEVELS_OWNER, OnLevelSetting)
+	K.Callbacks.Register("ProfileChanged", LEVELS_OWNER, SyncLevels)
+	if not loaderHooked and type(InspectFrame_LoadUI) == "function" then
+		loaderHooked = true
+		hooksecurefunc("InspectFrame_LoadUI", HookInspect)
+	end
+	HookInspect()
+	SyncLevels()
 end
-HookInspect()
+
+local function StopLevels()
+	K.Callbacks.UnregisterAll(LEVELS_OWNER)
+	ClearLevels()
+end
 
 local function SkinSlot(button)
 	if slots[button] then
@@ -193,7 +231,7 @@ local function SkinSlot(button)
 	end
 	slots[button] = Parts.Rim(button, { outset = Tokens.Size("gapTiny") })
 	PaintSlot(button)
-	PaintLevel(button, "player")
+	OnSlotEvent(button)
 	button:HookScript("OnShow", OnSlotEvent)
 	button:HookScript("OnEvent", OnSlotEvent)
 end
@@ -486,4 +524,6 @@ Skins.Add({
 	metrics = true,
 	Apply = Apply,
 	OnSetting = OnSetting,
+	Start = StartLevels,
+	Stop = StopLevels,
 })
