@@ -97,8 +97,7 @@ jobs:
       - name: Install hosted Lua 5.1
         run: |
           mkdir -p "$HOME/.cache/lua51/partial"
-          sudo apt-get update -qq
-          sudo apt-get -o Dir::Cache::archives="$HOME/.cache/lua51" install -y lua5.1
+          bash Tools/hooks/apt-install.sh -o Dir::Cache::archives="$HOME/.cache/lua51" lua5.1
           lua5.1 -v 2>&1 | grep '^Lua 5\.1\.5 '
       - name: The Lua test files the change reaches, one slice
         env:
@@ -194,8 +193,7 @@ jobs:
         env:
           CACHE_HIT: ${{ steps.tools.outputs.cache-hit }}
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y lua5.1 luajit luarocks
+          bash Tools/hooks/apt-install.sh lua5.1 luajit luarocks
           if [ "$CACHE_HIT" != true ]; then
             luarocks --local --lua-version=5.1 install luacheck 1.2.0
             python3 -m venv "$HOME/.local/share/wow-dev/venv"
