@@ -1,12 +1,13 @@
--- Parts.lua: the pieces skins draw on KstyleUI's own child frames: quality rims, accent lines, side tabs, the quest card's title cap on a window (a gilt diamond, the title at the left, a rule to the close glyph), the docked-tab treatment that grows a window's glass around the tabs Blizzard hangs past its edge (a side column behind a seam hairline, a bottom tab strip inset with none), dropdowns, list rows and fill bars.
+-- Parts.lua: the pieces skins draw on KstyleUI's own child frames: quality rims and their settings, accent lines, side tabs, the quest card's title cap on a window (a gilt diamond, the title at the left, a rule to the close glyph), the docked-tab treatment that grows a window's glass around the tabs Blizzard hangs past its edge (a side column behind a seam hairline, a bottom tab strip inset with none), dropdowns, list rows and fill bars.
 local _, ns = ...
 
 local K = KstyleUI
-local Skin, Tokens, Widgets = K.Skin, K.Tokens, K.Widgets
+local Skin, Tokens, Widgets, Theme, L = K.Skin, K.Tokens, K.Widgets, K.Theme, K.L
 
 local Parts = {}
 ns.Parts = Parts
 
+local QUALITY_POOR, QUALITY_COMMON, QUALITY_UNCOMMON, QUALITY_RARE, QUALITY_EPIC = 0, 1, 2, 3, 4
 local LEVEL_BELOW = 1
 local LINE_UNITS = 2
 local BAR_UNITS = 10
@@ -85,6 +86,42 @@ end
 
 function Parts.RimOf(frame)
 	return rims[frame]
+end
+
+function Parts.Quality(key, rim, quality)
+	if not rim then
+		return
+	end
+	local Skins = ns.Skins
+	if not Skins.Setting(key, "qualityBorders") or IsSecret(quality) or type(quality) ~= "number" or quality < Skins.Setting(key, "qualityFrom") then
+		rim:SetRimColor(nil)
+		return
+	end
+	rim:SetRimColor(Theme.QualityColor(quality))
+end
+
+function Parts.QualityDefaults()
+	return { qualityBorders = true, qualityFrom = QUALITY_UNCOMMON }
+end
+
+function Parts.QualityRows(help, fromHelp)
+	return {
+		{ type = "toggle", key = "qualityBorders", label = L["Quality borders"], help = help },
+		{
+			type = "dropdown", key = "qualityFrom", label = L["Colour borders from"],
+			options = {
+				{ value = QUALITY_POOR, label = L["Poor and better"] },
+				{ value = QUALITY_COMMON, label = L["Common and better"] },
+				{ value = QUALITY_UNCOMMON, label = L["Uncommon and better"] },
+				{ value = QUALITY_RARE, label = L["Rare and better"] },
+				{ value = QUALITY_EPIC, label = L["Epic and better"] },
+			},
+			help = fromHelp or L["The lowest item quality that colours a border."],
+			disableWhen = function(settings)
+				return settings.qualityBorders ~= true
+			end,
+		},
+	}
 end
 
 function Parts.KeepPoints(region)
