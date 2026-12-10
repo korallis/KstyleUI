@@ -68,7 +68,6 @@ local READOUTS = {
 		{ at = "top", kind = "time", spells = VENOM },
 	},
 }
-Light.READOUTS = READOUTS
 
 local state = { enabled = false, shown = false, texts = {}, combos = {}, containers = {} }
 Light.state = state

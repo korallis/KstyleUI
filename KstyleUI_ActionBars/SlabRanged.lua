@@ -1420,6 +1420,8 @@ local function Motion(form, _, still)
 	end
 end
 
+local Shown, Commit = Trackers.Shown, Trackers.Commit
+
 if CLASS == "HUNTER" then
 	local FAMILIES = K.SpellFamilies.HUNTER
 	local function Family(key, color)
@@ -1449,14 +1451,6 @@ if CLASS == "HUNTER" then
 		{ AIMED, { arrows = { 90 }, color = "giltLit" } }, { MULTI, { arrows = { 105, 75, 90 }, color = "steelLit" } } }) do
 		SHOWS[#SHOWS + 1] = shot[2]
 		for _, id in ipairs(shot[1]) do SHOTS[id] = shot[2] end
-	end
-
-	local function Shown(spells, slot)
-		return ns.SlabRail.Holds(spells, slot) or ns.SlabOrb.Holds(spells)
-	end
-	local function Commit()
-		local rail, orb = ns.SlabRail.Commit(), ns.SlabOrb.Commit()
-		return rail or orb
 	end
 
 	ns.SlabRail.Register("HUNTER", {
@@ -1546,13 +1540,6 @@ if CLASS == "MAGE" then
 	local FIRE = { 412538, 11366, 12505, 12522, 12523, 12524, 12525, 12526, 18809, 133, 143, 145, 3140, 8400, 8401, 8402, 10148, 10149, 10150, 10151, 25306 }
 	local WINTERS = { 11180, 28592, 28593, 28594, 28595 }
 	local CLEARCASTING = { 11213, 12574, 12575, 12576, 12577 }
-	local function Shown(spells, slot)
-		return ns.SlabRail.Holds(spells, slot) or ns.SlabOrb.Holds(spells)
-	end
-	local function Commit()
-		local rail, orb = ns.SlabRail.Commit(), ns.SlabOrb.Commit()
-		return rail or orb
-	end
 
 	local FIRE_BLAST = { 10199, 10197, 8413, 8412, 2138, 2137, 2136, 400623, 400622, 400621, 400620, 400616, 400619, 400618 }
 	ns.SlabRail.Register("MAGE", {
@@ -1666,14 +1653,6 @@ if CLASS == "WARLOCK" then
 	end
 
 	local COIL = { 17926, 17925, 6789 }
-	local function Shown(spells, slot)
-		return ns.SlabRail.Holds(spells, slot) or ns.SlabOrb.Holds(spells)
-	end
-	local function Commit()
-		local rail, orb = ns.SlabRail.Commit(), ns.SlabOrb.Commit()
-		return rail or orb
-	end
-
 	ns.SlabRail.Register("WARLOCK", {
 		color = "jewelShard",
 		burst = "medBurstWarlock",

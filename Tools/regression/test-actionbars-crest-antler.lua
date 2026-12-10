@@ -158,7 +158,7 @@ for _, case in ipairs({
 	assert(File(orb.fill) == "Light" and File(orb.meniscus) == "Meniscus" and Tinted(K, orb.fill, color), what .. ": the light is the tree's own colour (" .. tostring(File(orb.fill)) .. ")")
 	assert(not case.window or Tinted(K, orb.meniscus, color), what .. ": a window's surface is the tree's own colour")
 	local held = case.held or not case.window and case.spell or nil
-	assert(ns.SlabOrb.Held() == held, what .. ": the orb holds " .. tostring(held) .. " from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
+	assert(ns.SlabOrb.held == held, what .. ": the orb holds " .. tostring(held) .. " from the rail (" .. tostring(ns.SlabOrb.held) .. ")")
 	local seats = Seats(ns)
 	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), what .. ": the rail leaves the orb's spell to the orb (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
@@ -213,7 +213,7 @@ do
 	assert(Timed(bear.bar) == env._now + 180, "the light refills over Frenzied Regeneration's own three minutes")
 	Shift(env, CAT)
 	assert(Seated(ns, "crestOrb") == cat, "back in Cat Form the Tiger's Fury piece shows again")
-	assert(ns.SlabOrb.Held() == FRENZIED and not Seats(ns):find(",frenzied,", 1, true), "in Cat Form the rail still leaves Frenzied Regeneration to the orb")
+	assert(ns.SlabOrb.held == FRENZIED and not Seats(ns):find(",frenzied,", 1, true), "in Cat Form the rail still leaves Frenzied Regeneration to the orb")
 	assert(Updating(cat) == 0 and Updating(bear) == 0, "nothing in the orb runs OnUpdate")
 	Clean(env, K)
 end
@@ -350,7 +350,7 @@ do
 	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",swiftness,", 1, true), "switched back on, the orb takes Nature's Swiftness")
 	Clean(env, K)
 	env, K, ns = Druid(Known(RESTORATION), 3, nil, { frames = true })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no orb")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held, "the Frames form has no crest, so no orb")
 	Clean(env, K)
 end
 

@@ -150,7 +150,7 @@ for _, case in ipairs({
 	else
 		assert(Glass(orb.fill, "Light") and Glass(orb.meniscus, "Meniscus") and Hue(orb.fill, K, Colour(ns, case.school)), what .. ": the light is the tree's own colour")
 	end
-	assert(ns.SlabOrb.Held() == (not case.window and case.spell or nil), what .. ": the shard holds its spell from the rail (" .. tostring(ns.SlabOrb.Held()) .. ")")
+	assert(ns.SlabOrb.held == (not case.window and case.spell or nil), what .. ": the shard holds its spell from the rail (" .. tostring(ns.SlabOrb.held) .. ")")
 	local seats = Seats(ns)
 	assert(not case.gone or not seats:find("," .. case.gone .. ",", 1, true), what .. ": the rail leaves the shard's spell to the shard (" .. seats .. ")")
 	for _, key in ipairs(case.seats) do
@@ -284,7 +284,7 @@ do
 	assert(Seated(ns, "crestOrb") and not Seats(ns):find(",amplify,", 1, true), "switched back on, the shard takes Amplify Curse")
 	Clean(env, K)
 	env, K, ns = Warlock(Known(AFFLICTION), 1, nil, { frames = true })
-	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.Held(), "the Frames form has no crest, so no shard")
+	assert(not Seated(ns, "crestOrb") and not ns.SlabOrb.held, "the Frames form has no crest, so no shard")
 	Clean(env, K)
 end
 

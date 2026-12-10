@@ -7,6 +7,7 @@ local cos, sin, rad, deg, acos, sqrt, max, min = math.cos, math.sin, math.rad, m
 local IsSecret = Widgets.IsSecret
 local Medals = ns.SlabMedals
 local Known = Medals.Known
+local Gate = ns.Slab.ShowFromBoolean
 
 local Totems = {}
 ns.Totems = Totems
@@ -83,18 +84,6 @@ local function Wanted()
 	return false
 end
 
-local function Gate(frame, value)
-	frame:SetAlpha(1)
-	if not IsSecret(value) then
-		frame:SetShown(value == true)
-	elseif frame.SetAlphaFromBoolean then
-		frame:Show()
-		frame:SetAlphaFromBoolean(value, 1, 0)
-	else
-		frame:Hide()
-	end
-end
-
 local function Art(parent, layer, name, color, blend)
 	local t = parent:CreateTexture(nil, layer)
 	t:SetTexture((Tokens.Texture(name)))
@@ -148,13 +137,7 @@ end
 
 local function Fade(target, from, to, duration, order)
 	target.anim = target.anim or target:CreateAnimationGroup()
-	local a = target.anim:CreateAnimation("Alpha")
-	a:SetFromAlpha(from)
-	a:SetToAlpha(to)
-	a:SetDuration(duration)
-	a:SetOrder(order or 1)
-	a:SetSmoothing(ns.Slab.Ease(target.anim, from, to))
-	return a
+	return ns.Slab.Fade(target.anim, from, to, duration, order)
 end
 
 local function Spire(parent, e)

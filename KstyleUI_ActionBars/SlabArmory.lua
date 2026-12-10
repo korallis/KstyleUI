@@ -3,6 +3,7 @@ local _, ns = ...
 
 local K = KstyleUI
 local Tokens, Effects, Medals = K.Tokens, K.Effects, ns.SlabMedals
+local Move = ns.Slab.Move
 
 local Armory = {}
 ns.SlabArmory = Armory
@@ -36,14 +37,6 @@ local function Glow(look)
 	return look.art and not look.blend and ART .. look.art .. "Glow.png" or (Tokens.Texture("glow"))
 end
 
-local function Move(group, y, duration, order)
-	local t = group:CreateAnimation("Translation")
-	t:SetOffset(0, y)
-	t:SetDuration(duration)
-	t:SetOrder(order or 1)
-	return t
-end
-
 local LOOPS = {
 	call = function(m, gate, color, size, _, hub)
 		local ring = m.add(Medals.Texture(gate, "OVERLAY", 0, "ringLine8", color, size * 0.6, "ADD"))
@@ -70,7 +63,7 @@ local LOOPS = {
 		local drop = m.add(Medals.Texture(gate, "OVERLAY", 0, ART .. "Drop.png", color, 6))
 		drop:SetPoint("CENTER", m, "CENTER", size * 0.08, -size * 0.3)
 		local group = ns.Slab.Group(drop, "REPEAT")
-		Move(group, -size * 0.2, 0.6)
+		Move(group, 0, -size * 0.2, 0.6)
 		ns.Slab.Fade(group, 1, 0, 0.6):SetEndDelay(1.4)
 		return group
 	end,
@@ -78,7 +71,7 @@ local LOOPS = {
 		local bubble = m.add(Medals.Texture(gate, "OVERLAY", 0, "glow", "white", size * 0.14, "ADD"))
 		bubble:SetPoint("CENTER", m, "CENTER", -size * 0.06, -size * 0.24)
 		local group = ns.Slab.Group(bubble, "REPEAT")
-		Move(group, size * 0.3, 1.1)
+		Move(group, 0, size * 0.3, 1.1)
 		ns.Slab.Fade(group, 0, 0.8, 0.3)
 		ns.Slab.Fade(group, 0.8, 0, 0.4, 1, 0.7):SetEndDelay(0.6)
 		return group
@@ -158,8 +151,8 @@ local function Fill(m, lit, look, color, units, level, usable)
 	end
 	if usable then
 		m.slide = ns.Slab.Group(holder)
-		Move(m.slide, -units * SLIDE, 0, 1)
-		Move(m.slide, units * SLIDE, 0.18, 2):SetSmoothing("OUT")
+		Move(m.slide, 0, -units * SLIDE, 0, 1)
+		Move(m.slide, 0, units * SLIDE, 0.18, 2):SetSmoothing("OUT")
 	end
 end
 

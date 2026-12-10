@@ -17,7 +17,7 @@ return {
 		},
 	},
 	["KstyleUI_ActionBars/Button.lua"] = {
-		why = "GameTooltip is hidden when the pointer leaves a KstyleUI action button that showed it, and only while that button owns it, as Blizzard's own action buttons do. GameTooltip is not a layout frame.",
+		why = "GameTooltip is hidden when the pointer leaves a KstyleUI action or flyout button that showed it, and only while that button owns it, as Blizzard's own action buttons do. GameTooltip is not a layout frame.",
 		calls = {
 			["GameTooltip:Hide"] = 1,
 		},
@@ -42,12 +42,6 @@ return {
 			["C_UnitAuras.GetUnitAuraBySpellID"] = 1,
 			["GameTooltip:Hide"] = 1,
 			["r:SetParent"] = 1,
-		},
-	},
-	["KstyleUI_ActionBars/Flyout.lua"] = {
-		why = "GameTooltip is hidden when the pointer leaves a KstyleUI flyout button that showed it, and only while that button owns it. GameTooltip is not a layout frame.",
-		calls = {
-			["GameTooltip:Hide"] = 1,
 		},
 	},
 	["KstyleUI_ActionBars/SlabVigil.lua"] = {

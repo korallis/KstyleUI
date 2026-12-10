@@ -83,16 +83,8 @@ Jewels.Count = Count
 local Even = ns.SlabMedals.Even
 
 local function Fade(target, from, to, duration, delay, order)
-	local group = target.fade or target:CreateAnimationGroup()
-	local a = group:CreateAnimation("Alpha")
-	a:SetFromAlpha(from)
-	a:SetToAlpha(to)
-	a:SetDuration(duration)
-	a:SetStartDelay(delay or 0)
-	a:SetOrder(order or 1)
-	a:SetSmoothing(ns.Slab.Ease(group, from, to))
-	target.fade = group
-	return group
+	target.fade = target.fade or target:CreateAnimationGroup()
+	ns.Slab.Fade(target.fade, from, to, duration, order, delay or 0)
 end
 
 local function Fleeting(target)

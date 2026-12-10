@@ -19,19 +19,10 @@ local PROC_SECONDS, PROC_SHARE = 0.9, 1
 local LEVEL_SECONDS, LEVEL_SHARE = 1.2, 1.6
 local SECONDARY = { PALADIN = "HolyPower" }
 
-Fx.READY, Fx.CAP_AT, Fx.CAP_LOW, Fx.CAP_BREATH = READY, CAP_AT, CAP_LOW, CAP_BREATH
+Fx.CAP_LOW, Fx.CAP_BREATH = CAP_LOW, CAP_BREATH
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
-
-local function Color(name, fallback)
-	local ok, r, g, b = pcall(Tokens.Color, name)
-	if ok then
-		return r, g, b
-	end
-	return Tokens.Color(fallback)
-end
+local IsSecret, Fade = K.IsSecret, ns.Slab.Fade
+local _, LogOnce = K.Logger(OWNER)
 
 local function SlotSize(b)
 	local size = b:GetWidth()
@@ -39,16 +30,6 @@ local function SlotSize(b)
 		return Tokens.Size("actionButton")
 	end
 	return size
-end
-
-local function Fade(group, from, to, duration, order)
-	local a = group:CreateAnimation("Alpha")
-	a:SetFromAlpha(from)
-	a:SetToAlpha(to)
-	a:SetDuration(duration)
-	a:SetOrder(order)
-	a:SetSmoothing(ns.Slab.Ease(group, from, to))
-	return a
 end
 
 local function ReadyParts(b)
@@ -67,7 +48,7 @@ local function ReadyParts(b)
 		end)
 		flash.anim = group
 		local wash = b:CreateTexture(nil, "OVERLAY")
-		wash:SetColorTexture(Color("steelLit", "textEmphasis"))
+		wash:SetColorTexture(Tokens.Color("steelLit"))
 		wash:SetBlendMode("ADD")
 		wash:SetAllPoints(b.icon)
 		if b.mask then
@@ -121,7 +102,7 @@ function Fx.Ready(b)
 	if not Effects.ClaimFor(b, P.ready, READY, flash.stop) then
 		return true
 	end
-	local r, g, bl = Color("steelLit", "textEmphasis")
+	local r, g, bl = Tokens.Color("steelLit")
 	flash:SetVertexColor(r, g, bl, 1)
 	flash.anim:Stop()
 	flash.wash.anim:Stop()
@@ -142,7 +123,7 @@ function Fx.SlotProc(b, on)
 end
 
 local cap = {}
-local capCurve, logged
+local capCurve
 
 local function CapCurve()
 	if capCurve then
@@ -150,10 +131,7 @@ local function CapCurve()
 	end
 	local util = C_CurveUtil
 	if not (util and type(util.CreateCurve) == "function" and UnitPowerPercent) then
-		if not logged then
-			logged = true
-			K.DevTest.Log(OWNER, "C_CurveUtil.CreateCurve or UnitPowerPercent is missing; the hub ring does not brighten at a resource cap")
-		end
+		LogOnce("capCurve", "C_CurveUtil.CreateCurve or UnitPowerPercent is missing; the hub ring does not brighten at a resource cap")
 		return nil
 	end
 	capCurve = util.CreateCurve()
@@ -252,7 +230,7 @@ function Fx.UpdateCap()
 	Widgets.Size(frame.halo, ring * CAP_HALO, ring * CAP_HALO)
 	local _, class = UnitClass("player")
 	local c = not IsSecret(class) and (K.Theme.Palette(class) or RAID_CLASS_COLORS and RAID_CLASS_COLORS[class])
-	local r, g, b = Color("steelLit", "textEmphasis")
+	local r, g, b = Tokens.Color("steelLit")
 	if c then
 		r, g, b = c.r, c.g, c.b
 	end

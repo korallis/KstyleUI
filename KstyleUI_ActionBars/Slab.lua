@@ -45,19 +45,13 @@ local CLASS_NAMES = {
 	PALADIN = "Paladin", PRIEST = "Priest", ROGUE = "Rogue", SHAMAN = "Shaman", WARLOCK = "Warlock", WARRIOR = "Warrior", EVOKER = "Evoker",
 }
 
-Slab.RING, Slab.MARGIN, Slab.STRATA, Slab.RUNE_TURN = RING, MARGIN, STRATA, RUNE_TURN
+Slab.RING, Slab.STRATA, Slab.RUNE_TURN = RING, STRATA, RUNE_TURN
 
 local state = { combat = false, built = false, class = nil, procs = {}, enabled = false, crest = false, waiting = false }
 local faded = {}
 local shaped = setmetatable({}, { __mode = "k" })
 
-local function IsSecret(v)
-	return ns.IsSecret(v)
-end
-
-local function Plain(v)
-	return type(v) == "number" and not IsSecret(v)
-end
+local IsSecret, Plain = K.IsSecret, ns.PlainNumber
 
 function Slab.Active()
 	return ns.running == true and K.HudStyle.Current() == STYLE
@@ -87,12 +81,8 @@ function Slab.HubShown()
 	return state.built and Slab.hub:IsShown() and not faded[Slab.hub]
 end
 
-local function Layouts()
-	return K.Setup and K.Setup.Layouts or {}
-end
-
 local function ReadFlat()
-	local look = Layouts().CrestLook
+	local look = K.Setup.Layouts.CrestLook
 	local was = state.flat
 	state.flat = look ~= nil and look() == "light"
 	if was ~= nil and was ~= state.flat then K.Callbacks.Fire("RowRulesChanged") end
@@ -100,7 +90,7 @@ end
 
 function Slab.Light()
 	if ns.running then return Slab.Flat() end
-	local look = Layouts().CrestLook
+	local look = K.Setup.Layouts.CrestLook
 	return look ~= nil and look() == "light"
 end
 
@@ -119,11 +109,11 @@ function Slab.SyncFlat()
 end
 
 function Slab.Spec()
-	return Layouts().MEDALLIONS_SLAB or SLAB
+	return K.Setup.Layouts.MEDALLIONS_SLAB or SLAB
 end
 
 local function Grouped(def)
-	return (def.key == "bar1" or def.key == "bar2") and K.HudStyle.Current() == STYLE and Layouts().SlabJoined(K.Store.Module("ActionBars"))
+	return (def.key == "bar1" or def.key == "bar2") and K.HudStyle.Current() == STYLE and K.Setup.Layouts.SlabJoined(K.Store.Module("ActionBars"))
 end
 Slab.Grouped = Grouped
 
@@ -132,22 +122,22 @@ local function Paired(def)
 end
 
 function Slab.Side()
-	return Layouts().MEDALLIONS_SIDE or SIDE
+	return K.Setup.Layouts.MEDALLIONS_SIDE or SIDE
 end
 
 function Slab.Shape(def, cfg, count)
-	local _, rows, _, _, _, _, _, _, perRow = Layouts().ActionBarGrid(K.Scale.Aspect(), def.element, cfg)
-	return Layouts().BarShape(count, perRow, rows, not Grouped(def) and cfg.orientation or nil)
+	local _, rows, _, _, _, _, _, _, perRow = K.Setup.Layouts.ActionBarGrid(K.Scale.Aspect(), def.element, cfg)
+	return K.Setup.Layouts.BarShape(count, perRow, rows, not Grouped(def) and cfg.orientation or nil)
 end
 
 function Slab.Size(def, cfg)
 	if not Paired(def) then return cfg.size end
-	return select(3, Layouts().ActionBarGrid(K.Scale.Aspect(), def.element, cfg))
+	return select(3, K.Setup.Layouts.ActionBarGrid(K.Scale.Aspect(), def.element, cfg))
 end
 
 function Slab.Spacing(def, cfg)
 	if not Paired(def) and cfg.spacing >= 0 then return cfg.spacing end
-	return select(4, Layouts().ActionBarGrid(K.Scale.Aspect(), def.element, cfg))
+	return select(4, K.Setup.Layouts.ActionBarGrid(K.Scale.Aspect(), def.element, cfg))
 end
 
 function Slab.TextRule(def, cfg, sample)
@@ -336,6 +326,29 @@ local function Grow(g, from, to, duration, order, smoothing)
 	return s
 end
 Slab.Grow = Grow
+
+function Slab.Move(g, dx, dy, duration, order, smoothing)
+	local t = g:CreateAnimation("Translation")
+	t:SetOffset(dx, dy)
+	t:SetDuration(duration)
+	t:SetOrder(order or 1)
+	if smoothing then
+		t:SetSmoothing(smoothing)
+	end
+	return t
+end
+
+function Slab.ShowFromBoolean(frame, value)
+	frame:SetAlpha(1)
+	if not IsSecret(value) then
+		frame:SetShown(value == true)
+	elseif frame.SetAlphaFromBoolean then
+		frame:Show()
+		frame:SetAlphaFromBoolean(value, 1, 0)
+	else
+		frame:Hide()
+	end
+end
 
 local function Flipbook(g, cells, duration)
 	local f = g:CreateAnimation("FlipBook")
@@ -691,7 +704,7 @@ end
 
 local function Look()
 	if not (state.look and InCombatLockdown()) then
-		local layouts = Layouts()
+		local layouts = K.Setup.Layouts
 		state.look = layouts.CrestScale and layouts.CrestScale() or 1
 	end
 	return state.look
@@ -706,7 +719,7 @@ local function SizeElement()
 end
 
 local function CrestPlace()
-	return Layouts().CrestPlace(K.Scale.Aspect(), K.Layout.Setting("preset"))
+	return K.Setup.Layouts.CrestPlace(K.Scale.Aspect(), K.Layout.Setting("preset"))
 end
 
 local function RailPlace()
@@ -1405,7 +1418,7 @@ local function Crisp(hub)
 end
 
 local function SplitScale(hub)
-	local layouts = Layouts()
+	local layouts = K.Setup.Layouts
 	local own = layouts.IsOwn ~= nil and layouts.IsOwn(K.Layout.Setting("preset"))
 	if not own then
 		Leave(hub)
@@ -1604,7 +1617,7 @@ local function JoinExtraRows(cfg, left, right)
 			if bar and bar:Shown() and not bar.holderHidden and not bar.gateHidden then
 				local l, r, t, b = Edges(bar.holder)
 				local bl, br, bt = Edges(base.holder)
-				local _, _, _, spacing = Layouts().ActionBarGrid(K.Scale.Aspect(), base.def.element, nil, STYLE)
+				local _, _, _, spacing = K.Setup.Layouts.ActionBarGrid(K.Scale.Aspect(), base.def.element, nil, STYLE)
 				local unit = K.Scale.Root():GetEffectiveScale()
 				local slack = 2 * K.Scale.Pixel(1) * unit
 				if l and abs(l - bl) <= slack and abs(r - br) <= slack and abs(b - bt - spacing * (cfg.extraBarsApplied == "fives" and base.holder:GetEffectiveScale() or unit)) <= slack then
@@ -1666,18 +1679,18 @@ function Slab.Refresh()
 	Slab.SyncFlat()
 	if not Slab.Active() then
 		Hide()
-		local layouts = Layouts()
+		local layouts = K.Setup.Layouts
 		if layouts.IsOwn ~= nil and layouts.IsOwn(K.Layout.Setting("preset")) then SizeElement() end
 		return false
 	end
 	local cfg = K.Store.Module("ActionBars")
 	state.extra = cfg.extraBarsApplied ~= "off"
 	local left, right, gapWidth, l1, r2
-	local joined = Layouts().SlabJoined(cfg)
+	local joined = K.Setup.Layouts.SlabJoined(cfg)
 	if joined then
 		left, right, gapWidth, l1, r2 = Slab.Pair(cfg)
 	end
-	local free = left and Layouts().CrestFree(cfg) or false
+	local free = left and K.Setup.Layouts.CrestFree(cfg) or false
 	local hold = left and (state.split or free and state.built) and InCombatLockdown()
 	if hold then
 		Later()

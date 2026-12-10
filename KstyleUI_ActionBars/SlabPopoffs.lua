@@ -5,6 +5,7 @@ local K = KstyleUI
 local Effects = K.Effects
 local Medals = ns.SlabMedals
 local Ranged = ns.SlabRanged
+local Move = ns.Slab.Move
 
 local Popoffs = {}
 ns.SlabPopoffs = Popoffs
@@ -27,15 +28,6 @@ end
 
 local function Kind()
 	return IsInRaid and IsInRaid() and "raid" or IsInGroup and IsInGroup() and "party" or "solo"
-end
-
-local function Move(group, dx, dy, duration, order, smoothing)
-	local t = group:CreateAnimation("Translation")
-	t:SetOffset(dx, dy)
-	t:SetDuration(duration)
-	t:SetOrder(order)
-	t:SetSmoothing(smoothing)
-	return t
 end
 
 local function Travel(flare, from)

@@ -219,9 +219,7 @@ end
 
 local Rail, Trackers = ns.SlabRail, ns.SlabTrackers
 local Orb = ns.SlabOrb
-local function Shown(spells, slot)
-	return Rail.Holds(spells, slot) or Orb.Holds(spells)
-end
+local Shown = Trackers.Shown
 local function Commit()
 	local rail, orb = Rail.Commit(), Orb.Commit()
 	Lift()

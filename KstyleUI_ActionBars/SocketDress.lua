@@ -10,13 +10,7 @@ local ICON_INSET, ICON_CROP = 3, 0.08
 local PROC_START = 0.35
 local FLIP = { rows = 4, columns = 4, frames = 16, seconds = 0.96 }
 
-local function Plain(v)
-	return type(v) == "number" and not ns.IsSecret(v)
-end
-
-local function Layouts()
-	return K.Setup and K.Setup.Layouts or {}
-end
+local Plain = ns.PlainNumber
 
 local function SocketMask()
 	return Known("medSlotMask") or (Tokens.Texture("iconMask"))
@@ -169,14 +163,14 @@ function Slab.Keybind(b, wanted)
 end
 
 local function Inset(b)
-	local slot = Layouts().MEDALLIONS_SLOT
+	local slot = K.Setup.Layouts.MEDALLIONS_SLOT
 	if Slab.ExtraApplied() and slot and b.kbar and (b.kbar.def.key == "bar4" or b.kbar.def.key == "bar5") then
 		return ICON_INSET * b.opts.size / slot.size
 	end
 	if not (slot and b.kbar and Slab.Grouped(b.kbar.def)) then
 		return ICON_INSET
 	end
-	local _, _, _, _, size = Layouts().MedallionsGroup(K.Scale.Aspect())
+	local _, _, _, _, size = K.Setup.Layouts.MedallionsGroup(K.Scale.Aspect())
 	return Plain(size) and ICON_INSET * size / slot.size or ICON_INSET
 end
 

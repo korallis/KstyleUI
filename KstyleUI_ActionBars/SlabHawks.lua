@@ -4,7 +4,7 @@ local _, ns = ...
 local K = KstyleUI
 local Widgets, Tokens, Effects = K.Widgets, K.Tokens, K.Effects
 local cos, sin, rad, max = math.cos, math.sin, math.rad, math.max
-local Grow = ns.Slab.Grow
+local Grow, Move, Gate = ns.Slab.Grow, ns.Slab.Move, ns.Slab.ShowFromBoolean
 local IsSecret = Widgets.IsSecret
 local Medals = ns.SlabMedals
 local Known, Even, Texture, Layer = Medals.Known, Medals.Even, Medals.Texture, Medals.Layer
@@ -37,25 +37,11 @@ local function Active()
 end
 
 local function Fade(target, from, to, duration, order)
-	local group = target.fade or target:CreateAnimationGroup()
-	local a = group:CreateAnimation("Alpha")
-	a:SetFromAlpha(from)
-	a:SetToAlpha(to)
-	a:SetDuration(duration)
-	a:SetOrder(order or 1)
-	a:SetSmoothing(ns.Slab.Ease(group, from, to))
-	target.fade = group
-	group:SetScript("OnFinished", function()
+	target.fade = target.fade or target:CreateAnimationGroup()
+	ns.Slab.Fade(target.fade, from, to, duration, order)
+	target.fade:SetScript("OnFinished", function()
 		target:Hide()
 	end)
-end
-
-local function Move(group, dx, dy, duration, order, smoothing)
-	local t = group:CreateAnimation("Translation")
-	t:SetOffset(dx, dy)
-	t:SetDuration(duration)
-	t:SetOrder(order)
-	t:SetSmoothing(smoothing)
 end
 
 local function Pop(sigil)
@@ -215,18 +201,6 @@ local function Place(hub)
 	end
 	pair.glyphs:SetFrameLevel(hub:GetFrameLevel() + 1)
 	Widgets.Size(pair.haloTexture, pair.haloTexture.units, pair.haloTexture.units)
-end
-
-local function Gate(frame, value)
-	frame:SetAlpha(1)
-	if not IsSecret(value) then
-		frame:SetShown(value == true)
-	elseif frame.SetAlphaFromBoolean then
-		frame:Show()
-		frame:SetAlphaFromBoolean(value, 1, 0)
-	else
-		frame:Hide()
-	end
 end
 
 local function Still(p)

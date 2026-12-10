@@ -373,18 +373,7 @@ function Rail.Holds(spells, slot)
 	return false
 end
 
-local function Grow(g, from, to, run, order)
-	return ns.Slab.Grow(g, from, to, run, order)
-end
-
-local function Move(g, dx, dy, run, order, smoothing)
-	local t = g:CreateAnimation("Translation")
-	t:SetOffset(dx, dy)
-	t:SetDuration(run)
-	t:SetOrder(order)
-	t:SetSmoothing(smoothing)
-	return t
-end
+local Grow, Move = ns.Slab.Grow, ns.Slab.Move
 
 local function Turn(g, degrees, run, order, smoothing)
 	local t = g:CreateAnimation("Rotation")
