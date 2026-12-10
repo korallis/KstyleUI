@@ -96,7 +96,7 @@ GALLERY = [
 
 # Core/Tokens.lua colours.
 FORGED = (16, 18, 17)        # materialForged 101211
-SLAB_TOP = (21, 23, 28)      # slabTop 15171c
+SLAB_TOP = (21, 23, 28)      # 15171c
 GILT = (211, 181, 116)       # gilt d3b574
 GILT_LIT = (243, 220, 164)   # giltLit f3dca4
 GILT_DIM = (138, 108, 52)    # giltDim 8a6c34
