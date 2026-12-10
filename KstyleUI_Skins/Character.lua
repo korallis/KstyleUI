@@ -34,7 +34,9 @@ local levelLinks = setmetatable({}, WEAK)
 
 local Log = K.Logger("Skins", KEY .. ": ")
 local IsSecret = K.IsSecret
-local stillOn = Skins.StillOn(KEY)
+
+local levelsStarted, labelled = false, false
+local loaderHooked, inspectHooked = false, false
 
 local function Frame(name)
 	local frame = _G[name]
@@ -92,7 +94,7 @@ local function ShowLevel(button, unit, link)
 end
 
 local function LevelsOn()
-	return stillOn() and Skins.Setting(KEY, "itemLevels")
+	return levelsStarted and Skins.IsOn(KEY) and Skins.Setting(KEY, "itemLevels")
 end
 
 local function PaintLevel(button, unit)
@@ -126,12 +128,27 @@ local function InspectUnit()
 	return type(frame) == "table" and frame.unit
 end
 
+local function PaintShown(button, unit)
+	if button:IsVisible() then
+		PaintLevel(button, unit)
+	else
+		levelLinks[button] = nil
+	end
+end
+
 local function PaintLevels()
-	for button in pairs(levelLinks) do
-		if button:IsVisible() then
-			PaintLevel(button, slots[button] and "player" or InspectUnit())
-		else
-			levelLinks[button] = nil
+	for button in pairs(slots) do
+		PaintShown(button, "player")
+	end
+	local inspectSlots = _G.INSPECTPAPERDOLLFRAME_SLOTS
+	if type(inspectSlots) ~= "table" then
+		return
+	end
+	local unit = InspectUnit()
+	for _, name in ipairs(inspectSlots) do
+		local button = _G[name]
+		if type(button) == "table" then
+			PaintShown(button, unit)
 		end
 	end
 end
@@ -146,9 +163,11 @@ local function ClearLevels()
 end
 
 local function SyncLevels()
-	if LevelsOn() then
+	local was = labelled
+	labelled = LevelsOn()
+	if labelled then
 		PaintLevels()
-	else
+	elseif was then
 		ClearLevels()
 	end
 end
@@ -169,10 +188,8 @@ local function OnSlotEvent(button, event, slot)
 	end
 end
 
-local loaderHooked, inspectHooked = false, false
-
 local function HookInspect()
-	if inspectHooked or type(InspectPaperDollItemSlotButton_Update) ~= "function" then
+	if inspectHooked or not levelsStarted or type(InspectPaperDollItemSlotButton_Update) ~= "function" then
 		return
 	end
 	inspectHooked = true
@@ -184,6 +201,7 @@ local function HookInspect()
 end
 
 local function StartLevels()
+	levelsStarted = true
 	K.Callbacks.Register("SettingChanged", LEVELS_OWNER, OnLevelSetting)
 	K.Callbacks.Register("ProfileChanged", LEVELS_OWNER, SyncLevels)
 	if not loaderHooked and type(InspectFrame_LoadUI) == "function" then
@@ -195,8 +213,9 @@ local function StartLevels()
 end
 
 local function StopLevels()
+	levelsStarted = false
 	K.Callbacks.UnregisterAll(LEVELS_OWNER)
-	ClearLevels()
+	SyncLevels()
 end
 
 local function SkinSlot(button)
