@@ -7,7 +7,7 @@
 -- paints a number. Turning any of the three off clears every number on both windows at once; turning it on again
 -- labels the open windows' slots, including slots first shown while it was off (the inspect slots through Blizzard's
 -- INSPECTPAPERDOLLFRAME_SLOTS, Camelot/Blizzard_InspectUI.lua:13). A start that throws is rolled back: the hooks stay
--- quiet until the module starts again. The probe counts slot ID reads made from Character.lua with the quality rims
+-- quiet until the module starts again. While off, setting and profile changes run no Character.lua code. The probe counts slot ID reads made from Character.lua with the quality rims
 -- off: Blizzard's own slot scripts read the ID on every equipment event, and the rims stay part of the skin a reload
 -- removes.
 local S = dofile("Tools/regression/skins_env.lua")
@@ -118,6 +118,24 @@ local function Boot(off, inspectFirst, saved)
 		assert(t.paints == 0, label .. ": no number is painted or hidden, got " .. t.paints .. " calls")
 		assert(t.hooks == 0, label .. ": no hook is installed, got " .. t.hooks)
 	end
+	function t.Untouched(label)
+		local calls = 0
+		debug.sethook(function()
+			if debug.getinfo(2, "S").source == SKIN then
+				calls = calls + 1
+			end
+		end, "c")
+		local ok, err = pcall(function()
+			K.Options.Write("Skins", "character.itemLevels", false)
+			K.Options.Write("Skins", "character.itemLevels", true)
+			K.Options.Write("Skins", "character.enabled", false)
+			K.Options.Write("Skins", "character.enabled", true)
+			K.Callbacks.Fire("ProfileChanged", "Default", "Default")
+		end)
+		debug.sethook()
+		assert(ok, err)
+		assert(calls == 0, label .. ": setting and profile changes run no character sheet code, got " .. calls .. " calls")
+	end
 	function t.Cleared(label)
 		for _, slot in ipairs(t.player) do
 			assert(Shown(slot) == nil, label .. ": " .. slot:GetName() .. " shows no number, got " .. tostring(Shown(slot)))
@@ -159,6 +177,7 @@ t.Labelled("Skins on")
 
 t.K.Options.Write("Skins", "enabled", false)
 assert(not t.K.Modules.IsRunning("Skins"), "Skins is off")
+t.Untouched("Skins off")
 t.Quiet("Skins off", function()
 	t.K.Options.Write("Skins", "character.itemLevels", false)
 	t.K.Options.Write("Skins", "character.itemLevels", true)
@@ -238,6 +257,7 @@ t.Quiet("Skins never on, the inspect window loaded first", function()
 	Busy(t)
 end)
 t.Cleared("Skins never on")
+t.Untouched("Skins never on")
 t.K.Options.Write("Skins", "enabled", true)
 t.Labelled("enabling Skins with both windows open")
 _, _, reads = t.Count(t.Update)
