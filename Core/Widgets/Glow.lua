@@ -78,7 +78,6 @@ function Glow:PaintShadow()
 		return
 	end
 	Widgets.PlaceSliceCorners(self.holder, slice[1], slice[3], slice[7], slice[9], self.shadowCorner, self.shadowOutset, 0, nil, self.shadowFarX, self.shadowFarY)
-	slice.remainder = self.shadowRemainder
 	Widgets.ColorSlice(slice, self.shadowR, self.shadowG, self.shadowB, 1)
 end
 
@@ -88,7 +87,6 @@ function Glow:Restyle()
 	local pixel = Scale.Pixel(1) / Widgets.ScaleFactor(holder)
 	self.shadowCorner, self.shadowOutset = Widgets.Snap(holder, spread * 2), Widgets.Snap(holder, spread)
 	self.shadowFarX, self.shadowFarY = farX * pixel, farY * pixel
-	self.shadowRemainder = farX .. ":" .. farY
 	local own = self.colorRGB
 	local r, g, b
 	if own then

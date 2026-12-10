@@ -1033,7 +1033,6 @@ function Chrome:SetRadius(units)
 		self:Restyle()
 	end
 end
-Chrome.SetChamfer = Chrome.SetRadius
 
 function Chrome:SetShadow(on)
 	self.shadowOn = on and true or false

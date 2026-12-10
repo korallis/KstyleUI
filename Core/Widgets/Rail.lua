@@ -1,4 +1,4 @@
--- Rail.lua: the rail cards' shared pieces over the Lumen kit: the rail colour and texture names with their fallbacks, the section cap adapter, the class pill and the crystal disc.
+-- Rail.lua: the rail cards' shared pieces over the Lumen kit: the rail colour names with their fallbacks, the section cap adapter, the class pill and the crystal disc.
 local _, ns = ...
 
 local Widgets, Tokens = ns.Widgets, ns.Tokens
@@ -18,11 +18,7 @@ local FALLBACK = {
 	glass = { "surface", 1 },
 	crystal = { "buttonFill", 1 },
 }
-local TEXTURE_FALLBACK = {
-	lensMask = "dot",
-}
 Widgets.LUMEN_FALLBACK = FALLBACK
-Widgets.LUMEN_TEXTURE_FALLBACK = TEXTURE_FALLBACK
 Widgets.SECTION_CAP_HEIGHT = SECTION_CAP_HEIGHT
 
 local known = {}
@@ -50,24 +46,6 @@ function Widgets.LumenColor(name, alphaScale)
 		a = (a or 1) * alias[2]
 	end
 	return r, g, b, (a or 1) * (alphaScale or 1)
-end
-
-local knownTextures = {}
-
-function Widgets.LumenTexture(name)
-	local answer = knownTextures[name]
-	if answer == nil then
-		answer = pcall(Tokens.Texture, name)
-		knownTextures[name] = answer
-	end
-	if answer then
-		return Tokens.Texture(name)
-	end
-	local alias = TEXTURE_FALLBACK[name]
-	if not alias then
-		error("KstyleUI.Widgets.LumenTexture: unknown name " .. tostring(name), 2)
-	end
-	return Tokens.Texture(alias)
 end
 
 function Widgets.LumenTint(region, name, alphaScale)
