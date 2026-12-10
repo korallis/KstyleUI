@@ -158,12 +158,7 @@ Store.migrations[7] = function(data)
 	for name, layout in pairs(data.layouts) do
 		local profile = type(data.profiles[name]) == "table" and data.profiles[name] or {}
 		local section = type(profile.Layout) == "table" and profile.Layout or {}
-		local appearance = type(profile.Appearance) == "table" and profile.Appearance or {}
-		local size = appearance.uiScale
-		if type(size) ~= "number" or size ~= size or size <= 0 then
-			size = ns.Appearance.defaults.uiScale
-		end
-		layouts.Upgrade(layout, section.preset or "DPS", 1080 / size)
+		layouts.Upgrade(layout, section.preset or "DPS")
 	end
 end
 

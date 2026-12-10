@@ -431,8 +431,7 @@ do
 	assert(not K.Modules.IsEnabled("Chat"), "a module the player turned off stays off")
 	assert(K.Store.Module("Bags").enabled == false, "a module that did not load is not switched on")
 	local stored = K.Store.Layout()
-	-- Apply places the layout on the live root: the sigil, measured from the bottom, follows the root's height.
-	local tank = K.Setup.Layouts.Get("Tank", select(2, K.Layout.RootSize()))
+	local tank = K.Setup.Layouts.Get("Tank")
 	for key, position in pairs(tank) do
 		local entry = stored[key]
 		local at = entry and entry.anchor and entry or K.Setup.Layouts.Default(key)

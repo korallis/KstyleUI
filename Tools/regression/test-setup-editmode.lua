@@ -63,7 +63,7 @@ do
 	do
 		local rw, rh = K.Layout.RootSize()
 		local mw, mh = K.Setup.Layouts.Footprint("DPS", "minimap.main")
-		local _, mapBottom = K.Setup.Layouts.Rect({ width = mw, height = mh }, K.Setup.Layouts.Get("DPS", rh)["minimap.main"], rw, rh)
+		local _, mapBottom = K.Setup.Layouts.Rect({ width = mw, height = mh }, K.Setup.Layouts.Get("DPS")["minimap.main"], rw, rh)
 		local slot = K.Setup.Layouts.Slot("DPS", rh)
 		assert(near(story.tracker.right, rw + slot.x - slot.width - K.Setup.Layouts.GAP) and story.tracker.left > rw / 2, "the quest column, and so the tracker, stands a gap left of the story slot on the right rail")
 		assert(story.tracker.top < mapBottom, "under the map, where a tracker sits in the classic UI")

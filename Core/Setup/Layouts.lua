@@ -2232,7 +2232,7 @@ local function Whole(key, entry)
 	return { anchor = entry.anchor or old[1], x = x, y = y }
 end
 
-function Layouts.Upgrade(saved, preset, rootHeight)
+function Layouts.Upgrade(saved, preset)
 	if type(saved) ~= "table" then
 		return 0
 	end
@@ -2247,7 +2247,7 @@ function Layouts.Upgrade(saved, preset, rootHeight)
 			for _, name in ipairs(order) do
 				local place = Legacy(name, key)
 				if place and At(whole, place) then
-					local now = Layouts.Get(name, rootHeight)[key]
+					local now = Layouts.Get(name)[key]
 					entry.anchor, entry.x, entry.y = now.anchor, now.x, now.y
 					moved = moved + 1
 					break
