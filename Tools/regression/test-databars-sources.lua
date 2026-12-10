@@ -66,6 +66,14 @@ do
 	local xp, why = Sources.XP()
 	eq(xp, nil, "a secret XP value is never compared or shown")
 	eq(why, "secret", "the reason")
+	Sources.XP()
+	local logged = {}
+	for _, entry in ipairs(env.KstyleUIDB.devlog) do
+		if entry.message:find("came back secret", 1, true) then logged[#logged + 1] = entry end
+	end
+	eq(#logged, 1, "a secret XP value read twice is logged once")
+	eq(logged[1].module, "DataBars", "the devlog section")
+	eq(logged[1].message, "experience came back secret; its bar stays hidden", "the devlog text")
 	game.xp, game.xpMax = 10, 0
 	eq(select(2, Sources.XP()), "empty", "an empty range shows nothing")
 end

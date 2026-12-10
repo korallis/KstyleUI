@@ -258,6 +258,13 @@ envR.RunTimers()
 assert(cardR.count == 3 and Text(cardR.column) == "Paused", "a client that hides the table keeps the rows read last under Paused")
 assert(KR.Safe.IsHidden(envR.DamageMeter) and #envR._errors == 0, "and raises no error with Blizzard's meter still hidden: " .. tostring(envR._errors[1]))
 assert(M.Logged(envR, "hidden from addons"), "and the devlog says the data is hidden")
+envR.FireEvent("DAMAGE_METER_COMBAT_SESSION_UPDATED", M.METER.DamageDone, 5)
+envR.RunTimers()
+local hiddenLines = 0
+for _, entry in ipairs(envR.KstyleUIDB.devlog) do
+	if entry.module == "Meters" and entry.message == "C_DamageMeter data is hidden from addons right now; the window waits for it" then hiddenLines = hiddenLines + 1 end
+end
+assert(hiddenLines == 1, "a second hidden update adds no devlog line, got " .. hiddenLines)
 envR._locked[envR._session] = nil
 M.Write(envR, KR, "damage.mode", "skin")
 assert(nsR.Damage.Mode() == "skin" and nsR.DamageSkin.active, "the player may still choose Blizzard's window restyled")

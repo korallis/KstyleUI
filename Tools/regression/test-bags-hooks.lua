@@ -135,6 +135,12 @@ do
 		logged = logged or (entry.module == "Bags" and entry.message:find("gamepad", 1, true) ~= nil)
 	end
 	assert(logged, "the stand-down is logged to the devlog")
+	local text = "the gamepad interface style is on; Blizzard's bags stay, because its D-pad navigates them"
+	local exact = false
+	for _, entry in ipairs(env.KstyleUIDB.devlog) do
+		exact = exact or (entry.module == "Bags" and entry.message == text)
+	end
+	assert(exact, "the stand-down keeps its devlog section and text")
 end
 
 -- /kstyle test ---------------------------------------------------------------------------------------

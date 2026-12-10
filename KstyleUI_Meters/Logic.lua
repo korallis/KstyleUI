@@ -16,9 +16,7 @@ local SCHOOL_TOKENS = {
 
 Logic.NO_WARNING, Logic.WARNING, Logic.DANGER = NO_WARNING, WARNING, DANGER
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = KstyleUI.IsSecret
 Logic.IsSecret = IsSecret
 
 function Logic.Plain(value)

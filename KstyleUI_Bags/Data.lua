@@ -22,9 +22,7 @@ local GROWTH = {
 }
 Data.GROWTH = GROWTH
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = KstyleUI.IsSecret
 Data.IsSecret = IsSecret
 
 local function Plain(value, kind)
