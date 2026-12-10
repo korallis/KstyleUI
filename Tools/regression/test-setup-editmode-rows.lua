@@ -97,7 +97,7 @@ end
 local function Hits(K, name, box, own, extra)
 	local rw, rh = K.Layout.RootSize()
 	local hits = {}
-	for key in pairs(K.Setup.Layouts.Get(name, rh)) do
+	for key in pairs(K.Setup.Layouts.Get(name)) do
 		if not (key == own or type(own) == "table" and own[key]) and K.Setup.Layouts.Shown(name, key) ~= false and K.Setup.Layouts.Footprint(name, key) and Overlaps(box, Slot(K, name, key)) then
 			hits[#hits + 1] = key
 		end

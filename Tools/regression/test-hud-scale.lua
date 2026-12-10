@@ -90,7 +90,7 @@ do
 	local Layouts = K.Setup.Layouts
 	local _, rh = K.Layout.RootSize()
 	assert(near(rh, 1080), "this test runs at size 1, where the root is 1080 units tall")
-	local default, applied = Layouts.Default("unitframes.target"), Layouts.Get("DPS", rh)["unitframes.target"]
+	local default, applied = Layouts.Default("unitframes.target"), Layouts.Get("DPS")["unitframes.target"]
 	assert(default.anchor == applied.anchor and near(default.y, applied.y), "Default follows the live root as Apply does, got " .. default.y .. " for " .. applied.y)
 	assert(near(Layouts.Default("unitframes.player").y, Layouts.Get("DPS")["unitframes.player"].y), "an element placed from the bottom needs no lift")
 end
@@ -127,14 +127,17 @@ do
 	assert(layout["groupframes.raid"].width == 318 and layout["groupframes.raid"].height == 487, "a saved size stays")
 	local focus = layout["unitframes.focus"]
 	assert(focus.x == -400 and focus.y == 300, "a position the player moved stays")
-	-- A profile at size 1 gets the sigil placed for a 1080-unit root.
-	env, K = CoreEnv.New({ saved = saved("DPS", { ["unitframes.target"] = { anchor = "TOP", x = 0, y = -630 }, ["meters.threat"] = { anchor = "BOTTOM", x = 357, y = 312 } }, 1) })
-	CoreEnv.Boot(env)
-	layout = env.KstyleUIDB.layouts.Default
-	assert(near(layout["unitframes.target"].y, K.Setup.Layouts.Get("DPS", 1080)["unitframes.target"].y), "at size 1 the sigil is placed on a 1080-unit root")
-	local threat = layout["meters.threat"] or K.Setup.Layouts.Get("DPS")["meters.threat"]
-	local tank = K.Setup.Layouts.Get("Tank")["meters.threat"]
-	assert(threat.x == tank.x and threat.y == tank.y, "a position from another preset's old place moves with that preset")
+	for _, size in ipairs({ 0.7, 1, 1.4 }) do
+		env, K = CoreEnv.New({ saved = saved("DPS", { ["unitframes.target"] = { anchor = "TOP", x = 0, y = -630 }, ["meters.threat"] = { anchor = "BOTTOM", x = 357, y = 312 } }, size) })
+		CoreEnv.Boot(env)
+		layout = env.KstyleUIDB.layouts.Default
+		local got, want = layout["unitframes.target"], K.Setup.Layouts.Get("DPS")["unitframes.target"]
+		assert(want.anchor == "BOTTOM", "the sigil's place now is measured from the bottom")
+		assert(got.anchor == want.anchor and got.x == want.x and got.y == want.y, "at size " .. size .. " the sigil moves to the DPS layout's place, got " .. got.anchor .. " " .. got.x .. " " .. got.y)
+		local threat = layout["meters.threat"] or K.Setup.Layouts.Get("DPS")["meters.threat"]
+		local tank = K.Setup.Layouts.Get("Tank")["meters.threat"]
+		assert(threat.x == tank.x and threat.y == tank.y, "a position from another preset's old place moves with that preset")
+	end
 end
 
 print("hud scale ok")
