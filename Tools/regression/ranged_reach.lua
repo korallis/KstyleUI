@@ -427,16 +427,15 @@ function Reach.Check(sizes, low, classes, trees, only, split, extra)
 			local orbed = { unpack(avoid) }
 			for _, box in ipairs(rail) do orbed[#orbed + 1] = box end
 			-- A druid's crest shows cues on point seats (the top gem, the sockets, the seeds and pop-offs) beside its centrepiece.
-			local cued = {}
+			local cues = 0
 			for _, q in pairs(class == "DRUID" and ns.SlabTrackers.state.forms.crest.pieces or {}) do
 				local seat = q.spec.seat
 				local ring = RING[q.spec.key] or seat == nil or seat == "rim" or seat == "cooldowns" or seat == "plaque"
-				local box = not ring and q:IsShown() and q.spec.key ~= "crestOrb" and solver:rect(q)
-				if box then
-					cued[#cued + 1] = { box, q.spec.key, q:GetFrameLevel() }
+				if not ring and q:IsShown() and q.spec.key ~= "crestOrb" and solver:rect(q) then
+					cues = cues + 1
 				end
 			end
-			assert(class ~= "DRUID" or #cued > 0, where .. ": the druid's crest cues on point seats are measured against the antlers")
+			assert(class ~= "DRUID" or cues > 0, where .. ": the druid's crest shows cues on its point seats")
 			assert(#avoid > 16, where .. " " .. class .. ": the action slots, badge, unit frames and cast bars are placed")
 			local checked, demons, faced = 0, {}, 0
 			local pieces = {}
