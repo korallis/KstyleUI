@@ -1,5 +1,7 @@
 # pr-rules.yml: the title, the changelog line and the release markers. It runs when the title, the body or the labels change, which the suites in checks.yml do not.
 # Every run checks again: a skipped or no-op run would replace an earlier failure on the same commit with a success.
+# No run cancels another: a pull request opened with a label starts two runs on one commit, and when the cancelled one is the
+# run GitHub created second, the required check reads cancelled and blocks a pull request that passed.
 name: pr-rules
 
 on:
@@ -8,10 +10,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: pr-rules-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 
 jobs:
   pr-rules:
