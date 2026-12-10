@@ -13,7 +13,7 @@ from PIL import Image, ImageChops, ImageStat
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "Tools/media/optimize_crest.py"
 IMAGE = Path("Media/Textures/Medallions/Bow/LightSurvival.png")
-SAME_SIZE = Path("Media/Textures/Medallions/Antler/Clear.png")
+SAME_SIZE = Path("Media/Textures/Medallions/BurstDruid.png")
 
 
 def optimize_original(test, folder, image, halve_cells):
@@ -56,23 +56,23 @@ class CrestOptimization(unittest.TestCase):
             with Image.open(source) as original, Image.open(out) as image:
                 self.assertEqual((image.format, image.mode, image.size), ("PNG", "RGBA", original.size))
                 self.assertIsNotNone(image.getcolors(maxcolors=256), "the sheet keeps more than 256 colours")
-            # Measured on this sheet: 565,334 bytes shipped in v0.4.0, 239,529 after reduction.
+            # Measured on this sheet: 423,971 bytes shipped in v0.4.0, 219,465 after reduction.
             self.assertLess(out.stat().st_size, source.stat().st_size * 0.6)
 
     def test_rejects_the_wrong_original_before_writing(self):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
             manifest = folder / "manifest.json"
-            different = Path("Media/Textures/Medallions/Bow/LightMarks.png")
-            valid_hash = hashlib.sha256((ROOT / IMAGE).read_bytes()).hexdigest()
+            different = Path("Media/Textures/Medallions/BurstHunter.png")
+            valid_hash = hashlib.sha256((ROOT / SAME_SIZE).read_bytes()).hexdigest()
             manifest.write_text(json.dumps([
-                {"path": str(IMAGE), "sha256": valid_hash, "halve_cells": False},
+                {"path": str(SAME_SIZE), "sha256": valid_hash, "halve_cells": False},
                 {"path": str(different), "sha256": valid_hash, "halve_cells": False},
             ]))
             result = subprocess.run([sys.executable, str(TOOL), str(ROOT), str(folder / "out"), "--manifest", str(manifest)], capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("source hash mismatch", result.stderr)
-            self.assertFalse((folder / "out" / IMAGE).exists())
+            self.assertFalse((folder / "out" / SAME_SIZE).exists())
             self.assertFalse((folder / "out" / different).exists())
 
 
