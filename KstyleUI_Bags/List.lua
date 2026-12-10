@@ -96,6 +96,10 @@ local function Fold(win)
 	win:Layout(true)
 end
 
+local function DrawGlyph(button)
+	Widgets.ReanchorRegion(button.glyph)
+end
+
 local function Chevron(parent, onClick)
 	local button = Widgets.Button(parent, { width = 24, onClick = onClick })
 	button.glyph = button:CreateTexture(nil, "ARTWORK")
@@ -103,6 +107,7 @@ local function Chevron(parent, onClick)
 	Widgets.Size(button.glyph, 10, 10)
 	Widgets.Point(button.glyph, "CENTER", button, "CENTER")
 	Widgets.Tint(button.glyph, "textEmphasis")
+	button:HookScript("OnShow", DrawGlyph)
 	return button
 end
 
