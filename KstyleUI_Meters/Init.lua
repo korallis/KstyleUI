@@ -6,8 +6,7 @@ ns.addonName = addonName
 local K = KstyleUI
 
 function ns.Footprint(key)
-	local layouts = K.Setup and K.Setup.Layouts
-	local element = layouts and layouts.Element(key)
+	local element = K.Setup.Layouts.Element(key)
 	if element then
 		return element.width, element.height, element.label
 	end
@@ -15,18 +14,11 @@ function ns.Footprint(key)
 end
 
 function ns.SetLive(key, live)
-	local Layout = K.Layout
-	if Layout and type(Layout.SetLive) == "function" then
-		Layout.SetLive(key, live and true or false)
-	end
+	K.Layout.SetLive(key, live and true or false)
 end
 
 function ns.Place(frame, key, limits)
-	local layouts = K.Setup and K.Setup.Layouts
-	if not (K.Layout and K.Layout.Register and layouts) then
-		ns.LogOnce("noLayout:" .. key, key .. " stays where it was built: the Layout service is missing")
-		return
-	end
+	local layouts = K.Setup.Layouts
 	local width, _, label = ns.Footprint(key)
 	local saved = K.Store.Layout()[key]
 	if key == "meters.damage" and saved and saved.width == 269 and saved.height == 158 and not (saved.anchor or saved.x or saved.y) then
