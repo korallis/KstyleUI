@@ -7,7 +7,8 @@
 -- paints a number. Turning any of the three off clears every number on both windows at once; turning it on again
 -- labels the open windows' slots, including slots first shown while it was off (the inspect slots through Blizzard's
 -- INSPECTPAPERDOLLFRAME_SLOTS, Camelot/Blizzard_InspectUI.lua:13). A start that throws is rolled back: the hooks stay
--- quiet until the module starts again. While off, setting and profile changes run no Character.lua code. The probe counts slot ID reads made from Character.lua with the quality rims
+-- quiet until the module starts again, which retries a hook the client refused. Window Skins switched off in combat clears and quiets them at once, while Core
+-- waits for combat to end to stop the module. While off, setting and profile changes run no Character.lua code. The probe counts slot ID reads made from Character.lua with the quality rims
 -- off: Blizzard's own slot scripts read the ID on every equipment event, and the rims stay part of the skin a reload
 -- removes.
 local S = dofile("Tools/regression/skins_env.lua")
@@ -215,6 +216,26 @@ for _, setting in ipairs({ "character.enabled", "character.itemLevels" }) do
 end
 t.Errors()
 
+t.env.SetCombat(true)
+t.K.Options.Write("Skins", "enabled", false)
+assert(t.K.Modules.IsRunning("Skins"), "Window Skins switched off in combat stops when combat ends")
+t.Cleared("Window Skins switched off in combat")
+t.Quiet("Window Skins switched off in combat", function()
+	t.K.Callbacks.Fire("ProfileChanged", "Default", "Default")
+	Busy(t)
+end)
+t.Cleared("Window Skins switched off in combat, every update")
+t.K.Options.Write("Skins", "enabled", true)
+t.Labelled("Window Skins switched on again before combat ends")
+t.K.Options.Write("Skins", "enabled", false)
+t.Cleared("and off again")
+t.env.SetCombat(false)
+assert(not t.K.Modules.IsRunning("Skins"), "Skins stops once combat ends")
+t.Cleared("once combat ends")
+t.K.Options.Write("Skins", "enabled", true)
+t.Labelled("Window Skins on after the combat")
+t.Errors()
+
 t.K.Options.Write("Skins", "enabled", false)
 local refuse = t.inspect.IsVisible
 t.inspect.IsVisible = function()
@@ -274,6 +295,23 @@ t.K.Options.Write("Skins", "enabled", true)
 assert(Shown(t.inspect) == "45", "once Skins is on again the open inspect window is labelled, got " .. tostring(Shown(t.inspect)))
 _, _, reads = t.Count(t.Update)
 assert(reads == 1 and t.hooks == 0, "its slot update is hooked once, got " .. reads .. " reads and " .. t.hooks .. " new hooks")
+t.Errors()
+
+t = Boot(true, false)
+local install = t.env.hooksecurefunc
+t.env.hooksecurefunc = function(name, ...)
+	t.env.hooksecurefunc = install
+	assert(name ~= "InspectFrame_LoadUI", "probe: the client refuses the loader hook once")
+	return install(name, ...)
+end
+t.K.Options.Write("Skins", "enabled", true)
+assert(#t.env._errors == 1 and tostring(t.env._errors[1]):find("probe: the client refuses the loader hook once", 1, true), "a refused hook is reported, got " .. tostring(t.env._errors[1]))
+table.remove(t.env._errors, 1)
+t.K.Options.Write("Skins", "enabled", false)
+t.K.Options.Write("Skins", "enabled", true)
+t.env.InspectFrame_LoadUI()
+t.Update()
+assert(Shown(t.inspect) == "45", "the next start installs the refused hook, got " .. tostring(Shown(t.inspect)))
 t.Errors()
 
 print("skins item levels off ok")

@@ -24,7 +24,7 @@ local TOKEN_CHECKS = { "InactiveCheckbox", "BackpackCheckbox" }
 local SLOT_AMMO, SLOT_SHIRT, SLOT_TABARD = 0, 4, 19
 local NO_LEVEL = { [SLOT_AMMO] = true, [SLOT_SHIRT] = true, [SLOT_TABARD] = true }
 local LEVELS_OWNER = "Skins.ItemLevels"
-local LEVEL_SETTINGS = { [KEY .. ".enabled"] = true, [KEY .. ".itemLevels"] = true }
+local LEVEL_SETTINGS = { enabled = true, [KEY .. ".enabled"] = true, [KEY .. ".itemLevels"] = true }
 
 local WEAK = { __mode = "k" }
 local slots = setmetatable({}, WEAK)
@@ -93,8 +93,12 @@ local function ShowLevel(button, unit, link)
 	return true
 end
 
+local function SkinsOn()
+	return levelsStarted and K.Modules.IsEnabled("Skins")
+end
+
 local function LevelsOn()
-	return levelsStarted and Skins.IsOn(KEY) and Skins.Setting(KEY, "itemLevels")
+	return SkinsOn() and Skins.IsOn(KEY) and Skins.Setting(KEY, "itemLevels")
 end
 
 local function PaintLevel(button, unit)
@@ -189,15 +193,15 @@ local function OnSlotEvent(button, event, slot)
 end
 
 local function HookInspect()
-	if inspectHooked or not levelsStarted or type(InspectPaperDollItemSlotButton_Update) ~= "function" then
+	if inspectHooked or not SkinsOn() or type(InspectPaperDollItemSlotButton_Update) ~= "function" then
 		return
 	end
-	inspectHooked = true
 	hooksecurefunc("InspectPaperDollItemSlotButton_Update", function(button)
 		if LevelsOn() then
 			PaintLevel(button, InspectUnit())
 		end
 	end)
+	inspectHooked = true
 end
 
 local function StartLevels()
@@ -205,8 +209,8 @@ local function StartLevels()
 	K.Callbacks.Register("SettingChanged", LEVELS_OWNER, OnLevelSetting)
 	K.Callbacks.Register("ProfileChanged", LEVELS_OWNER, SyncLevels)
 	if not loaderHooked and type(InspectFrame_LoadUI) == "function" then
-		loaderHooked = true
 		hooksecurefunc("InspectFrame_LoadUI", HookInspect)
+		loaderHooked = true
 	end
 	HookInspect()
 	SyncLevels()
