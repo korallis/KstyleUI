@@ -201,15 +201,19 @@ function Window.New(spec)
 	local restyle = panel.Restyle
 	panel.Restyle = function(self)
 		restyle(self)
-		if win.built then
+		if win.live then
 			win:Layout(true)
 		end
 	end
 	Widgets.Place(panel, spec.key, spec.position, { label = spec.label, module = Settings.MODULE, scalable = true })
 	win.scale = panel:GetScale()
-	win.built = true
 	windows[#windows + 1] = win
 	return win
+end
+
+function Window:SetLive(live)
+	self.live = live
+	K.Layout.SetLive(self.spec.key, live)
 end
 
 function Window:Drop(preferredBag)

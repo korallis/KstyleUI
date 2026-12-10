@@ -286,4 +286,106 @@ do
 	assert(got == healthy and #env._errors == 1, "the next switch back starts the bank again: " .. got .. " " .. Errors(env))
 end
 
+do
+	local env, K, ns = Bags()
+	B.Enable(env, K)
+	K.Modules.Disable("Bags")
+	Run(env)
+	local scan = ns.Alts.ScanBags
+	ns.Alts.ScanBags = function()
+		error("injected alts scan failure")
+	end
+	B.Enable(env, K)
+	assert(Errors(env):find("injected alts scan failure", 1, true) and K.Modules.IsRunning("Bags"), "the scan's error is reported and Bags runs")
+	assert(#ns.Alts.Characters() == 0, "counts whose scan throws while they start hold no characters, though their stop scans again")
+	K.Modules.Disable("Bags")
+	Run(env)
+	assert(#ns.Alts.Characters() == 0, "and off, Bags keeps no counts")
+	ns.Alts.ScanBags = scan
+end
+
+do
+	local env, K, ns = Bags()
+	local button = K.Widgets.Button
+	local broken = true
+	K.Widgets.Button = function(parent, opts, ...)
+		if broken and type(opts) == "table" and opts.text == "Sell junk" then
+			broken = false
+			error("injected sell junk button failure")
+		end
+		return button(parent, opts, ...)
+	end
+	B.Enable(env, K)
+	assert(#env._errors == 1 and K.Modules.IsRunning("Bags") and not Taken(env, K), "the bag window fails once and Blizzard keeps its bags: " .. Errors(env))
+	K.Modules.Disable("Bags")
+	Run(env)
+	B.Enable(env, K)
+	local got = Play(env, K, ns)
+	assert(got == healthy and #env._errors == 1, "on again, the bag window builds in full and works: " .. got .. " " .. Errors(env))
+end
+
+do
+	local env, K, ns = B.New({ enable = false, bags = { [0] = { size = 16, items = { [1] = B.Item("potion") } } },
+		bank = { [6] = { size = 24, items = { [1] = B.Item("cloth", { count = 7 }) } } }, bankTabs = { [B.BANK.Character] = { 6 } } })
+	ns.Bank.Enable = function()
+		error("injected bags part failure: Bank")
+	end
+	B.Enable(env, K)
+	local me = K.Store.Account().inventory.characters[next(K.Store.Account().inventory.characters)]
+	env.SetBank(true)
+	Run(env)
+	assert(me.bank[4306] == 7, "with the bank failed, the counts still read the bank on a visit")
+	env._bank[6].items[2] = B.Item("potion", { count = 4 })
+	env.FireEvent("PLAYERBANKSLOTS_CHANGED", 2)
+	env.SetBank(false)
+	Run(env)
+	assert(me.bank[118] == 4, "and follow a change made during the visit")
+end
+
+do
+	local env, K = B.New({ enable = false, bags = { [0] = { size = 16, items = { [1] = B.Item("potion") } } },
+		bank = { [6] = { size = 24, items = { [1] = B.Item("cloth", { count = 7 }) } } }, bankTabs = { [B.BANK.Character] = { 6 } } })
+	B.Enable(env, K)
+	local me = K.Store.Account().inventory.characters[next(K.Store.Account().inventory.characters)]
+	env.SetBank(true)
+	Run(env)
+	K.Modules.Disable("Bags")
+	env.SetBank(false)
+	Run(env)
+	B.Enable(env, K)
+	env._bank[6].items[1] = nil
+	env.FireEvent("PLAYERBANKSLOTS_CHANGED", 1)
+	Run(env)
+	assert(me.bank[4306] == 7, "a bank visit that ends while Bags is off is over when Bags comes back")
+end
+
+do
+	local env, K, ns = Bags("Inventory", "late")
+	B.Enable(env, K)
+	local window = ns.Inventory.window
+	local laid = 0
+	local layout = window.Layout
+	window.Layout = function(...)
+		laid = laid + 1
+		return layout(...)
+	end
+	K.Callbacks.Fire("ThemeChanged")
+	Run(env)
+	assert(laid == 0, "a theme change does not lay out the failed bag window")
+	assert(K.Layout.Live(ns.Inventory.KEY) == false and K.Layout.Live(ns.Bank.KEY) == true, "Layout Mode leaves out the failed bag window, not the bank")
+	K.Modules.Disable("Bags")
+	Run(env)
+	local bank = ns.Bank.window
+	local bankLaid = 0
+	local bankLayout = bank.Layout
+	bank.Layout = function(...)
+		bankLaid = bankLaid + 1
+		return bankLayout(...)
+	end
+	K.Callbacks.Fire("ThemeChanged")
+	Run(env)
+	assert(laid == 0 and bankLaid == 0, "off, a theme change lays out no Bags window")
+	window.Layout, bank.Layout = nil, nil
+end
+
 print("bags part failure ok")

@@ -890,6 +890,7 @@ function Damage:Apply()
 end
 
 function Damage:Stop()
+	ns.SetLive(KEY, false)
 	if not self.holder then
 		return
 	end
@@ -917,6 +918,7 @@ end
 Second.Start = Second.Apply
 
 function Second:Stop()
+	ns.SetLive(SECOND, false)
 	if self.holder then
 		Close(self)
 	end

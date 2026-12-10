@@ -367,6 +367,7 @@ function Threat:Apply()
 end
 
 function Threat:Stop()
+	ns.SetLive(KEY, false)
 	if not self.holder then
 		return
 	end

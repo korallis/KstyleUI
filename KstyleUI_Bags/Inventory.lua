@@ -197,7 +197,7 @@ function Inventory.Build()
 	if Inventory.window then
 		return Inventory.window
 	end
-	Inventory.window = ns.Window.New({
+	local win = ns.Window.New({
 		key = Inventory.KEY,
 		label = L["Bag window"],
 		title = L["Bags"],
@@ -216,7 +216,6 @@ function Inventory.Build()
 		onClosed = Closed,
 		refresh = Refreshed,
 	})
-	local win = Inventory.window
 	win.junkButton = win:AddButton(Widgets.Button(win.panel, {
 		text = L["Sell junk"],
 		onClick = function()
@@ -246,6 +245,7 @@ function Inventory.Build()
 		end,
 	}))
 	win.picker:Hide()
+	Inventory.window = win
 	return win
 end
 
@@ -493,6 +493,7 @@ function Inventory.Enable()
 	Blizzard.Start()
 	WatchCharacter()
 	local window = Inventory.Build()
+	window:SetLive(true)
 	if not InCombatLockdown() then
 		window:Prepare()
 	end
@@ -510,6 +511,7 @@ function Inventory.Disable()
 	local window = Inventory.window
 	if window then
 		window:Hide()
+		window:SetLive(false)
 	end
 	Blizzard.Stop()
 end

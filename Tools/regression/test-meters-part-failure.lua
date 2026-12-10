@@ -5,6 +5,10 @@ local M = dofile("Tools/regression/meters_env.lua")
 
 local NAMES = { "Damage", "Damage2", "Threat", "Swing", "Timer", "History" }
 local HOOKS = { "Start", "Stop", "Apply", "Resized", "OnEvent", "DamageDockChanged" }
+local MOVERS = {
+	Damage = { "meters.damage" }, Damage2 = { "meters.damage2" }, Threat = { "meters.threat" },
+	Swing = { "meters.swing" }, Timer = { "meters.timer" }, History = { "meters.historyIcons", "meters.historyBars" },
+}
 
 local function Errors(env)
 	local out = {}
@@ -97,6 +101,14 @@ local function Seen(ns, name)
 	return Frame(part.holder)
 end
 
+local function Movers(K, failing, label)
+	for _, name in ipairs(NAMES) do
+		for _, key in ipairs(MOVERS[name]) do
+			assert(K.Layout.Live(key) == (name ~= failing), label .. ": Layout Mode shows " .. key .. " only while its part runs")
+		end
+	end
+end
+
 local function View(ns)
 	local out = {}
 	for _, name in ipairs(NAMES) do
@@ -116,6 +128,7 @@ do
 	end
 	Expect(probe.calls, "Start", Each(NAMES), "reference")
 	Expect(probe.calls, "Stop", {}, "reference")
+	Movers(K, nil, "reference")
 end
 
 for _, failing in ipairs(NAMES) do
@@ -135,6 +148,7 @@ for _, failing in ipairs(NAMES) do
 				assert(name == failing or view[name] == healthy[name],
 					label .. ": " .. name .. " starts and shows as it does on a clean start: " .. view[name])
 			end
+			Movers(K, failing, label)
 		end
 
 		M.Enable(env, K)
@@ -195,6 +209,7 @@ for _, failing in ipairs(NAMES) do
 		for _, name in ipairs(NAMES) do
 			assert(view[name] == healthy[name], label .. ": " .. name .. " shows again: " .. view[name])
 		end
+		Movers(K, nil, label .. ", on again")
 		Reset(calls)
 		K.Callbacks.Fire("ThemeChanged")
 		Expect(calls, "Apply", Each(NAMES), label .. ": every part takes changes again")

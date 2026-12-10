@@ -588,6 +588,7 @@ function Swing:Apply()
 end
 
 function Swing:Stop()
+	ns.SetLive(KEY, false)
 	if not self.holder then
 		return
 	end

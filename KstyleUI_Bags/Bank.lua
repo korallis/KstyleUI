@@ -438,32 +438,16 @@ local function InfoArrived()
 	end
 end
 
-local BANKERS = { "Banker", "CharacterBanker", "AccountBanker" }
-
-local function IsBanker(kind)
-	kind = Data.Plain(kind, "number")
-	local types = Enum and Enum.PlayerInteractionType
-	if not kind or not types then
-		return false
-	end
-	for _, name in ipairs(BANKERS) do
-		if types[name] == kind then
-			return true
-		end
-	end
-	return false
-end
-
 ns.On(Bank, "BANKFRAME_OPENED", Opened)
 ns.On(Bank, "BANKFRAME_CLOSED", GameClosed)
 ns.On(Bank, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, kind)
-	if IsBanker(kind) and not atBank then
+	if Data.IsBanker(kind) and not atBank then
 		ns.Log("the bank opened without BANKFRAME_OPENED; following PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
 		Opened()
 	end
 end)
 ns.On(Bank, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, kind)
-	if IsBanker(kind) and atBank then
+	if Data.IsBanker(kind) and atBank then
 		GameClosed()
 	end
 end)
@@ -532,7 +516,9 @@ function Bank.Enable()
 		ns.Log("Replace bank is off; Blizzard's bank stays")
 		return
 	end
-	Bank.Build():Layout(true)
+	local window = Bank.Build()
+	window:SetLive(true)
+	window:Layout(true)
 	if BlizzardBankShown() then
 		AfterVisit("hide")
 		ns.Log("Blizzard's bank is open; KstyleUI's bank takes over after this visit")
@@ -551,6 +537,7 @@ function Bank.Disable()
 	openedBags = false
 	if window then
 		window:Hide()
+		window:SetLive(false)
 	end
 	atBank = false
 	if not replaced then

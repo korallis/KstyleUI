@@ -198,6 +198,8 @@ end
 History.Start = History.Apply
 
 function History:Stop()
+	ns.SetLive(ICONS, false)
+	ns.SetLive(BARS, false)
 	ns.UnwatchAll(self)
 	K.Events.Unregister(OWNER, "UNIT_SPELLCAST_SUCCEEDED")
 	self.fadeGen = self.fadeGen + 1
