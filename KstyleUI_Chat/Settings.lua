@@ -103,32 +103,24 @@ function ns.Settings()
 	return K.Store.Module(NAME)
 end
 
-function ns.TextSize(settings)
-	local size = settings.fontSize
-	if size == FOLLOW then
-		return Tokens.TypeDefault("chatSize")
-	end
-	return size
-end
-
-function ns.LineSpacing(settings)
-	local spacing = settings.lineSpacing
-	if spacing == FOLLOW then
-		return Tokens.TypeDefault("chatSpacing")
-	end
-	return spacing
-end
-
 local function ShownSize(value)
 	return value == FOLLOW and Tokens.TypeDefault("chatSize") or value
 end
 
-local function ShownEditSize(value)
-	return value == FOLLOW and ns.TextSize(ns.Settings()) or value
-end
-
 local function ShownSpacing(value)
 	return value == FOLLOW and Tokens.TypeDefault("chatSpacing") or value
+end
+
+function ns.TextSize(settings)
+	return ShownSize(settings.fontSize)
+end
+
+function ns.LineSpacing(settings)
+	return ShownSpacing(settings.lineSpacing)
+end
+
+local function ShownEditSize(value)
+	return value == FOLLOW and ns.TextSize(ns.Settings()) or value
 end
 
 local function IsUnit(v)

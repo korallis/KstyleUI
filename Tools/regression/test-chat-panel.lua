@@ -352,7 +352,8 @@ end
 do
 	local env, K, ns = C.New()
 	C.Enable(env, K)
-	local plus, copy, glass = ns.Panel.MenuButton(), ns.Panel.CopyButton(), ns.Panel.Glass()
+	local glass = ns.Panel.Glass()
+	local plus, copy = glass.plus, glass.copy
 	assert(plus and not plus:IsShown() and copy and not copy:IsShown(), "both glyphs wait, as the picture draws no buttons at rest")
 	glass:GetScript("OnEnter")(glass)
 	assert(plus:IsShown() and copy:IsShown(), "both glyphs show while the pointer is over the card")
@@ -404,8 +405,8 @@ do
 	local env, K, ns = C.New()
 	C.Enable(env, K)
 	env.RunTimers()
-	local dock, glass, copy = env.GENERAL_CHAT_DOCK, ns.Panel.Glass(), ns.Panel.CopyButton()
-	local stop = ns.Panel.DockEnd()
+	local dock, glass = env.GENERAL_CHAT_DOCK, ns.Panel.Glass()
+	local copy, stop = glass.copy, glass.dockEnd
 	assert(stop and stop:GetParent() == glass, "a dock-end spacer sits on the glass")
 	local p, rel, relp = dock:GetPoint(2)
 	assert(p == "BOTTOMRIGHT" and rel == stop and relp == "BOTTOMRIGHT", "the dock's right end hangs from the spacer, got " .. tostring(p) .. " on " .. tostring(rel))
@@ -418,7 +419,7 @@ do
 	K.Options.Write("Chat", "copyButton", false)
 	env.RunTimers()
 	srel = select(2, stop:GetPoint(1))
-	assert(srel == ns.Panel.MenuButton(), "without the copy glyph the dock ends at the plus")
+	assert(srel == ns.Panel.Glass().plus, "without the copy glyph the dock ends at the plus")
 	assert(env._dockResized > resized, "and the tabs relay again")
 	K.Modules.Disable("Chat")
 	env.RunTimers()

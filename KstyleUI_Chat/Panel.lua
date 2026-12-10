@@ -212,18 +212,6 @@ function Panel.Glass()
 	return state.glass
 end
 
-function Panel.CopyButton()
-	return state.glass and state.glass.copy
-end
-
-function Panel.MenuButton()
-	return state.glass and state.glass.plus
-end
-
-function Panel.DockEnd()
-	return state.glass and state.glass.dockEnd
-end
-
 local function Dock()
 	local dock, chat = GENERAL_CHAT_DOCK, state.chat
 	if type(dock) ~= "table" or type(dock.SetPoint) ~= "function" or not chat or dock.primary ~= chat or type(chat.Background) ~= "table" then
@@ -856,29 +844,26 @@ local function Square(button, level, filled)
 	return square
 end
 
+local SQUARE_EDGES = {
+	{ "TOPLEFT", "TOPRIGHT", "SetHeight" },
+	{ "BOTTOMLEFT", "BOTTOMRIGHT", "SetHeight" },
+	{ "TOPLEFT", "BOTTOMLEFT", "SetWidth" },
+	{ "TOPRIGHT", "BOTTOMRIGHT", "SetWidth" },
+}
+
 local function ShapeSquare(square, size, border)
-	local top, bottom, left, right = square.lines[1], square.lines[2], square.lines[3], square.lines[4]
 	square:SetSize(size, size)
 	if square.fill then
 		square.fill:SetVertexColor(Tokens.Color("surface"))
 		square.fill:SetAlpha(1)
 	end
-	top:ClearAllPoints()
-	top:SetPoint("TOPLEFT", square, "TOPLEFT", 0, 0)
-	top:SetPoint("TOPRIGHT", square, "TOPRIGHT", 0, 0)
-	top:SetHeight(border)
-	bottom:ClearAllPoints()
-	bottom:SetPoint("BOTTOMLEFT", square, "BOTTOMLEFT", 0, 0)
-	bottom:SetPoint("BOTTOMRIGHT", square, "BOTTOMRIGHT", 0, 0)
-	bottom:SetHeight(border)
-	left:ClearAllPoints()
-	left:SetPoint("TOPLEFT", square, "TOPLEFT", 0, 0)
-	left:SetPoint("BOTTOMLEFT", square, "BOTTOMLEFT", 0, 0)
-	left:SetWidth(border)
-	right:ClearAllPoints()
-	right:SetPoint("TOPRIGHT", square, "TOPRIGHT", 0, 0)
-	right:SetPoint("BOTTOMRIGHT", square, "BOTTOMRIGHT", 0, 0)
-	right:SetWidth(border)
+	for i, edge in ipairs(SQUARE_EDGES) do
+		local line, first, second, thickness = square.lines[i], edge[1], edge[2], edge[3]
+		line:ClearAllPoints()
+		line:SetPoint(first, square, first, 0, 0)
+		line:SetPoint(second, square, second, 0, 0)
+		line[thickness](line, border)
+	end
 end
 
 local function ShapeCopy(self)

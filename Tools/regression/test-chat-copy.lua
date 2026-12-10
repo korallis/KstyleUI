@@ -54,7 +54,7 @@ end
 do
 	local env, K, ns = C.New()
 	C.Enable(env, K)
-	local button = ns.Panel.CopyButton()
+	local button = ns.Panel.Glass().copy
 	assert(button and not button:IsShown(), "the copy button waits at rest")
 	ns.Panel.Glass():GetScript("OnEnter")(ns.Panel.Glass())
 	assert(button:IsShown(), "the copy button shows while the pointer is over the card")
