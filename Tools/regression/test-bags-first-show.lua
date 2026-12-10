@@ -22,14 +22,35 @@ local function Bags()
 	}
 end
 
-local function Drawn(env, K, ns, what)
-	local panel = ns.Inventory.window.panel
-	assert(panel:IsVisible(), what .. ": the bag window shows")
-	local undrawn = Undrawn(panel, {})
+local function FrameDrawn(env, K, frame, what)
+	assert(frame:IsVisible(), what .. ": it shows")
+	local undrawn = Undrawn(frame, {})
 	local first = undrawn[1]
-	assert(#undrawn == 0, what .. ": the bag window shows " .. #undrawn .. " textures with an invalid rect, not drawn, the first "
+	assert(#undrawn == 0, what .. ": it shows " .. #undrawn .. " textures with an invalid rect, not drawn, the first "
 		.. tostring(first and (first:GetTexture() or first:GetAtlas() or "a colour fill")) .. "; lay them out again when they show")
 	assert(#env._errors == 0 and K.ErrorCount() == 0, what .. ": no error: " .. tostring(env._errors[1]))
+end
+
+local function Drawn(env, K, ns, what)
+	FrameDrawn(env, K, ns.Inventory.window.panel, what .. ", the bag window")
+end
+
+local function CapsShown(caps)
+	local shown = 0
+	for _, cap in ipairs(caps) do
+		if cap:IsVisible() and cap.gem:IsVisible() and cap.rule:IsVisible() then shown = shown + 1 end
+	end
+	return shown
+end
+
+local function SectionCaps(win)
+	local caps = {}
+	for _, section in ipairs(win.sections) do
+		for _, group in pairs(section.groups or {}) do
+			if group.cap then caps[#caps + 1] = group.cap end
+		end
+	end
+	return caps
 end
 
 local function Toggle(env)
@@ -157,6 +178,87 @@ for _, hide in ipairs({ false, true }) do
 	env.SetCombat(false)
 	env.RunTimers()
 	ChevronDrawn(env, K, ns, mode .. ", a first open in combat, once combat ends", "fold")
+end
+
+local function NewBank(list)
+	local env, K, ns = B.New({
+		bags = Bags(),
+		bank = { [6] = { size = 24, items = { [1] = Item("cloth"), [2] = Item("helm"), [3] = Item("sword") } }, [7] = { size = 8, items = { [3] = Item("potion") } } },
+		bankTabs = { [B.BANK.Character] = { 6, 7 } },
+	})
+	K.Options.Write("Bags", "compactBags", true)
+	K.Options.Write("Bags", "sidebar", list)
+	env.RunTimers()
+	return env, K, ns
+end
+
+local function Visit(env, atBank)
+	env.SetBank(atBank)
+	env.RunTimers()
+	W.Settle(env)
+end
+
+for _, list in ipairs({ false, true }) do
+	local mode = list and "compact bank, category list" or "compact bank"
+	local env, K, ns = NewBank(list)
+	local bank = ns.Bank.window
+	Visit(env, true)
+	assert(CapsShown(SectionCaps(bank)) >= 3, mode .. ", the first open: the bank shows its section caps, got " .. CapsShown(SectionCaps(bank)))
+	FrameDrawn(env, K, bank.panel, mode .. ", the first open, the bank window")
+	Visit(env, false)
+	Visit(env, true)
+	FrameDrawn(env, K, bank.panel, mode .. ", a reopen, the bank window")
+end
+
+local function NewBrowse(compact)
+	local env, K, ns = B.New({ bags = Bags(), player = "Valerin", realm = "Lordaeron" })
+	if compact then K.Options.Write("Bags", "compactBags", true) end
+	env.RunTimers()
+	local saved = K.Store.Account().inventory
+	saved.characters["Lordaeron-Thargor"] = {
+		name = "Thargor", realm = "Lordaeron", class = "WARRIOR", seen = saved.characters["Lordaeron-Valerin"].seen,
+		bags = { [1001] = 1 }, bank = {}, items = { [1001] = { icon = 135274, quality = 2, name = "Worn Shortsword" } },
+		free = 10, total = 24, bankFree = 20, bankTotal = 24, money = 12345,
+	}
+	saved.characters["Lordaeron-Ayla"] = {
+		name = "Ayla", realm = "Lordaeron", class = "MAGE", seen = saved.characters["Lordaeron-Valerin"].seen,
+		bags = {}, bank = {}, items = {}, free = 16, total = 16, money = 0,
+	}
+	return env, K, ns
+end
+
+local function Pick(env, win, key)
+	assert(win.picker:IsShown() and win.picker:SetValue(key), "the character picker offers " .. key)
+	env.RunTimers()
+	W.Settle(env)
+end
+
+for _, compact in ipairs({ false, true }) do
+	local layout = compact and "compact" or "default"
+	local env, K, ns = NewBrowse(compact)
+	Toggle(env)
+	local win = ns.Inventory.window
+	Pick(env, win, "Lordaeron-Thargor")
+	local function RemoteCaps()
+		local caps = {}
+		for _, group in ipairs(win.remote.groups) do caps[#caps + 1] = group.cap end
+		return CapsShown(caps)
+	end
+	assert(RemoteCaps() == 2, layout .. ", browsing a saved character: its view shows a category cap and the Bank cap, got " .. RemoteCaps())
+	FrameDrawn(env, K, win.remote.frame, layout .. ", the first look at a saved character, the saved view")
+	Pick(env, win, "Lordaeron-Valerin")
+	if compact then
+		assert(CapsShown(SectionCaps(win)) >= 3, layout .. ", back to this character: the live sections show their caps, got " .. CapsShown(SectionCaps(win)))
+		FrameDrawn(env, K, win.viewport, layout .. ", back to this character, the live sections")
+	end
+	Pick(env, win, "Lordaeron-Thargor")
+	FrameDrawn(env, K, win.remote.frame, layout .. ", a second look at the saved character, the saved view")
+	Pick(env, win, "Lordaeron-Ayla")
+	assert(RemoteCaps() == 1, layout .. ", a saved character with empty bags shows the Bank cap alone, got " .. RemoteCaps())
+	FrameDrawn(env, K, win.remote.frame, layout .. ", a saved character with fewer sections, the saved view")
+	Pick(env, win, "Lordaeron-Thargor")
+	assert(RemoteCaps() == 2, layout .. ", back to a saved character with more sections: its caps show again, got " .. RemoteCaps())
+	FrameDrawn(env, K, win.remote.frame, layout .. ", back to a saved character with more sections, the saved view")
 end
 
 print("bags first show ok")

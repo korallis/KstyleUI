@@ -151,14 +151,15 @@ function Remote:Layout(data, parent, top, width, geometry, capBlock, gap, room)
 	for i = #tiles, 1, -1 do
 		tiles[i] = nil
 	end
+	frame:Show()
 	for _, group in ipairs(Groups(self, data)) do
 		local cap = group.cap
+		cap:Show()
 		cap.opts.width = width
 		cap:Restyle()
 		cap:SetCount(group.status or tostring(#group.entries))
 		cap:ClearAllPoints()
 		cap:SetPoint("TOPLEFT", stack, "TOPLEFT", 0, -y)
-		cap:Show()
 		y = y + capBlock
 		local cols, rows = Data.Grid(#group.entries, columns)
 		local gridWidth, gridHeight = Data.Size(cols, rows, size, spacing)
@@ -202,7 +203,6 @@ function Remote:Layout(data, parent, top, width, geometry, capBlock, gap, room)
 	frame:ClearAllPoints()
 	frame:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -top)
 	frame:SetSize(max(1, width), height)
-	frame:Show()
 	self:Place()
 	return top + height + gap
 end
