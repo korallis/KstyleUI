@@ -97,3 +97,27 @@ end
 function ns.Print(message)
 	print("KstyleUI: " .. tostring(message))
 end
+
+function ns.IsSecret(value)
+	return issecretvalue ~= nil and issecretvalue(value) == true
+end
+
+function ns.Logger(section, prefix)
+	local logged = {}
+	local function Log(message)
+		local devtest = ns.DevTest
+		if devtest and devtest.Log then
+			if prefix then
+				message = prefix .. message
+			end
+			pcall(devtest.Log, section, message)
+		end
+	end
+	local function LogOnce(key, message)
+		if not logged[key] then
+			logged[key] = true
+			Log(message)
+		end
+	end
+	return Log, LogOnce
+end

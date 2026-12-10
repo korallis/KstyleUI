@@ -154,9 +154,7 @@ function Bundle.Syncing()
 	return syncing
 end
 
-local function log(message)
-	ns.DevTest.Log(SECTION, message)
-end
+local log = ns.Logger(SECTION)
 
 local function Saved()
 	return Store.IsLoaded() and Store.Module(SECTION) or nil

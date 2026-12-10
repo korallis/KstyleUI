@@ -18,21 +18,9 @@ local listening = { combat = false, target = false, group = false, mount = false
 local hoverOwner = setmetatable({}, { __mode = "k" })
 local registry, poll
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local IsSecret = ns.IsSecret
 
-local logged = {}
-local function LogOnce(id, message)
-	if logged[id] then
-		return
-	end
-	logged[id] = true
-	local devtest = ns.DevTest
-	if devtest and devtest.Log then
-		pcall(devtest.Log, SECTION, message)
-	end
-end
+local _, LogOnce = ns.Logger(SECTION)
 
 function Watch.Bind(layout)
 	registry = layout

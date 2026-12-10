@@ -65,9 +65,7 @@ Appearance.defaults.paletteDarken = 0
 Appearance.defaults.outline = ""
 local PALETTE = { "classColors", "powerColors", "paletteDarken" }
 
-local function Log(message)
-	ns.DevTest.Log(SECTION, message)
-end
+local Log = ns.Logger(SECTION)
 
 local CLEAN = {
 	auraEndings = function(v)

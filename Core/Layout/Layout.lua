@@ -153,9 +153,7 @@ end
 Store.RegisterDefaults(SECTION, Layout.defaults)
 ns.Options.Register(SECTION, Layout.Schema)
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local IsSecret = ns.IsSecret
 
 local function IsFinite(v)
 	return not IsSecret(v) and type(v) == "number" and v == v and v > -math.huge and v < math.huge
@@ -193,20 +191,7 @@ function Layout.Setting(key)
 	return Layout.defaults[key]
 end
 
-local function Log(message)
-	local devtest = ns.DevTest
-	if devtest and devtest.Log then
-		pcall(devtest.Log, SECTION, message)
-	end
-end
-
-local logged = {}
-local function LogOnce(id, message)
-	if not logged[id] then
-		logged[id] = true
-		Log(message)
-	end
-end
+local Log, LogOnce = ns.Logger(SECTION)
 
 local function Copy(value)
 	if type(value) ~= "table" then
