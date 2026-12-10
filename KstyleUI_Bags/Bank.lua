@@ -332,6 +332,7 @@ function Bank.Build()
 	local strip = { frame = CreateFrame("Frame", nil, panel), slots = {}, count = 0 }
 	strip.frame:Hide()
 	win.bankBags = strip
+	win:Place()
 	Bank.window = win
 	return win
 end

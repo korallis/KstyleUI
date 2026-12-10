@@ -205,10 +205,14 @@ function Window.New(spec)
 			win:Layout(true)
 		end
 	end
-	Widgets.Place(panel, spec.key, spec.position, { label = spec.label, module = Settings.MODULE, scalable = true })
-	win.scale = panel:GetScale()
-	windows[#windows + 1] = win
 	return win
+end
+
+function Window:Place()
+	local spec = self.spec
+	Widgets.Place(self.panel, spec.key, spec.position, { label = spec.label, module = Settings.MODULE, scalable = true })
+	self.scale = self.panel:GetScale()
+	windows[#windows + 1] = self
 end
 
 function Window:SetLive(live)

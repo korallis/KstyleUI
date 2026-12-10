@@ -245,6 +245,7 @@ function Inventory.Build()
 		end,
 	}))
 	win.picker:Hide()
+	win:Place()
 	Inventory.window = win
 	return win
 end

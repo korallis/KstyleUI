@@ -317,11 +317,27 @@ do
 	end
 	B.Enable(env, K)
 	assert(#env._errors == 1 and K.Modules.IsRunning("Bags") and not Taken(env, K), "the bag window fails once and Blizzard keeps its bags: " .. Errors(env))
+	assert(K.Layout.Live(ns.Inventory.KEY) == false and K.Layout.Live(ns.Bank.KEY) == true, "Layout Mode shows no mover for the half-built bag window")
 	K.Modules.Disable("Bags")
 	Run(env)
 	B.Enable(env, K)
 	local got = Play(env, K, ns)
 	assert(got == healthy and #env._errors == 1, "on again, the bag window builds in full and works: " .. got .. " " .. Errors(env))
+end
+
+do
+	local env, K, ns = Bags()
+	local button = K.Widgets.Button
+	K.Widgets.Button = function(parent, opts, ...)
+		if type(opts) == "table" and opts.text == "Buy tab" then
+			error("injected buy tab button failure")
+		end
+		return button(parent, opts, ...)
+	end
+	B.Enable(env, K)
+	K.Widgets.Button = button
+	assert(#env._errors == 1 and K.Modules.IsRunning("Bags"), "the bank window fails while it builds: " .. Errors(env))
+	assert(K.Layout.Live(ns.Bank.KEY) == false and K.Layout.Live(ns.Inventory.KEY) == true, "Layout Mode shows no mover for the half-built bank window")
 end
 
 do

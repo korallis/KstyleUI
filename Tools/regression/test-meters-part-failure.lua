@@ -236,4 +236,22 @@ do
 	assert(#env._errors == 1, "and nothing else throws: " .. Errors(env))
 end
 
+do
+	local env, K, ns = M.New({ game = function(e) e._group = { raid = false, size = 2 } end })
+	M.Enable(env, K)
+	env.RunTimers()
+	assert(ns.Threat.paired, "the threat card pairs beside the damage meter")
+	M.Disable(env, K)
+	local fit = ns.Damage.list.Fit
+	ns.Damage.list.Fit = function()
+		error("injected damage fit failure")
+	end
+	M.Enable(env, K)
+	env.RunTimers()
+	ns.Damage.list.Fit = fit
+	assert(#env._errors == 1, "a damage meter that fails on its next start raises one error: " .. Errors(env))
+	assert(not ns.Damage.holder:IsShown() and ns.Threat.list.panel:IsShown() and not ns.Threat.paired,
+		"and the threat card it paired with starts alone")
+end
+
 print("meters part failure ok")
