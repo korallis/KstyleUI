@@ -279,10 +279,6 @@ local function Filter()
 	return K.Options.AuraFilterString(a, FILTERS[a.filter] or FILTERS.ALL)
 end
 
-local function Sizes(f, k)
-	return Auras.Block(f, k).size, Widgets.Snap(f, k.auraSpacing)
-end
-
 local function BuffSizes(f, k)
 	local _, h = Style.Size(f)
 	local room = math.max(1, h - 2 * Widgets.Snap(f, Tokens.Size("gapTiny")))
@@ -298,12 +294,8 @@ local function BuffLayout(f, k)
 	return { elementSpacing = spacing, lineSpacing = spacing, elementWidth = size, elementHeight = size, layoutIndex = 1 }
 end
 
-local function BuffPolicy()
-	return { ignoreBuffs = false, ignoreDebuffs = true, ignoreDispelDebuffs = true, displayOnlyDispellableDebuffs = false }
-end
-
 local function GroupLayout(f, k, key)
-	local size, spacing = Sizes(f, k)
+	local size, spacing = Auras.Block(f, k).size, Widgets.Snap(f, k.auraSpacing)
 	return {
 		elementSpacing = spacing, lineSpacing = spacing, elementWidth = size, elementHeight = size,
 		layoutIndex = Order()[key or GROUP],
@@ -524,10 +516,6 @@ local function IconZoom(kind)
 end
 Auras.IconZoom = IconZoom
 
-local function Tips(p)
-	return Settings.current[p.buff and "buffs" or "auras"].tooltips
-end
-
 local function StyleIcon(button)
 	local p = parts[button]
 	local f = p and p.owner
@@ -549,7 +537,7 @@ local function StyleIcon(button)
 	local side = p.buff and block and block.side
 	local timed = a.timers and not (debuff and debuff.noTimer)
 	local timerSize = debuff and debuff.timerSize or TimerSize(size)
-	local tips = Tips(p)
+	local tips = Settings.current[p.buff and "buffs" or "auras"].tooltips
 	local zoom = IconZoom(p.buff and "buff" or p.group)
 	if p.styledCursor == a.tipCursor and p.styledCountX == a.countX and p.styledCountY == a.countY and p.styledTimerX == a.timerX and p.styledTimerY == a.timerY
 		and p.styledGeneration == styleGeneration and p.styledSize == size and p.styledBorder == border and p.styledFont == text.healthFont and p.styledSwipe == a.swipe and p.styledR == ar and p.styledG == ag and p.styledB == ab and p.styledMark == mark and p.styledColumns == columns and p.styledRows == rows and p.styledSide == side and p.styledGrowth == k.auraGrowth and p.styledWrap == k.auraWrap and p.styledSpacing == k.auraSpacing and p.styledBuffCount == k.buffCount and p.styledStacks == a.stacks and p.styledTimers == timed and p.styledExpiring == a.expiring and p.styledTimerSize == timerSize and p.styledZoom == zoom and p.styledTips == tips and p.styledTipCombat == a.tipCombat and p.styledOutline == a.textOutline and (not mark or p.styledPriority == MarkLift(p.group)) then
@@ -1234,7 +1222,7 @@ local function NewBuffContainer(f)
 		local options = { maxFrameCount = k.buffCount, initializeFrame = InitIcon, layout = BuffLayout(f, k) }
 		local policy, types = Processing()
 		if policy and type(container.SetAuraProcessingPolicy) == "function" then
-			container:SetAuraProcessingPolicy(policy, BuffPolicy())
+			container:SetAuraProcessingPolicy(policy, { ignoreBuffs = false, ignoreDebuffs = true, ignoreDispelDebuffs = true, displayOnlyDispellableDebuffs = false })
 			options.candidateFilters = { processedAuraType = types.Buff }
 		else
 			Style.LogOnce("buffPolicy", "the aura processing policy is missing; group frames show every buff you cast as a heal icon")
