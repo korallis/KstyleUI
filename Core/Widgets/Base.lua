@@ -50,9 +50,7 @@ Widgets.TEXTURE_TEXELS = {
 }
 local TEXELS = Widgets.TEXTURE_TEXELS
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local IsSecret = ns.IsSecret
 Widgets.IsSecret = IsSecret
 
 function Widgets.WholePercent(value)
@@ -139,21 +137,8 @@ function Widgets.Edges(region)
 	return region:GetLeft(), region:GetRight(), region:GetTop(), region:GetBottom()
 end
 
-local function Log(message)
-	local devtest = ns.DevTest
-	if devtest and devtest.Log then
-		pcall(devtest.Log, SECTION, message)
-	end
-end
-Widgets.Log = Log
-
-local logged = {}
-function Widgets.LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Log(message)
-	end
-end
+local Log, LogOnce = ns.Logger(SECTION)
+Widgets.Log, Widgets.LogOnce = Log, LogOnce
 
 local function IsNumberIn(v, low, high)
 	return not IsSecret(v) and type(v) == "number" and v == v and v >= low and v <= high

@@ -22,9 +22,7 @@ Effects.PRIORITY = {
 }
 Effects.defaults = { motion = "full", vignette = true, ambient = true, restingCrest = true }
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = ns.IsSecret
 
 function Effects.Saved()
 	if Store.IsLoaded() then

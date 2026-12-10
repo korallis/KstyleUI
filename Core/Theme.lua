@@ -44,16 +44,8 @@ local function Fire(event, ...)
 	end
 end
 
-local function Log(message)
-	local devtest = ns.DevTest
-	if devtest and devtest.Log then
-		pcall(devtest.Log, "Theme", message)
-	end
-end
-
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local Log = ns.Logger("Theme")
+local IsSecret = ns.IsSecret
 
 local function IsPlainNumber(v)
 	if IsSecret(v) or type(v) ~= "number" then

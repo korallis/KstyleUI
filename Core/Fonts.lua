@@ -18,9 +18,7 @@ local made = 0
 local families = {}
 local familiesMade = 0
 
-local function Log(message)
-	ns.DevTest.Log(SECTION, message)
-end
+local Log = ns.Logger(SECTION)
 
 function Fonts.Request(path)
 	if not Theme.IsFontPath(path) then

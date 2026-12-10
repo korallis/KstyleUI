@@ -64,9 +64,7 @@ Setup.PICKER = PICKER
 Setup.LIGHT = LIGHT
 Setup.LIGHT_LAYOUT = DEFAULT_LAYOUT
 
-local function log(message)
-	ns.DevTest.Log(OWNER, message)
-end
+local log = ns.Logger(OWNER)
 
 local function registered()
 	local out = {}

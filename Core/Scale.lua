@@ -56,12 +56,7 @@ local function Fire(event, ...)
 	end
 end
 
-local function Log(message)
-	local devtest = ns.DevTest
-	if devtest and devtest.Log then
-		pcall(devtest.Log, "Scale", message)
-	end
-end
+local Log = ns.Logger("Scale")
 
 local function IsPositive(v)
 	if issecretvalue and issecretvalue(v) then

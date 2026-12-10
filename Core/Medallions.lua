@@ -6,9 +6,7 @@ ns.Medallions = Medallions
 
 local CUTS = { bust = true, badge = true }
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = ns.IsSecret
 
 local function Plain(value, kind)
 	return not IsSecret(value) and type(value) == kind

@@ -31,9 +31,7 @@ local panelHooks = false
 local WINDOW_ART = { "NineSlice", "Bg", "TopTileStreaks", "PortraitContainer", "TitleContainer", "Inset", "Inset.NineSlice", "Inset.Bg" }
 local SCROLL_ART = { "Background", "Track", "Track.Thumb", "Thumb", "Back", "Forward", "ScrollUpButton", "ScrollDownButton" }
 
-local function Log(message)
-	ns.DevTest.Log("Skin", message)
-end
+local Log = ns.Logger("Skin")
 
 local function W()
 	return ns.Widgets

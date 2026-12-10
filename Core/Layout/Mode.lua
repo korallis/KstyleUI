@@ -48,9 +48,7 @@ local tagBodies, tagOrder = {}, {}
 local tagRootW, tagRootH
 local selected, hoveredPlate, drag
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local IsSecret = ns.IsSecret
 
 local function IsNumber(v)
 	return not IsSecret(v) and type(v) == "number" and v == v
@@ -61,12 +59,7 @@ local function Shown(frame)
 	return not IsSecret(shown) and shown
 end
 
-local function Log(message)
-	local devtest = ns.DevTest
-	if devtest and devtest.Log then
-		pcall(devtest.Log, "Layout", message)
-	end
-end
+local Log = ns.Logger("Layout")
 
 local function KeyDown(fn)
 	if type(fn) ~= "function" then return false end

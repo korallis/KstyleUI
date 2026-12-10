@@ -40,9 +40,7 @@ local function Bezel(place)
 	return true
 end
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = ns.IsSecret
 
 local function Idle(scene)
 	scene.busy, scene.priority, scene.fallback, scene.place = false, nil, nil, nil

@@ -23,9 +23,7 @@ local function On()
 	return not ns.Store.IsLoaded() or ns.Store.Module("Medallions").vignette ~= false
 end
 
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+local IsSecret = ns.IsSecret
 
 local function Curve()
 	if curve then

@@ -13,9 +13,7 @@ local abs = math.abs
 local Places, Rows, Factor = EditMode.Places, EditMode.Rows, EditMode.Factor
 local queued
 
-local function log(message)
-	ns.DevTest.Log(OWNER, message)
-end
+local log = ns.Logger(OWNER)
 
 local function IsTable(value)
 	return type(value) == "table"

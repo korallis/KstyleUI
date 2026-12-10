@@ -35,21 +35,7 @@ local db, active, activeName, account, charKey
 local registered = {}
 local sections = setmetatable({}, { __mode = "k" })
 local implicit = {}
-local logged = {}
-
-local function log(message)
-	local DevTest = ns.DevTest
-	if DevTest and DevTest.Log then
-		DevTest.Log("Store", message)
-	end
-end
-
-local function logOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		log(message)
-	end
-end
+local log, logOnce = ns.Logger("Store")
 
 local function isAtomic(t)
 	return next(t) == nil or t[1] ~= nil

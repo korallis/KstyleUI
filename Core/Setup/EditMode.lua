@@ -38,9 +38,7 @@ EditMode.WARNING_LANE = 580
 local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, math.min
 local counter, native
 
-local function log(message)
-	ns.DevTest.Log(OWNER, message)
-end
+local log = ns.Logger(OWNER)
 
 local function IsTable(value)
 	return type(value) == "table"

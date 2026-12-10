@@ -6,18 +6,8 @@ ns.Interrupt = Interrupt
 
 local OWNER = "Interrupt"
 local watchers = {}
-local logged = {}
-
-local function IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		ns.DevTest.Log(OWNER, message)
-	end
-end
+local IsSecret = ns.IsSecret
+local _, LogOnce = ns.Logger(OWNER)
 
 local INTERRUPTS = {
 	WARRIOR = { 6554, 6552, 1672, 1671, 72 },

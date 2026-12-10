@@ -9,9 +9,7 @@ local TEXT_WIDTH = 420
 
 local canvas, built
 
-local function Log(message)
-	ns.DevTest.Log(OWNER, message)
-end
+local Log = ns.Logger(OWNER)
 
 local function Build(frame)
 	if built then
