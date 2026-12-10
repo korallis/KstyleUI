@@ -332,7 +332,7 @@ function EditMode.Write(name, story, replace, keep, backup)
 	local activated, refusal = pcall(C_EditMode.SetActiveLayout, index)
 	if not activated then
 		log("Edit Mode: SetActiveLayout failed (" .. tostring(refusal) .. "); pick " .. layoutName .. " in Edit Mode")
-		last ={ state = "failed", name = name, layout = layoutName, reason = "SetActiveLayout failed", why = L["Edit Mode saved it but did not switch to it. Try again, or pick it in Edit Mode."], notes = notes }
+		last = { state = "failed", name = name, layout = layoutName, reason = "SetActiveLayout failed", why = L["Edit Mode saved it but did not switch to it. Try again, or pick it in Edit Mode."], notes = notes }
 		Tell(notes)
 		return true
 	end
@@ -372,11 +372,11 @@ function EditMode.ActiveName()
 	return all and (Own(all, active)) or nil
 end
 
-local function Commit(all, active, layout, places, kept, later, where)
+local function Commit(all, active, layout, places, kept, later)
 	local saved, err = pcall(C_EditMode.SaveLayouts, { layouts = all, activeLayout = active })
 	if not saved then
 		log("Edit Mode: C_EditMode.SaveLayouts failed (" .. tostring(err) .. "); " .. kept)
-		return false
+		return nil
 	end
 	Remember(layout, places)
 	local activated, refusal = pcall(C_EditMode.SetActiveLayout, active)
@@ -387,8 +387,7 @@ local function Commit(all, active, layout, places, kept, later, where)
 	for i, place in ipairs(places) do
 		labels[i] = place.label
 	end
-	log("Edit Mode: placed " .. table.concat(labels, ", ") .. where .. layout.layoutName)
-	return true
+	return table.concat(labels, ", ")
 end
 
 local function WriteRows()
@@ -422,7 +421,12 @@ local function WriteRows()
 	if not changed then
 		return false
 	end
-	return Commit(all, active, layout, rows, "Blizzard's essential and utility cooldowns stay where they were", "the rows move at the next reload", " on KstyleUI's own rows in ")
+	local placed = Commit(all, active, layout, rows, "Blizzard's essential and utility cooldowns stay where they were", "the rows move at the next reload")
+	if not placed then
+		return false
+	end
+	log("Edit Mode: placed " .. placed .. " on KstyleUI's own rows in " .. layoutName)
+	return true
 end
 
 local function Mine(layout, place)
@@ -456,7 +460,12 @@ function EditMode.Restyle(name, story, stamped)
 	if #moved == 0 then
 		return false
 	end
-	return Commit(all, active, layout, moved, "Blizzard's cooldown viewers keep their places", "the viewers move at the next reload", " for the HUD style in ")
+	local placed = Commit(all, active, layout, moved, "Blizzard's cooldown viewers keep their places", "the viewers move at the next reload")
+	if not placed then
+		return false
+	end
+	log("Edit Mode: placed " .. placed .. " for the HUD style in " .. layout.layoutName)
+	return true
 end
 
 function EditMode.PlaceRows()
