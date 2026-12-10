@@ -1,4 +1,3 @@
--- test-minimap-column-side-migration.lua: DC-20261210-7: a minimap button column saved on the old "inside" side reads as "right" after migration 56, in every profile and in an imported older profile, so the settings dropdown lists each side once and the column's tooltips open right, away from the map, as they do for "right"; saves of "right" and "left" and profiles without the key are unchanged, a second run changes nothing, and the column, the drawer and the face draw exactly as a "right" save does.
 local M = dofile("Tools/regression/minimap_env.lua")
 local Suite = dofile("Tools/regression/suite_env.lua")
 local Lib = dofile("Tools/regression/preview_follow_lib.lua")
@@ -18,8 +17,7 @@ local function eq(got, want, what)
 	assert(got == want, what .. ": expected " .. tostring(want) .. ", got " .. tostring(got))
 end
 
--- Profiles besides the active one, each kept as saved but for an "inside" side.
-local OTHERS = {
+local OTHER_PROFILES = {
 	Inside = { Minimap = { column = { side = "inside", size = 22 } } },
 	Right = { Minimap = { column = { side = "right", growth = "up" } } },
 	Left = { Minimap = { column = { side = "left", tooltip = "auto" } } },
@@ -27,21 +25,20 @@ local OTHERS = {
 	NoColumn = { Minimap = { enabled = false } },
 	Elsewhere = { Chat = { fontSize = 12 } },
 }
-local MIGRATED = DeepCopy(OTHERS)
+local MIGRATED = DeepCopy(OTHER_PROFILES)
 MIGRATED.Inside.Minimap.column.side = "right"
 
 local function Stored(side)
 	return side ~= "never saved" and side or nil
 end
 
--- Saved(side) -> saved version 55 data whose active profile has the minimap on with its button column on side.
 local function Saved(side)
-	local profiles = DeepCopy(OTHERS)
+	local profiles = DeepCopy(OTHER_PROFILES)
 	profiles.Default = { Minimap = { enabled = true, column = { side = Stored(side) } } }
 	return { version = SAVED_VERSION, profiles = profiles, characters = {}, layouts = {}, account = { setupSeen = true }, devlog = {} }
 end
 
-local function Others(profiles, label)
+local function AssertOthersMigrated(profiles, label)
 	for name, profile in pairs(MIGRATED) do
 		assert(DeepEqual(profiles[name], profile), label .. ": the " .. name .. " profile changes only an \"inside\" side")
 	end
@@ -59,14 +56,13 @@ check("the migration on its own", function()
 		local data = Saved(side)
 		step(data)
 		eq(data.profiles.Default.Minimap.column.side, side == "inside" and "right" or Stored(side), "the active profile saved on " .. side)
-		Others(data.profiles, "saved on " .. side)
+		AssertOthersMigrated(data.profiles, "saved on " .. side)
 		local once = DeepCopy(data)
 		step(data)
 		assert(DeepEqual(data, once), "saved on " .. side .. ": a second run changes nothing")
 	end
 end)
 
--- Load(side) -> env, K, ns: the saved data loaded and the minimap running, with six addon buttons for its drawer.
 local function Load(side)
 	local env, K, ns = M.New({ saved = Saved(side), setup = function(e)
 		local lib = M.FakeLibDBIcon(e)
@@ -79,7 +75,6 @@ local function Load(side)
 	return env, K, ns
 end
 
--- Drawn(env, K, ns) -> every shown region's rect in the minimap and its drawer, with the drawer open.
 local function Drawn(env, K, ns)
 	local toggle = ns.Map.column.buttons.drawer
 	W.Click(toggle)
@@ -92,7 +87,6 @@ local function Drawn(env, K, ns)
 	return rects
 end
 
--- Hover(env, K, ns) -> the side the tracking button's tooltip asked for, and the tooltip's rects, as a player's pointer shows it.
 local function Hover(env, K, ns)
 	local button = ns.Map.column.buttons.tracking
 	W.Enter(button)
@@ -117,7 +111,7 @@ for _, side in ipairs(SIDES) do
 		eq(K.Options.Read("Minimap", "column.side"), want, "the saved side")
 		eq(ns.Settings.Get("column.side"), want, "the side the minimap reads")
 		if Stored(side) then eq(env.KstyleUIDB.profiles.Default.Minimap.column.side, want, "the active profile's saved side") end
-		Others(env.KstyleUIDB.profiles, "loaded on " .. side)
+		AssertOthersMigrated(env.KstyleUIDB.profiles, "loaded on " .. side)
 	end)
 	collectgarbage()
 end

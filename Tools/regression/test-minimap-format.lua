@@ -109,8 +109,6 @@ cpoint, cx, cy = Format.Column(2, 18, 4, "right", true, 6, 26)
 assert(cpoint == "BOTTOMRIGHT", "growing up hangs from the bottom corner")
 near(cx, -6, "inside the right edge")
 near(cy, 26 + (18 + 4), "the second slot climbs one button and one gap over the bottom band")
-cpoint = Format.Column(1, 18, 4, "inside", false, 6, 26)
-assert(cpoint == "TOPRIGHT", "the old inside strip reads as the right side")
 -- A small map holds fewer buttons between its bands: the slots past the room wrap into the next column inward,
 -- so no button reaches the clock band or leaves the map.
 check(Format.PerColumn(96, 18, 4, 26), 2, "a 96 map holds two 18 buttons between its 26 bands")
@@ -128,7 +126,6 @@ near(cy, 26 + 18 + 4, "one up from the band")
 -- The drawer: which way it opens, where each icon sits, and how big the drawer is.
 check(Format.Direction("auto", "right"), "left", "with the buttons inside the map's right edge, where the map meets the screen's edge, the drawer opens inward, over the map")
 check(Format.Direction("auto", "left"), "right", "and on the left, to the right")
-check(Format.Direction("auto", "inside"), "left", "the old inside strip reads as the right side")
 check(Format.Direction("up", "left"), "up", "a chosen direction wins")
 check(Format.Direction("sideways", "right"), "left", "an unknown direction opens inward")
 

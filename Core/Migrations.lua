@@ -4,7 +4,7 @@ local _, ns = ...
 local Store = ns.Store
 local L = ns.L
 
-Store.DB_VERSION = 55
+Store.DB_VERSION = 56
 Store.migrations = {}
 
 Store.migrations[38] = function(data)
@@ -1266,6 +1266,16 @@ Store.migrations[55] = function(data)
 		if type(reminders) == "table" and reminders.thornsTank ~= nil then
 			if reminders.thornsTank == true then reminders.thornsWho = "TANK" end
 			reminders.thornsTank = nil
+		end
+	end
+end
+
+Store.migrations[56] = function(data)
+	for _, profile in pairs(data.profiles) do
+		local minimap = type(profile) == "table" and profile.Minimap
+		local column = type(minimap) == "table" and minimap.column
+		if type(column) == "table" and column.side == "inside" then
+			column.side = "right"
 		end
 	end
 end
