@@ -72,11 +72,4 @@ local function Sync()
 	if logging or declined or ns.Get("autoLog") then Check() end
 end
 
-ns.AddPart({
-	name = "combatlog",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or KEYS[key] then Sync() end
-	end,
-})
+ns.AddSyncPart("combatlog", Sync, function(key) return KEYS[key] end)

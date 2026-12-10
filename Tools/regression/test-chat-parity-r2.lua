@@ -266,7 +266,8 @@ end
 -- restores the card, the header band and the glyphs' parent.
 do
 	local env, K, ns = boot({ enabled = true })
-	local holder, glass, plus = ns.Panel.Holder(), ns.Panel.Glass(), ns.Panel.MenuButton()
+	local holder, glass = ns.Panel.Holder(), ns.Panel.Glass()
+	local plus = glass.plus
 	local g = ns.Panel.Geometry(env.ChatFrame1)
 	local frame3 = env.ChatFrame3
 	env.FCF_UnDockFrame(frame3)

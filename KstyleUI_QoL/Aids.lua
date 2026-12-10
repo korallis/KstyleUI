@@ -281,11 +281,4 @@ local function Sync()
 	end
 end
 
-ns.AddPart({
-	name = "aids",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or type(key) == "string" and (key:find("^crosshair") or key:find("^cursor") or key:find("^cast") or key == "gcdRing") then Sync() end
-	end,
-})
+ns.AddSyncPart("aids", Sync, function(key) return key:find("^crosshair") or key:find("^cursor") or key:find("^cast") or key == "gcdRing" end)

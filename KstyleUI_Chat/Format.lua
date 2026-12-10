@@ -56,12 +56,8 @@ end
 
 local CLOSERS = { H = true, T = "|t", A = "|a", K = "|k" }
 
-local IsSecret = ns.IsSecret
+local IsSecret, IsText = ns.IsSecret, ns.IsText
 Format.IsSecret = IsSecret
-
-local function IsText(v)
-	return not IsSecret(v) and type(v) == "string"
-end
 
 function Format.HasStamp(text)
 	if not IsText(text) then

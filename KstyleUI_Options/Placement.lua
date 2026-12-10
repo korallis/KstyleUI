@@ -8,45 +8,8 @@ local format, floor = string.format, math.floor
 local Pages = ns.Pages
 local Append, ModuleNames, ModuleRank = Pages.Append, Pages.ModuleNames, Pages.ModuleRank
 
-local ANCHORS = {
-	{ value = "TOPLEFT", label = L["Top left"] },
-	{ value = "TOP", label = L["Top"] },
-	{ value = "TOPRIGHT", label = L["Top right"] },
-	{ value = "LEFT", label = L["Left"] },
-	{ value = "CENTER", label = L["Centre"] },
-	{ value = "RIGHT", label = L["Right"] },
-	{ value = "BOTTOMLEFT", label = L["Bottom left"] },
-	{ value = "BOTTOM", label = L["Bottom"] },
-	{ value = "BOTTOMRIGHT", label = L["Bottom right"] },
-}
-local SHOWN = {
-	{ value = "always", label = L["Always"] },
-	{ value = "combat", label = L["In combat only"] },
-	{ value = "noCombat", label = L["Out of combat only"] },
-	{ value = "party", label = L["In a party only"] },
-	{ value = "raid", label = L["In a raid only"] },
-	{ value = "solo", label = L["When solo only"] },
-	{ value = "noParty", label = L["Not in a party"] },
-	{ value = "noRaid", label = L["Not in a raid"] },
-	{ value = "noSolo", label = L["In a group only"] },
-	{ value = "target", label = L["With a target"] },
-	{ value = "combatTarget", label = L["In combat or with a target"] },
-	{ value = "mounted", label = L["When mounted only"] },
-	{ value = "noMounted", label = L["Not while mounted"] },
-	{ value = "mouseover", label = L["On mouseover"] },
-	{ value = "never", label = L["Never"] },
-}
-local STRATA = {
-	{ value = "BACKGROUND", label = L["Background"] },
-	{ value = "LOW", label = L["Low"] },
-	{ value = "MEDIUM", label = L["Medium"] },
-	{ value = "HIGH", label = L["High"] },
-}
-Pages.ANCHORS, Pages.SHOWN, Pages.STRATA = ANCHORS, SHOWN, STRATA
-
 local ELEMENT_FIELDS = { "anchor", "x", "y", "width", "height", "scale", "shown", "alphaCombat", "alphaIdle", "strata" }
 local FALLBACK = { anchor = "CENTER", x = 0, y = 0, scale = 1, shown = "always", alphaCombat = 1, alphaIdle = 1, strata = "MEDIUM" }
-local SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.5, 2, 0.05
 local ALPHA_STEP = 0.05
 local OWN_MIN_ALPHA = 0.25
 local SIZE_MIN = 8
@@ -111,24 +74,6 @@ function Pages.ResetElement(key)
 	for _, field in ipairs(ELEMENT_FIELDS) do
 		K.Call(set, key, field, nil)
 	end
-end
-
-local function Choices(name, fallback)
-	local layout = K.Layout
-	local list = type(layout) == "table" and layout[name]
-	if type(list) == "table" and #list > 0 then
-		return list
-	end
-	return fallback
-end
-
-local function Limit(name, fallback)
-	local layout = K.Layout
-	local value = type(layout) == "table" and layout[name]
-	if type(value) == "number" then
-		return value
-	end
-	return fallback
 end
 
 local function RootSize()
@@ -202,7 +147,7 @@ function Pages.ElementItems(element, page, level)
 			return settings and settings.link and settings.link[field]
 		end, function(value)
 			local settings = ElementSettings(key)
-			local changed = Model.Copy(settings and settings.link or {})
+			local changed = K.Options.Copy(settings and settings.link or {})
 			changed[field] = value ~= "" and value ~= 0 and value or nil
 			set("link")(next(changed) and changed or nil)
 		end
@@ -227,7 +172,7 @@ function Pages.ElementItems(element, page, level)
 	add({ kind = "header", level = level, label = element.label or opts.label or key })
 	if not window and has("shown") then
 		add({
-			kind = "dropdown", label = L["Shown"], help = L["When the element shows."], options = Choices("SHOWN_OPTIONS", SHOWN),
+			kind = "dropdown", label = L["Shown"], help = L["When the element shows."], options = K.Layout.SHOWN_OPTIONS,
 			get = get("shown", FALLBACK.shown), set = set("shown"),
 		})
 	end
@@ -249,10 +194,10 @@ function Pages.ElementItems(element, page, level)
 		add({ kind = "slider", label = L["Offset"], advanced = true, help = L["The gap from the attached element, in interface units."],
 			min = -height, max = height, step = 1, format = Whole, get = get("offset", 0), set = set("offset"), disableWhen = pointed })
 		local points = { { value = "", label = L["Use Side"] } }
-		for _, anchor in ipairs(Choices("ANCHOR_OPTIONS", ANCHORS)) do points[#points + 1] = anchor end
+		for _, anchor in ipairs(K.Layout.ANCHOR_OPTIONS) do points[#points + 1] = anchor end
 		linkRow({ kind = "dropdown", label = L["Point on this element"], advanced = true, options = points,
 			help = L["Joins this point to a point on the other element instead of using Side."] }, "point", "")
-		linkRow({ kind = "dropdown", label = L["Point on the other element"], advanced = true, options = Choices("ANCHOR_OPTIONS", ANCHORS),
+		linkRow({ kind = "dropdown", label = L["Point on the other element"], advanced = true, options = K.Layout.ANCHOR_OPTIONS,
 			help = L["The point on the attached element that this element joins."], disableWhen = function() return not pointed() end }, "target", "CENTER")
 		linkRow({ kind = "slider", label = L["Attached X offset"], advanced = true, min = -width, max = width, step = 1, format = Whole,
 			help = L["Moves an attached element left or right of where it joins."] }, "x", 0)
@@ -277,7 +222,7 @@ function Pages.ElementItems(element, page, level)
 	end
 	if has("anchor") then
 		add({
-			kind = "dropdown", label = L["Anchor"], advanced = true, help = L["The point of the screen the element is placed from."], options = Choices("ANCHOR_OPTIONS", ANCHORS),
+			kind = "dropdown", label = L["Anchor"], advanced = true, help = L["The point of the screen the element is placed from."], options = K.Layout.ANCHOR_OPTIONS,
 			get = get("anchor", FALLBACK.anchor), set = set("anchor"),
 		})
 	end
@@ -323,7 +268,7 @@ function Pages.ElementItems(element, page, level)
 	if opts.scalable and has("scale") then
 		add({
 			kind = "slider", label = L["Scale"], help = own and L["Scales the entire settings window, including its text; release to apply."] or L["Makes the element larger or smaller."],
-			min = Limit("SCALE_MIN", SCALE_MIN), max = Limit("SCALE_MAX", SCALE_MAX), step = Limit("SCALE_STEP", SCALE_STEP),
+			min = K.Layout.SCALE_MIN, max = K.Layout.SCALE_MAX, step = K.Layout.SCALE_STEP,
 			percent = true, get = get("scale", FALLBACK.scale), set = set("scale"),
 		})
 	end
@@ -341,7 +286,7 @@ function Pages.ElementItems(element, page, level)
 	end
 	if has("strata") then
 		add({
-			kind = "dropdown", label = L["Strata"], advanced = true, help = L["Which layer the element draws in, from back to front."], options = Choices("STRATA_OPTIONS", STRATA),
+			kind = "dropdown", label = L["Strata"], advanced = true, help = L["Which layer the element draws in, from back to front."], options = K.Layout.STRATA_OPTIONS,
 			get = get("strata", FALLBACK.strata), set = set("strata"),
 		})
 	end
@@ -562,7 +507,7 @@ function Pages.ShowPanel(key, on)
 end
 
 local function RuleLabel(rule)
-	for _, option in ipairs(Choices("SHOWN_OPTIONS", SHOWN)) do
+	for _, option in ipairs(K.Layout.SHOWN_OPTIONS) do
 		if option.value == rule then
 			return option.label
 		end

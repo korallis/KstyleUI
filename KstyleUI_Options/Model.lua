@@ -7,18 +7,8 @@ ns.Model = Model
 
 local lower, find, gmatch = string.lower, string.find, string.gmatch
 
-local logged = {}
-
-function Model.Log(message)
-	K.DevTest.Log("Options", message)
-end
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Model.Log(message)
-	end
-end
+local Log, LogOnce = K.Logger("Options")
+Model.Log = Log
 
 function Model.Check(fn, settings, what)
 	local ok, result = pcall(fn, settings)
@@ -276,17 +266,7 @@ function Model.Lookup(root, key)
 	return node
 end
 
-local function Copy(value)
-	if type(value) ~= "table" then
-		return value
-	end
-	local out = {}
-	for k, v in pairs(value) do
-		out[k] = Copy(v)
-	end
-	return out
-end
-Model.Copy = Copy
+local Copy = K.Options.Copy
 
 local FIELDS = { "min", "max", "step", "shown", "options", "hasAlpha", "maxLetters", "scope", "pin", "advanced" }
 

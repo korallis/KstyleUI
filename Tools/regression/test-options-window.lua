@@ -3,8 +3,10 @@ local O = dofile("Tools/regression/options_env.lua")
 local W = O.W
 local Module = W.CoreEnv.Module
 
-local function FakeLayout(env)
+local function FakeLayout(env, real)
 	local layout = { elements = {}, stored = {}, sets = {}, resets = {} }
+	layout.ANCHOR_OPTIONS, layout.STRATA_OPTIONS = real.ANCHOR_OPTIONS, real.STRATA_OPTIONS
+	layout.SCALE_MIN, layout.SCALE_MAX, layout.SCALE_STEP = real.SCALE_MIN, real.SCALE_MAX, real.SCALE_STEP
 	function layout.Register(frame, key, position, opts)
 		layout.elements[#layout.elements + 1] = { frame = frame, key = key, position = position, opts = opts or {} }
 	end
@@ -60,7 +62,7 @@ local function boot(withLayout)
 		before = function(env, K)
 			K.Options.Write("OptionsPresentation", "tasks", false)
 			if withLayout then
-				K.Layout = FakeLayout(env)
+				K.Layout = FakeLayout(env, K.Layout)
 			else
 				K.Layout = nil
 			end

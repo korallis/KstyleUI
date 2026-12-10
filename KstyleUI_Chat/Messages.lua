@@ -25,7 +25,7 @@ local ROSTER_EVENTS = { "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "UNIT_NA
 local TIP_ENTER, TIP_LEAVE = "ChatFrame.OnHyperlinkEnter", "ChatFrame.OnHyperlinkLeave"
 local TIP_TYPES = { item = true, spell = true, achievement = true, quest = true, currency = true, enchant = true, talent = true, instancelock = true, glyph = true }
 
-local IsSecret = Format.IsSecret
+local IsSecret, IsText = Format.IsSecret, ns.IsText
 local floor = math.floor
 
 local state = {
@@ -47,23 +47,8 @@ local state = {
 	nudge = 0,
 }
 local hooked = setmetatable({}, { __mode = "k" })
-local logged = {}
+local _, LogOnce = K.Logger(ns.NAME)
 local roster = {}
-
-local function Log(message)
-	K.DevTest.Log(ns.NAME, message)
-end
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Log(message)
-	end
-end
-
-local function IsText(v)
-	return not IsSecret(v) and type(v) == "string"
-end
 
 local function Match(message)
 	local seen = state.seen + 1

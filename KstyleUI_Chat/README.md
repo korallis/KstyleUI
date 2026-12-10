@@ -29,7 +29,7 @@ These come from the [design spec](../docs/superpowers/specs/2026-11-07-kstyleui-
 
 | File | What it holds |
 | --- | --- |
-| `Init.lua` | The addon table the files share, with the secret-safe reads they share: `ns.IsSecret`, `ns.Number` (a readable positive number or a fallback) and `ns.Ratio` (a frame's units in the panel's), and `ns.WriteAlpha`, the one guard that keeps the chat's own alpha writes out of the panel's and the column's `SetAlpha` hooks |
+| `Init.lua` | The addon table the files share, with the secret-safe reads they share: `ns.IsSecret`, `ns.IsText` (a readable string), `ns.Number` (a readable positive number or a fallback) and `ns.Ratio` (a frame's units in the panel's), and `ns.WriteAlpha`, the one guard that keeps the chat's own alpha writes out of the panel's and the column's `SetAlpha` hooks |
 | `Format.lua` | Pure text helpers: timestamps, short channel names, URL links, plain text, class-coloured names and coin icon offsets. No frames, no game state. |
 | `Settings.lua` | The defaults, the module accent and the settings page's rows |
 | `Windows.lua` | Finds Blizzard's chat windows, including whisper windows the game opens later, and hands each to the parts once |

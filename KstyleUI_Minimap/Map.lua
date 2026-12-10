@@ -46,13 +46,7 @@ local perfTicker, perfEvery
 local shapeShown, repositionQueued
 local shapeBefore
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
-
-local function MaskPath()
-	return Face.MaskPath()
-end
+local Log = K.Logger(MODULE)
 
 local function MapShape()
 	return Face.Round() and "ROUND" or "SQUARE"
@@ -61,7 +55,7 @@ end
 local function ApplyMask()
 	local minimap = Minimap
 	if minimap and type(minimap.SetMaskTexture) == "function" then
-		minimap:SetMaskTexture(MaskPath())
+		minimap:SetMaskTexture(Face.MaskPath())
 	end
 end
 
@@ -79,7 +73,7 @@ local function MaskHybrid()
 	local hybrid = HybridMinimap
 	local mask = hybrid and hybrid.CircleMask
 	if mask and type(mask.SetTexture) == "function" then
-		mask:SetTexture(MaskPath(), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		mask:SetTexture(Face.MaskPath(), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 		Log("the hybrid minimap uses the module's mask")
 	end
 end

@@ -102,10 +102,10 @@ for _, screen in ipairs({ {1920,1080}, {2560,1440}, {5120,1440}, {3840,2160} }) 
 	assert(ns.Model.ResetSchema("DataBars", K.Options.Get("DataBars")) == 2, "reset includes child settings")
 	assert(K.Options.Read("DataBars", "modules")[1].id == "module1", "reset restores default order")
 	CoreEnv.Raises(function() K.Options.Write("DataBars", "modules", { saved[1], saved[1] }) end, "every option once", "incomplete order")
-	local duplicate = ns.Model.Copy(saved)
+	local duplicate = K.Options.Copy(saved)
 	duplicate[2] = duplicate[1]
 	CoreEnv.Raises(function() K.Options.Write("DataBars", "modules", duplicate) end, "unique option id", "duplicate id")
-	local invalid = ns.Model.Copy(saved)
+	local invalid = K.Options.Copy(saved)
 	invalid[1].shown = "yes"
 	CoreEnv.Raises(function() K.Options.Write("DataBars", "modules", invalid) end, "boolean shown", "invalid shown flag")
 end

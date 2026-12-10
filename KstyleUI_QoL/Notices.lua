@@ -253,11 +253,4 @@ ns.noticeLines = lines
 local KEYS = { alertSize = true, combatAlert = true, talentAlert = true, talentText = true, talentColor = true, talentClass = true, deathAlert = true,
 	durabilityAlert = true, durabilityPercent = true, durabilityY = true, durabilityThrown = true, potionAlert = true }
 
-ns.AddPart({
-	name = "notices",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or KEYS[key] then Sync() end
-	end,
-})
+ns.AddSyncPart("notices", Sync, function(key) return KEYS[key] end)

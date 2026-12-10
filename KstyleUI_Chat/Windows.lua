@@ -9,10 +9,7 @@ ns.Windows = Windows
 local WEAK = { __mode = "k" }
 local watchers = {}
 local hooked = false
-
-local function Log(message)
-	K.DevTest.Log(ns.NAME, message)
-end
+local Log = K.Logger(ns.NAME)
 
 function Windows.List()
 	local out = {}

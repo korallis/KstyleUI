@@ -65,11 +65,4 @@ local function Sync()
 	if on then Open() else stuck, opened = {}, nil end
 end
 
-ns.AddPart({
-	name = "containers",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or OPENING[key] then Sync() end
-	end,
-})
+ns.AddSyncPart("containers", Sync, function(key) return OPENING[key] end)

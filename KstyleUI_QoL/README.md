@@ -76,7 +76,7 @@ Selling junk is one feature, in Bags: **Sell junk by itself** on the Bags page, 
 
 | File | What it holds |
 | --- | --- |
-| `Init.lua` | The addon table, the log, and the secret-safe reads `ns.True` and `ns.Number` |
+| `Init.lua` | The addon table, the log, the secret-safe reads `ns.True` and `ns.Number`, and `ns.AddSyncPart`, which adds a part whose one sync function starts it, stops it and runs again on the settings it owns |
 | `Settings.lua` | The defaults, the settings schema and checked setting reads (`ns.Get`) |
 | `Loot.lua` | Faster auto loot |
 | `LootText.lua` | The player's own loot and money chat lines, read through the client's global strings |

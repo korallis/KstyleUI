@@ -262,6 +262,17 @@ local function Rescale(frame, scale)
 	Widgets.RestyleUnder({ [frame] = true })
 end
 
+local function RefitLater(pane, frame)
+	if not pane.refit and C_Timer and C_Timer.After then
+		pane.refit = true
+		C_Timer.After(0, function()
+			if pane.current == frame and frame:IsShown() then
+				RefreshCurrent(pane)
+			end
+		end)
+	end
+end
+
 function Fit(pane, frame)
 	local roomW, roomH = pane.holder:GetWidth(), pane.holder:GetHeight()
 	if not (Known(roomW) and Known(roomH)) then
@@ -282,14 +293,7 @@ function Fit(pane, frame)
 	local own = frame:GetScale()
 	local width, height = Extent(frame, pane.holder)
 	if not (Known(width) and Known(height) and Known(own)) then
-		if not pane.refit and C_Timer and C_Timer.After then
-			pane.refit = true
-			C_Timer.After(0, function()
-				if pane.current == frame and frame:IsShown() then
-					RefreshCurrent(pane)
-				end
-			end)
-		end
+		RefitLater(pane, frame)
 		return
 	end
 	scale = math.max(1, math.min(MaxScale(), roomW * own / width, roomH * own / height))
@@ -559,14 +563,7 @@ end
 local function Snug(pane, frame)
 	local top, bottom = Span(pane, frame)
 	if not top then
-		if not pane.refit and C_Timer and C_Timer.After then
-			pane.refit = true
-			C_Timer.After(0, function()
-				if pane.current == frame and frame:IsShown() then
-					RefreshCurrent(pane)
-				end
-			end)
-		end
+		RefitLater(pane, frame)
 		return
 	end
 	local room = pane.holder:GetHeight()

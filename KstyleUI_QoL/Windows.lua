@@ -110,11 +110,4 @@ end
 
 local KEYS = { ahCurrent = true, mapSidebars = true, mapSidebarsOpacity = true, mapClickThrough = true, guildCover = true }
 
-ns.AddPart({
-	name = "windows",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or KEYS[key] then Sync() end
-	end,
-})
+ns.AddSyncPart("windows", Sync, function(key) return KEYS[key] end)

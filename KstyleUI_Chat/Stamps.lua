@@ -20,18 +20,8 @@ local state = {
 	queued = false,
 	registered = false,
 }
-local logged = {}
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		K.DevTest.Log(ns.NAME, message)
-	end
-end
-
-local function IsText(v)
-	return not Format.IsSecret(v) and type(v) == "string"
-end
+local _, LogOnce = K.Logger(ns.NAME)
+local IsText = ns.IsText
 
 local function Get()
 	return K.CVars.Get(CVAR)

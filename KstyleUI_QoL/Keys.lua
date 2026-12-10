@@ -158,11 +158,4 @@ local function Sync()
 	Refresh()
 end
 
-ns.AddPart({
-	name = "keys",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or key == "dialogKeys" or key == "numberKeys" or key == "confirmPopups" then Sync() end
-	end,
-})
+ns.AddSyncPart("keys", Sync, function(key) return key == "dialogKeys" or key == "numberKeys" or key == "confirmPopups" end)

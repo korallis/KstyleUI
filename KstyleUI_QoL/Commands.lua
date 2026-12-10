@@ -233,11 +233,4 @@ end
 
 local KEYS = { wayCommand = true, wayPaste = true, wayArrival = true, wayManual = true, cdCommand = true }
 
-ns.AddPart({
-	name = "commands",
-	Start = Sync,
-	Stop = Sync,
-	Setting = function(key)
-		if key == nil or KEYS[key] then Sync() end
-	end,
-})
+ns.AddSyncPart("commands", Sync, function(key) return KEYS[key] end)

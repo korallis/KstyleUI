@@ -21,7 +21,7 @@ local PROBE_SIZE = 12
 local FADE_DEFAULT = 120
 local WORLD_FLAGS = "OUTLINE"
 
-local IsSecret = Format.IsSecret
+local IsSecret, IsText = Format.IsSecret, ns.IsText
 
 local state = {
 	active = false,
@@ -32,23 +32,8 @@ local state = {
 }
 local loads = {}
 local styled = setmetatable({}, { __mode = "k" })
-local logged = {}
+local Log, LogOnce = K.Logger(ns.NAME)
 local Lead
-
-local function Log(message)
-	K.DevTest.Log(ns.NAME, message)
-end
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Log(message)
-	end
-end
-
-local function IsText(v)
-	return not IsSecret(v) and type(v) == "string"
-end
 
 local function Whole(v, low, high, fallback)
 	if IsSecret(v) or type(v) ~= "number" or v ~= v then

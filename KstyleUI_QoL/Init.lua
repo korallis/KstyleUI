@@ -9,22 +9,8 @@ ns.K = K
 ns.L = K.L
 ns.parts = {}
 
-local logged = {}
-
-function ns.Log(message)
-	K.DevTest.Log(ns.MODULE, message)
-end
-
-function ns.LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		ns.Log(message)
-	end
-end
-
-function ns.IsSecret(value)
-	return issecretvalue ~= nil and issecretvalue(value) == true
-end
+ns.Log, ns.LogOnce = K.Logger(ns.MODULE)
+ns.IsSecret = K.IsSecret
 
 function ns.True(value)
 	return not ns.IsSecret(value) and value == true
@@ -39,4 +25,15 @@ end
 
 function ns.AddPart(part)
 	ns.parts[#ns.parts + 1] = part
+end
+
+function ns.AddSyncPart(name, Sync, Owns)
+	ns.AddPart({
+		name = name,
+		Start = Sync,
+		Stop = Sync,
+		Setting = function(key)
+			if key == nil or type(key) == "string" and Owns(key) then Sync() end
+		end,
+	})
 end
