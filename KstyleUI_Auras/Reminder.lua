@@ -13,23 +13,42 @@ local POSITION = { anchor = "TOP", x = 0, y = -180 }
 local ICON = 28
 local SAMPLE = 1459
 local BUFFS = {
-	MAGE = { { 1459, 23028 }, { 168, 7302, 6117, 428741 } },
-	PRIEST = { { 1243, 21562 }, { 588 } },
-	DRUID = { { 1126, 21849 } },
-	WARLOCK = { { 687, 706, 403619 } },
-	SHAMAN = { { 324, 408510, 408514 } },
-	PALADIN = { { 465, 7294, 19746, 19876, 19888, 19891, 20218 } },
-	HUNTER = { { 13165, 13163, 5118, 13159, 20043, 13161, 415423, 469145 } },
+	MAGE = {
+		{ { 1459, 1460, 1461, 10156, 10157 }, { 23028 } },
+		{ { 168, 7300, 7301 }, { 7302, 7320, 10219, 10220 }, { 6117, 22782, 22783 }, { 428741 } },
+	},
+	PRIEST = { { { 1243, 1244, 1245, 2791, 10937, 10938 }, { 21562, 21564 } }, { { 588, 7128, 602, 1006, 10951, 10952 } } },
+	DRUID = { { { 1126, 5232, 6756, 5234, 8907, 9884, 9885 }, { 21849, 21850 } } },
+	WARLOCK = { { { 687, 696 }, { 706, 1086, 11733, 11734, 11735 }, { 403619 } } },
+	SHAMAN = { { { 324, 325, 905, 945, 8134, 10431, 10432 }, { 408510 }, { 408514 } } },
+	PALADIN = {
+		{ { 465, 10290, 643, 10291, 1032, 10292, 10293 }, { 7294, 10298, 10299, 10300, 10301 }, { 19746 }, { 19876, 19895, 19896 },
+			{ 19888, 19897, 19898 }, { 19891, 19899, 19900 }, { 20218 } },
+	},
+	HUNTER = {
+		{ { 13165, 14318, 14319, 14320, 14321, 14322, 25296 }, { 13163 }, { 5118 }, { 13159 }, { 20043, 20190 }, { 13161, 1299445, 1299446, 1299447 },
+			{ 415423 }, { 469145 } },
+	},
 }
 local FLASKS = { { 13510, 17626 }, { 13511, 17627 }, { 13512, 17628 }, { 13513, 17629 }, { 274273, 1293740 }, { 274274, 1293741 }, { 274275, 1293742 }, { 274276, 1293743 } }
 local EVENTS = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }
 
 local card, known, shown, checking, ends, carried, pending, subscribed, Watch
-local on, frozen = false, false
+local on, frozen, holding, sequence = false, false, false, 0
+local readable, forgetting = {}, false
 
 local function Plain(value, kind)
 	if type(value) ~= kind or (issecretvalue and issecretvalue(value)) then return nil end
 	return value
+end
+
+local function KnownRank(book, spells)
+	for i, ranks in ipairs(spells) do
+		for _, id in ipairs(ranks) do
+			local ok, has = pcall(book.IsSpellKnown, id)
+			if ok and Plain(has, "boolean") then return i, id end
+		end
+	end
 end
 
 local function Known()
@@ -41,28 +60,50 @@ local function Known()
 		return known
 	end
 	local _, class = UnitClass("player")
-	for _, ids in ipairs(BUFFS[Plain(class, "string") or ""] or {}) do
-		local at
-		for i, each in ipairs(ids) do
-			local ok, has = pcall(book.IsSpellKnown, each)
-			if ok and Plain(has, "boolean") then at = i break end
-		end
+	for _, spells in ipairs(BUFFS[Plain(class, "string") or ""] or {}) do
+		local at, id = KnownRank(book, spells)
 		local names = {}
-		for _, each in ipairs(at and ids or {}) do names[#names + 1] = Plain(spell.GetSpellName(each), "string") end
-		if at and #names == #ids then
-			known[#known + 1] = { ids = ids, names = names, text = string.format(L["Missing: %s"], names[at]), icon = spell.GetSpellTexture and Plain(spell.GetSpellTexture(ids[at]), "number") }
+		for _, ranks in ipairs(at and spells or {}) do names[#names + 1] = Plain(spell.GetSpellName(ranks[1]), "string") end
+		if at and #names == #spells then
+			known[#known + 1] = { spells = spells, names = names, text = string.format(L["Missing: %s"], names[at]), icon = spell.GetSpellTexture and Plain(spell.GetSpellTexture(id), "number") }
 		end
 	end
 	return known
 end
 
+local function Forget()
+	forgetting = false
+	for entry in pairs(readable) do readable[entry] = nil end
+end
+
+local function RanksReadable(secrets, entry)
+	for _, ranks in ipairs(entry.spells) do
+		for _, id in ipairs(ranks) do
+			local ok, secret = pcall(secrets.ShouldSpellAuraBeSecret, id)
+			if not ok or Plain(secret, "boolean") ~= false then return false end
+		end
+	end
+	return true
+end
+
+local function SpellsReadable(secrets, entry)
+	local answer = readable[entry]
+	if answer ~= nil then return answer end
+	answer = RanksReadable(secrets, entry)
+	if C_Timer and C_Timer.After then
+		readable[entry] = answer
+		if not forgetting then
+			forgetting = true
+			C_Timer.After(0, Forget)
+		end
+	end
+	return answer
+end
+
 local function Has(entry)
 	local api, secrets = C_UnitAuras, C_Secrets
 	if not (api and type(api.GetAuraDataBySpellName) == "function" and secrets and type(secrets.ShouldSpellAuraBeSecret) == "function") then return nil end
-	for _, id in ipairs(entry.ids) do
-		local ok, secret = pcall(secrets.ShouldSpellAuraBeSecret, id)
-		if not ok or Plain(secret, "boolean") ~= false then return nil end
-	end
+	if not SpellsReadable(secrets, entry) then return nil end
 	for _, name in ipairs(entry.names) do
 		local ok, aura = pcall(api.GetAuraDataBySpellName, "player", name, "HELPFUL")
 		if not ok or (issecretvalue and issecretvalue(aura)) then return nil end
@@ -122,6 +163,7 @@ local function AurasReadable()
 end
 
 local function AurasFrozen()
+	if holding then return true end
 	frozen = frozen or not AurasReadable()
 	return frozen
 end
@@ -198,9 +240,27 @@ local function Refresh(event)
 	card:SetShown(entry ~= nil)
 end
 
-local function Thaw(event)
-	frozen = false
+local function Activating(phase)
+	local states = Enum and Enum.AddOnRestrictionState
+	return states ~= nil and Plain(phase, "number") == states.Activating
+end
+
+local function Release(current)
+	if current ~= sequence then return end
+	holding = false
+	Forget()
+	Refresh()
+end
+
+local function Thaw(event, _, phase)
+	sequence = sequence + 1
+	frozen, holding = false, Activating(phase)
+	Forget()
 	Refresh(event)
+	if holding and C_Timer and C_Timer.After then
+		local current = sequence
+		C_Timer.After(0, function() Release(current) end)
+	end
 end
 
 local function SpellsChanged()

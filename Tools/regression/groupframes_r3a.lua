@@ -13,6 +13,7 @@ function H.setup(env)
 	env.C_Spell.GetSpellName = function(id) return NAMES[id] end
 	env.C_Spell.GetSpellTexture = function(id) return 100000 + id end
 	env.C_Secrets.ShouldSpellAuraBeSecret = function() return env._aurasSecret == true end
+	env.Enum.AddOnRestrictionState = H.RESTRICTION
 	env.C_UnitAuras = env.C_UnitAuras or {}
 	env.C_UnitAuras.GetAuraDataBySpellName = function(unit, name, filter)
 		assert(filter == "HELPFUL", "missing buffs read helpful auras")
@@ -87,6 +88,79 @@ end
 
 function H.width(env, region)
 	return H.reveal(env, region:GetWidth())
+end
+
+-- Enum.AddOnRestrictionState and the restriction types ADDON_RESTRICTION_STATE_CHANGED carries, as Forever documents them at the
+-- pinned commit (RestrictedActionsDocumentation.lua lines 97 to 106; RestrictedActionsConstantsDocumentation.lua lines 13 to 15
+-- and 26 to 27).
+H.RESTRICTION, H.COMBAT, H.ENCOUNTER = { Inactive = 0, Activating = 1, Active = 2 }, 0, 1
+
+-- Count(calls) -> a count of the calls made to each { api, name } in calls, from now on.
+function H.Count(calls)
+	local count = { n = 0 }
+	for _, call in ipairs(calls) do
+		local api, name = call[1], call[2]
+		local fn = api[name]
+		api[name] = function(...)
+			count.n = count.n + 1
+			return fn(...)
+		end
+	end
+	return count
+end
+
+-- Calls(env, source) -> counts, from now on, of the calls a file (such as "KstyleUI_GroupFrames/Reminders.lua") makes itself:
+-- global, to C_Secrets.ShouldAurasBeSecret; spell, to C_Secrets.ShouldSpellAuraBeSecret; aura, to
+-- C_UnitAuras.GetAuraDataBySpellName. A call another file makes, such as the aura slots' own gate, is not counted.
+function H.Calls(env, source)
+	local counts = { global = 0, spell = 0, aura = 0 }
+	local tag = "@" .. source
+	local function From()
+		for level = 3, 20 do
+			local info = debug.getinfo(level, "S")
+			if not info then return false end
+			if info.source == tag then return true end
+		end
+		return false
+	end
+	for key, call in pairs({ global = { env.C_Secrets, "ShouldAurasBeSecret" }, spell = { env.C_Secrets, "ShouldSpellAuraBeSecret" },
+		aura = { env.C_UnitAuras, "GetAuraDataBySpellName" } }) do
+		local api, name = call[1], call[2]
+		local fn = api[name]
+		api[name] = function(...)
+			if From() then counts[key] = counts[key] + 1 end
+			return fn(...)
+		end
+	end
+	return counts
+end
+
+-- Restricted(K) -> a function answering whether any Group Frames owner listens for ADDON_RESTRICTION_STATE_CHANGED; call it
+-- before the module starts, so it sees every registration.
+function H.Restricted(K)
+	local held = {}
+	local events = K.Events
+	local register, unregister, all = events.Register, events.Unregister, events.UnregisterAll
+	events.Register = function(owner, event, ...)
+		held[owner .. "|" .. event] = true
+		return register(owner, event, ...)
+	end
+	events.Unregister = function(owner, event)
+		held[owner .. "|" .. event] = nil
+		return unregister(owner, event)
+	end
+	events.UnregisterAll = function(owner)
+		for key in pairs(held) do
+			if key:sub(1, #owner + 1) == owner .. "|" then held[key] = nil end
+		end
+		return all(owner)
+	end
+	return function()
+		for key in pairs(held) do
+			if key:find("^GroupFrames") and key:find("|ADDON_RESTRICTION_STATE_CHANGED", 1, true) then return true end
+		end
+		return false
+	end
 end
 
 function H.shown(f)

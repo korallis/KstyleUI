@@ -3,6 +3,7 @@ local _, ns = ...
 
 local Auras = {}
 ns.Auras = Auras
+local Data = ns.Data
 
 local HARMFUL = "HARMFUL|PLAYER"
 local MIN_STACKS = 2
@@ -75,7 +76,7 @@ local function TargetAura(spell)
 end
 
 local function Search(entry, find)
-	local spell = entry.spell
+	local spell = Data.Shown(entry)
 	local id = find(spell)
 	if id then
 		return id
