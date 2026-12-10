@@ -256,9 +256,18 @@ local function DefaultRow(list)
 	row.Paint = RowPaint
 	row.onClick = RowClick
 	Widgets.HookPointer(row)
-	row:HookScript("OnShow", Widgets.Reanchor)
 	RowPaint(row)
 	return row
+end
+
+local function ReanchorRegions(...)
+	for i = 1, select("#", ...) do
+		Widgets.ReanchorRegion((select(i, ...)))
+	end
+end
+
+local function RedrawRow(row)
+	ReanchorRegions(row:GetRegions())
 end
 
 local function MakeRow(self)
@@ -266,6 +275,7 @@ local function MakeRow(self)
 	local row = create and create(self) or DefaultRow(self)
 	row.list = self
 	row:SetHeight(Widgets.Snap(self, RowHeight(self)))
+	row:HookScript("OnShow", RedrawRow)
 	return row
 end
 
