@@ -756,6 +756,10 @@ end
 
 function Unit.Rebound(view)
 	local g, text = view.geometry, view.name
+	if not view.plainName then
+		BoundName(view, true)
+		return
+	end
 	local width = text.GetUnboundedStringWidth and text:GetUnboundedStringWidth()
 	if g and g.nameRoom and Number(width) then BoundName(view, width > g.nameRoom) end
 end
