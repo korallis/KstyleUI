@@ -101,7 +101,6 @@ function Settings.Schema()
 	local SIDE_OPTIONS = {
 		{ value = "right", label = L["Inside the right edge"] },
 		{ value = "left", label = L["Inside the left edge"] },
-		{ value = "inside", label = L["Inside the right edge"] },
 	}
 	local BEHAVIOUR_OPTIONS = {
 		{ value = "click", label = L["Open on click"] },
