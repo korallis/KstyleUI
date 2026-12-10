@@ -119,6 +119,7 @@ function Bar.New(owner)
 	owner.thumb:SetColorTexture(Tokens.Color("white"))
 	bar:SetScript("OnMouseDown", ThumbGrab)
 	bar:SetScript("OnMouseUp", StopDrag)
+	bar:SetScript("OnShow", Widgets.Reanchor)
 	bar:SetScript("OnHide", StopDrag)
 	bar:SetScript("OnEnter", function()
 		Widgets.Hover(owner, true)
@@ -259,11 +260,26 @@ local function DefaultRow(list)
 	return row
 end
 
+local function ReanchorRegions(...)
+	for i = 1, select("#", ...) do
+		Widgets.ReanchorRegion((select(i, ...)))
+	end
+end
+
+local function RedrawRow(row)
+	if Widgets.MayMove(row) then
+		ReanchorRegions(row:GetRegions())
+	else
+		Widgets.ReanchorWhenMovable(row)
+	end
+end
+
 local function MakeRow(self)
 	local create = self.opts.createRow
 	local row = create and create(self) or DefaultRow(self)
 	row.list = self
 	row:SetHeight(Widgets.Snap(self, RowHeight(self)))
+	row:HookScript("OnShow", RedrawRow)
 	return row
 end
 
@@ -339,6 +355,9 @@ function List:Refresh(force)
 					row:SetHeight(ItemHeight(self, index))
 				end
 				ns.Call(update, row, item, index, self)
+				if row:IsVisible() then
+					RedrawRow(row)
+				end
 			end
 			row:Show()
 		else
