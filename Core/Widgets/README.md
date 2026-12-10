@@ -400,7 +400,7 @@ Rows sit at whole-pixel offsets in a view that clips them. A 3-unit scroll bar s
 
 Fields: `view`, `rows` (each with `index` and `list`), `bar`, `track`, `thumb`, `items`.
 
-`Widgets.SlimBar` is that scroll bar, one owner for the list and `TextArea`. `New(owner)` makes `owner.bar` (its `owner` field points back), `owner.track` and `owner.thumb` with the drag and hover scripts. `Place(owner, inset, top, bottom)` sets the 3-unit bar 2 units plus `inset` in from the owner's right edge, with `top` and `bottom` as its vertical offsets, and `Space(owner)` is the 7 units the owner leaves it. `Paint(owner, view, range, content)` shows the bar while `range` is above 0 and sizes and places the thumb. `ScrollTo` and `GetOffset` are the methods both widgets share, and `Plain(v, fallback)` gives `fallback` for a secret, a NaN or a value that is not a number, so the drag never compares a secret.
+`Widgets.SlimBar` is that scroll bar, one owner for the list and `TextArea`. `New(owner)` makes `owner.bar` (its `owner` field points back), `owner.track` and `owner.thumb` with the drag and hover scripts. `Place(owner, inset, top, bottom)` sets the 3-unit bar 2 units plus `inset` in from the owner's right edge, with `top` and `bottom` as its vertical offsets, and `Space(owner)` is the 7 units the owner leaves it. `Paint(owner, view, range, content)` shows the bar while `range` and `view` are both above 0 and sizes and places the thumb. `ScrollTo` and `GetOffset` are the methods both widgets share, and `Plain(v, fallback)` gives `fallback` for a secret, a NaN or a value that is not a number, so the drag never compares a secret.
 
 ## TextArea
 
