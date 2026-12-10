@@ -11,7 +11,6 @@ ns.Quests = Quests
 local KEY = "quests"
 local OWNER = "Skins.Quests"
 local THROTTLE = 0.1
-local DEFAULT_PRESET = "DPS"
 local DEFAULT_SHOWN, MIN_SHOWN, MAX_SHOWN = 4, 1, 8
 local EVENTS = {
 	"QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "QUEST_ACCEPTED", "QUEST_REMOVED",
@@ -79,19 +78,8 @@ local function Guide()
 	return guide ~= nil and type(guide.Key) == "function" and guide.Key() ~= nil
 end
 
-local function Preset()
-	local Layout = K.Layout
-	return Layout and type(Layout.Setting) == "function" and Layout.Setting("preset") or DEFAULT_PRESET
-end
-
 local function Spec(guide)
-	local Setup = K.Setup
-	local Layouts = Setup and Setup.Layouts
-	if not (Layouts and type(Layouts.Story) == "function") then
-		return nil
-	end
-	local rw, rh = Setup.RootSize()
-	local story = Layouts.Story(Preset(), rh, guide, rw) or Layouts.Story(DEFAULT_PRESET, rh, guide, rw)
+	local story = ns.Guide.Story(guide)
 	return story and story.quests
 end
 

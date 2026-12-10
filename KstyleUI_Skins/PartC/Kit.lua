@@ -102,11 +102,7 @@ function Kit.Texts(frame, role, colorName)
 	return count
 end
 
-function Kit.Accent(frame)
-	if PartB and type(PartB.Accent) == "function" then
-		PartB.Accent(frame)
-	end
-end
+Kit.Accent = PartB.Accent
 
 local function Accented(skin)
 	return function(frame, ...)
@@ -435,10 +431,7 @@ function Kit.EditBox(box, keepKeys)
 	if type(instructions) == "table" and type(instructions.SetFont) == "function" then
 		Style.Text(instructions, "body", "textDisabled")
 	end
-	if PartB and type(PartB.EditBox) == "function" then
-		return PartB.EditBox(box)
-	end
-	return Skin.EditBox(box)
+	return PartB.EditBox(box)
 end
 
 local function Desaturated(texture)

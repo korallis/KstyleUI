@@ -42,6 +42,8 @@ local function PlainText(value)
 	return value
 end
 
+Leases.IsTable, Leases.Plain, Leases.IsTexture, Leases.PlainText = IsTable, Plain, IsTexture, PlainText
+
 local function RestyleDressPanel(panel)
 	panel:SetFrameLevel(math.max(0, panel:GetParent():GetFrameLevel() - 1))
 end

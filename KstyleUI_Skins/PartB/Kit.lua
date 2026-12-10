@@ -70,9 +70,7 @@ local function Guard(name, fn)
 	end
 end
 
-local function Side(frame)
-	return K.Safe.Side(frame)
-end
+local Side = K.Safe.Side
 
 local function Track(object)
 	ns.Style.Track(object)
@@ -110,13 +108,7 @@ function Kit.Rehover(frame, widget)
 	end
 end
 
-local function Enabled(frame)
-	if type(frame.IsEnabled) ~= "function" then
-		return true
-	end
-	local enabled = frame:IsEnabled()
-	return IsSecret(enabled) or enabled ~= false
-end
+local Enabled = ns.Lumen.Enabled
 
 local function ButtonState(parts)
 	return parts.enabledState or (Enabled(parts.frame) and "enabled" or "disabled")
@@ -375,14 +367,6 @@ local function Item(button, opts)
 	return Track(item)
 end
 
-local function Dropdown(dropdown)
-	return ns.Parts.Dropdown(dropdown)
-end
-
-local function SideTab(frame)
-	return ns.Parts.SideTab(frame)
-end
-
 local ARROWS = { left = -QUARTER_TURN, right = QUARTER_TURN }
 
 local function Arrow(button, direction)
@@ -635,17 +619,6 @@ local function Value(value)
 	return nil
 end
 
-local function KeepPoints(region)
-	local points = {}
-	for i = 1, region:GetNumPoints() do points[i] = { region:GetPoint(i) } end
-	return points
-end
-
-local function RestorePoints(region, points)
-	region:ClearAllPoints()
-	for _, point in ipairs(points) do region:SetPoint(unpack(point)) end
-end
-
 local function PaintRankBar(bar)
 	local Style = ns.Style
 	local fill = bar.fill
@@ -670,7 +643,7 @@ local function PaintRankBar(bar)
 			rank.Text:ClearAllPoints()
 			rank.Text:SetPoint("BOTTOMRIGHT", fill, "TOPRIGHT", 0, K.Widgets.Snap(frame, 2))
 		else
-			RestorePoints(rank.Text, bar.rankPoints)
+			ns.Parts.RestorePoints(rank.Text, bar.rankPoints)
 		end
 	end
 end
@@ -688,7 +661,7 @@ local function RankBar(frame)
 		fill:SetFrameLevel(max(0, rank:GetFrameLevel() - 1))
 	end
 	local bar = { frame = frame, fill = fill, Paint = PaintRankBar, Restyle = PaintRankBar,
-		rankPoints = type(rank) == "table" and type(rank.Text) == "table" and KeepPoints(rank.Text) or {} }
+		rankPoints = type(rank) == "table" and type(rank.Text) == "table" and ns.Parts.KeepPoints(rank.Text) or {} }
 	local ratio = frame.ratio
 	if IsSecret(ratio) or type(ratio) == "number" then
 		fill:SetBarValue(ratio)
@@ -911,20 +884,16 @@ local function EditBox(box, opts)
 	return panel
 end
 
-local function Text(text, role, colorName)
-	return ns.Style.Text(text, role, colorName)
-end
-
 Kit.Window = Guard("Window", Window)
 Kit.Button = Guard("Button", Button)
 Kit.Tab = Guard("Tab", Tab)
 Kit.CheckBox = Guard("CheckBox", CheckBox)
 Kit.ScrollBar = Guard("ScrollBar", ScrollBar)
 Kit.EditBox = Guard("EditBox", EditBox)
-Kit.Text = Guard("Text", Text)
+Kit.Text = Guard("Text", ns.Style.Text)
 Kit.Item = Guard("Item", Item)
-Kit.Dropdown = Guard("Dropdown", Dropdown)
-Kit.SideTab = Guard("SideTab", SideTab)
+Kit.Dropdown = Guard("Dropdown", ns.Parts.Dropdown)
+Kit.SideTab = Guard("SideTab", ns.Parts.SideTab)
 Kit.Arrow = Guard("Arrow", Arrow)
 Kit.Square = Guard("Square", Square)
 Kit.Hush = Guard("Hush", Hush)

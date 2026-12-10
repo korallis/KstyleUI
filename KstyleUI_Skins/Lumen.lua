@@ -114,6 +114,8 @@ local function Enabled(frame)
 	return IsSecret(enabled) or enabled ~= false
 end
 
+Lumen.Enabled = Enabled
+
 local function PaintRing(ring)
 	local check = ring.check
 	local enabled = Enabled(check)

@@ -8,6 +8,7 @@ local Style, Parts, Skins, Kit, Lumen = ns.Style, ns.Parts, ns.Skins, ns.PartC, 
 local RestedXP = ns.RestedXP
 local LogOnce = RestedXP.LogOnce
 local Leases = RestedXP.Leases
+local IsTable, Plain, IsTexture, PlainText = Leases.IsTable, Leases.Plain, Leases.IsTexture, Leases.PlainText
 
 local Chrome = {}
 RestedXP.Chrome = Chrome
@@ -80,21 +81,9 @@ local function Run(name, fn, ...)
 	end
 end
 
-local function IsTable(value)
-	return type(value) == "table"
-end
-
-local function Plain(value)
-	return type(value) == "number" and not Widgets.IsSecret(value)
-end
-
 local function Shown(frame)
 	local shown = frame:IsShown()
 	return not Widgets.IsSecret(shown) and shown == true
-end
-
-local function IsTexture(region)
-	return IsTable(region) and type(region.GetObjectType) == "function" and region:GetObjectType() == "Texture"
 end
 
 local function Find(root, path)
@@ -447,13 +436,6 @@ local function HushText(text)
 	if IsTexture(text) then
 		hooksecurefunc(text, "SetColorTexture", Rehush)
 	end
-end
-
-local function PlainText(value)
-	if Widgets.IsSecret(value) or type(value) ~= "string" then
-		return ""
-	end
-	return value
 end
 
 local function CaptionRoom(text, own)

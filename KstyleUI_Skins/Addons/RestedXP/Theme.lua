@@ -3,7 +3,7 @@ local _, ns = ...
 
 local K = KstyleUI
 local Tokens, Widgets = K.Tokens, K.Widgets
-local Style = ns.Style
+local Style, Copy = ns.Style, ns.Copy
 
 local RestedXP = ns.RestedXP or {}
 ns.RestedXP = RestedXP
@@ -159,17 +159,6 @@ end
 local function Hex(value)
 	local n = math.floor(value * BYTE + 0.5)
 	return math.max(0, math.min(BYTE, n))
-end
-
-local function Copy(value)
-	if type(value) ~= "table" then
-		return value
-	end
-	local out = {}
-	for k, v in pairs(value) do
-		out[k] = Copy(v)
-	end
-	return out
 end
 
 local function Opacity()

@@ -1,10 +1,27 @@
--- Guide.lua: the guide card in the top left corner, shared by every addon that draws a guide window: each skin offers its guide here, and the guide shown last holds the card.
+-- Guide.lua: the guide card in the top left corner, shared by every addon that draws a guide window: each skin offers its guide here, and the guide shown last holds the card; it also finds the layout's story slots the guide and quest cards take.
 local _, ns = ...
 
 local K = KstyleUI
 
+local DEFAULT_PRESET = "DPS"
+
 local Guide = { list = {}, seen = 0 }
 ns.Guide = Guide
+
+function Guide.Preset()
+	local Layout = K.Layout
+	return Layout and type(Layout.Setting) == "function" and Layout.Setting("preset") or DEFAULT_PRESET
+end
+
+function Guide.Story(guide)
+	local Setup = K.Setup
+	local Layouts = Setup and Setup.Layouts
+	if not (Layouts and type(Layouts.Story) == "function") then
+		return nil
+	end
+	local rw, rh = Setup.RootSize()
+	return Layouts.Story(Guide.Preset(), rh, guide, rw) or Layouts.Story(DEFAULT_PRESET, rh, guide, rw)
+end
 
 local function Answers(provider, name)
 	local answer = provider[name]

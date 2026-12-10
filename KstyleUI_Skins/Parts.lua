@@ -87,6 +87,17 @@ function Parts.RimOf(frame)
 	return rims[frame]
 end
 
+function Parts.KeepPoints(region)
+	local points = {}
+	for i = 1, region:GetNumPoints() do points[i] = { region:GetPoint(i) } end
+	return points
+end
+
+function Parts.RestorePoints(region, points)
+	region:ClearAllPoints()
+	for _, point in ipairs(points) do region:SetPoint(unpack(point)) end
+end
+
 local function RestyleLine(line)
 	local owner, anchor = line.owner, line.anchor
 	local inset = Widgets.Snap(owner, line.inset)
@@ -910,9 +921,8 @@ function Parts.FillBar(bar, opts)
 	track:SetFrameLevel(math.max(0, bar:GetFrameLevel() - LEVEL_BELOW))
 	track.edge = Widgets.BarEdge(track)
 	local state = { bar = bar, fill = fill, track = track, area = bar.FillArea or bar, tone = opts and opts.tone }
-	state.textPoints = {}
+	state.textPoints = bar.Text and Parts.KeepPoints(bar.Text) or {}
 	if bar.Text then
-		for i = 1, bar.Text:GetNumPoints() do state.textPoints[i] = { bar.Text:GetPoint(i) } end
 		state.textJustify = bar.Text:GetJustifyH()
 	end
 	state.r, state.g, state.b, state.a = fill:GetVertexColor()

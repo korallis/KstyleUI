@@ -14,7 +14,6 @@ local MODULE = "Skins"
 local KEY = "restedXP"
 local FIELD = "rail"
 local OWNER = "Skins.RestedXP.Rail"
-local DEFAULT_PRESET = "DPS"
 local SIDE, FOOTER, HEAD_HEIGHT, HEADER_OVERLAP, STEP_GAP = 3, 20, 35, 9, 2
 local MIN_HEIGHT, LIST_SHOWN, EMPTY_STEPS = 28, 30, 0.01
 local SAVE = "savePosition"
@@ -57,11 +56,6 @@ local function Frame()
 	return f
 end
 
-local function Preset()
-	local Layout = K.Layout
-	return Layout and type(Layout.Setting) == "function" and Layout.Setting("preset") or DEFAULT_PRESET
-end
-
 local function Shown()
 	local f, quests, Setup = Frame(), ns.Quests, K.Setup
 	local Layouts = Setup and Setup.Layouts
@@ -69,19 +63,13 @@ local function Shown()
 		return false
 	end
 	local _, rh = Setup.RootSize()
-	return Layouts.Story(Preset(), rh, true) ~= nil
+	return Layouts.Story(ns.Guide.Preset(), rh, true) ~= nil
 end
 
 Rail.Shown = Shown
 
 local function Spec()
-	local Setup = K.Setup
-	local Layouts = Setup and Setup.Layouts
-	if not (Layouts and type(Layouts.Story) == "function") then
-		return nil
-	end
-	local rw, rh = Setup.RootSize()
-	local story = Layouts.Story(Preset(), rh, true, rw) or Layouts.Story(DEFAULT_PRESET, rh, true, rw)
+	local story = ns.Guide.Story(true)
 	return story and story.guide
 end
 
@@ -142,7 +130,7 @@ end
 function Rail.Story()
 	local Setup = K.Setup
 	Size()
-	return Setup and type(Setup.Story) == "function" and Setup.Story(Preset(), true) or nil
+	return Setup and type(Setup.Story) == "function" and Setup.Story(ns.Guide.Preset(), true) or nil
 end
 
 local function Docking()
@@ -241,11 +229,7 @@ local function Remember(f)
 	if state.original then
 		return
 	end
-	local points = {}
-	for i = 1, f:GetNumPoints() do
-		points[i] = { f:GetPoint(i) }
-	end
-	state.original = { points = points, width = f:GetWidth(), height = f:GetHeight() }
+	state.original = { points = ns.Parts.KeepPoints(f), width = f:GetWidth(), height = f:GetHeight() }
 end
 
 local function Hold(f, on)
@@ -648,10 +632,7 @@ function Restore()
 	end
 	state.original = nil
 	K.Combat.Queue(function()
-		f:ClearAllPoints()
-		for _, point in ipairs(original.points) do
-			f:SetPoint(unpack(point))
-		end
+		ns.Parts.RestorePoints(f, original.points)
 		if Plain(original.width) and Plain(original.height) then
 			f:SetSize(original.width, original.height)
 		end
@@ -708,10 +689,7 @@ function ReleaseBoxes(restore, save)
 		for box, entry in pairs(entries) do
 			local original = restore and entry.original
 			if original then
-				box:ClearAllPoints()
-				for _, point in ipairs(original.points) do
-					box:SetPoint(unpack(point))
-				end
+				ns.Parts.RestorePoints(box, original.points)
 				if Plain(original.width) then
 					box:SetWidth(original.width)
 				end
@@ -807,11 +785,7 @@ function Dock(f, path, band)
 		WatchBox(box)
 		local entry = state.boxes[box]
 		if not entry then
-			local points = {}
-			for i = 1, box:GetNumPoints() do
-				points[i] = { box:GetPoint(i) }
-			end
-			entry = { original = { points = points, width = box:GetWidth() }, held = { value = box[SAVE] } }
+			entry = { original = { points = ns.Parts.KeepPoints(box), width = box:GetWidth() }, held = { value = box[SAVE] } }
 			box[SAVE] = false
 			state.boxes[box] = entry
 		end
