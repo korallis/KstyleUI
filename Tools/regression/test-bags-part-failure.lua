@@ -1,0 +1,270 @@
+-- test-bags-part-failure.lua: a Bags part that throws while it starts is stopped again and left out, and the other parts
+-- start and work. The error is still reported, events, settings and theme changes reach only the parts that started, and
+-- switching Bags off stops only those, in reverse. A failed bag window gives Blizzard's bags back. Turned on again, every
+-- part starts. While Bags stands down for the gamepad, settings still reach the bag and bank windows, as before.
+-- DC-20261210-3: Bags started its parts one after another, so one that threw stopped the rest and turned the module off.
+local B = dofile("Tools/regression/bags_env.lua")
+local W = B.W
+
+local NAMES = { "Inventory", "Bank", "Junk", "Alts" }
+local HOOKS = { "Enable", "Disable", "SettingsChanged" }
+
+local function Errors(env)
+	local out = {}
+	for _, err in ipairs(env._errors) do
+		out[#out + 1] = tostring(err)
+	end
+	return table.concat(out, " | ")
+end
+
+local function Run(env)
+	env.RunTimers()
+	W.Settle(env)
+end
+
+local function Bags(fail, how)
+	local env, K, ns = B.New({ enable = false, bags = { [0] = { size = 16, items = { [1] = B.Item("junk"), [2] = B.Item("potion") } } } })
+	local calls, order = {}, {}
+	local run = { fail = fail }
+	for _, name in ipairs(NAMES) do
+		local part = ns[name]
+		calls[name] = {}
+		for _, hook in ipairs(HOOKS) do
+			local original = part[hook]
+			if original then
+				calls[name][hook] = 0
+				part[hook] = function(...)
+					calls[name][hook] = calls[name][hook] + 1
+					order[#order + 1] = name .. "." .. hook
+					if hook == "Enable" and run.fail == name and how == "early" then
+						error("injected bags part failure: " .. name)
+					end
+					local a, b = original(...)
+					if hook == "Enable" and run.fail == name and how == "late" then
+						error("injected bags part failure: " .. name)
+					end
+					return a, b
+				end
+			end
+		end
+	end
+	return env, K, ns, { calls = calls, order = order, run = run }
+end
+
+local function Reset(calls)
+	for _, name in ipairs(NAMES) do
+		for hook in pairs(calls[name]) do
+			calls[name][hook] = 0
+		end
+	end
+end
+
+local function Clear(list)
+	for i = #list, 1, -1 do
+		list[i] = nil
+	end
+end
+
+local function Expect(calls, hook, want, label)
+	local got, expected = {}, {}
+	for _, name in ipairs(NAMES) do
+		if calls[name][hook] then
+			got[#got + 1] = name .. "=" .. calls[name][hook]
+			expected[#expected + 1] = name .. "=" .. (want[name] or 0)
+		end
+	end
+	got, expected = table.concat(got, " "), table.concat(expected, " ")
+	assert(got == expected, label .. ": " .. hook .. " calls: want " .. expected .. ", got " .. got)
+end
+
+local function Each(names, except)
+	local out = {}
+	for _, name in ipairs(names) do
+		if name ~= except then
+			out[name] = 1
+		end
+	end
+	return out
+end
+
+local function Taken(env, K)
+	return K.Safe.IsHidden(env.ContainerFrameCombinedBags) and K.Safe.IsHidden(env.ContainerFrameContainer)
+end
+
+local function Shown(window)
+	return window ~= nil and window.panel:IsShown() == true
+end
+
+-- What a player gets from each part, after pressing the bag key, a merchant visit and a bank visit.
+local function Play(env, K, ns)
+	local out = {}
+	out.bagsTaken = tostring(Taken(env, K))
+	env.ToggleAllBags()
+	Run(env)
+	out.bagWindow = tostring(Shown(ns.Inventory.window))
+	env.ToggleAllBags()
+	Run(env)
+	local sold = B.Count(env, "SellAllJunkItems")
+	env.SetMerchant(true)
+	Run(env)
+	out.junkSold = tostring(B.Count(env, "SellAllJunkItems") > sold)
+	env.SetMerchant(false)
+	Run(env)
+	out.bankTaken = tostring(K.Safe.IsHidden(env.BankFrame))
+	env.SetBank(true)
+	Run(env)
+	out.bankWindow = tostring(Shown(ns.Bank.window))
+	out.bankOpensBags = tostring(Shown(ns.Inventory.window))
+	env.SetBank(false)
+	Run(env)
+	out.alts = tostring(#ns.Alts.Characters() > 0)
+	local keys = {}
+	for key in pairs(out) do
+		keys[#keys + 1] = key
+	end
+	table.sort(keys)
+	for i, key in ipairs(keys) do
+		keys[i] = key .. "=" .. out[key]
+	end
+	return table.concat(keys, " ")
+end
+
+-- What each part gives a player while it runs; a part that failed gives none of it, and Blizzard's frames stay.
+local OWN = {
+	Inventory = { bagsTaken = "false", bagWindow = "false", bankOpensBags = "false" },
+	Bank = { bankTaken = "false", bankWindow = "false" },
+	Junk = { junkSold = "false" },
+	Alts = { alts = "false" },
+}
+
+local function Without(healthy, failing)
+	local out = {}
+	for pair in healthy:gmatch("%S+") do
+		local key, value = pair:match("^([^=]+)=(.*)$")
+		out[#out + 1] = key .. "=" .. (OWN[failing][key] or value)
+	end
+	return table.concat(out, " ")
+end
+
+local healthy
+do
+	local env, K, ns, probe = Bags()
+	B.Enable(env, K)
+	assert(#env._errors == 0, "the reference starts cleanly: " .. Errors(env))
+	Expect(probe.calls, "Enable", Each(NAMES), "reference")
+	healthy = Play(env, K, ns)
+	assert(healthy == "alts=true bagWindow=true bagsTaken=true bankOpensBags=true bankTaken=true bankWindow=true junkSold=true",
+		"every part works on a clean start: " .. healthy)
+
+	-- Standing down for the gamepad, Bags still passes setting changes to its bag and bank windows, as it always has.
+	env.SetGamepad(true)
+	Run(env)
+	Reset(probe.calls)
+	K.Options.Write("Bags", "nearestCorner", not K.Store.Module("Bags").nearestCorner)
+	Run(env)
+	Expect(probe.calls, "SettingsChanged", Each({ "Inventory", "Bank" }), "standing down")
+	assert(#env._errors == 0, "the reference stands down cleanly: " .. Errors(env))
+end
+
+for _, failing in ipairs(NAMES) do
+	for _, how in ipairs({ "late", "early" }) do
+		local label = failing .. " (" .. how .. ")"
+		local env, K, ns, probe = Bags(failing, how)
+		local calls = probe.calls
+		local without = Without(healthy, failing)
+		local function Contained(errors)
+			assert(#env._errors == errors and Errors(env):find("injected bags part failure: " .. failing, 1, true),
+				label .. ": the part's own error is reported, and only it: " .. Errors(env))
+			assert(K.Modules.IsRunning("Bags") and not K.Modules.HasFailed("Bags"), label .. ": Bags keeps running")
+			Expect(calls, "Enable", Each(NAMES), label)
+			Expect(calls, "Disable", { [failing] = 1 }, label .. ": the failed part is stopped again, and only it")
+			Reset(calls)
+			local got = Play(env, K, ns)
+			assert(got == without, label .. ": the other parts work and the failed one gives nothing\nwant " .. without .. "\ngot  " .. got)
+			Expect(calls, "Enable", {}, label .. ": playing starts nothing")
+			Expect(calls, "Disable", {}, label .. ": playing stops nothing")
+			assert(#env._errors == errors, label .. ": playing raises nothing: " .. Errors(env))
+		end
+
+		B.Enable(env, K)
+		Contained(1)
+
+		Reset(calls)
+		K.Options.Write("Bags", "nearestCorner", not K.Store.Module("Bags").nearestCorner)
+		Run(env)
+		Expect(calls, "SettingsChanged", Each({ "Inventory", "Bank" }, failing), label .. ": a setting reaches the running windows only")
+		local window = ns[failing].window
+		if window then
+			local painted = 0
+			local paint = window.Paint
+			window.Paint = function(...)
+				painted = painted + 1
+				return paint(...)
+			end
+			K.Callbacks.Fire("ThemeChanged")
+			Run(env)
+			window.Paint = nil
+			assert(painted == 0, label .. ": a theme change leaves the failed window alone")
+		end
+		assert(#env._errors == 1, label .. ": the running parts take changes without errors: " .. Errors(env))
+
+		Reset(calls)
+		Clear(probe.order)
+		K.Modules.Disable("Bags")
+		Run(env)
+		local stops = {}
+		for i = #NAMES, 1, -1 do
+			if NAMES[i] ~= failing then
+				stops[#stops + 1] = NAMES[i] .. ".Disable"
+			end
+		end
+		assert(table.concat(probe.order, " ") == table.concat(stops, " "),
+			label .. ": switching Bags off stops only the parts that started, in reverse: " .. table.concat(probe.order, " "))
+		assert(not K.Modules.IsRunning("Bags") and #env._errors == 1, label .. ": Bags switches off cleanly: " .. Errors(env))
+		assert(not Taken(env, K) and not K.Safe.IsHidden(env.BankFrame), label .. ": and gives Blizzard back its bags and bank")
+
+		Reset(calls)
+		B.Enable(env, K)
+		Contained(2)
+		K.Modules.Disable("Bags")
+		Run(env)
+
+		probe.run.fail = nil
+		Reset(calls)
+		B.Enable(env, K)
+		assert(K.Modules.IsRunning("Bags") and #env._errors == 2, label .. ": with the failure gone, Bags starts cleanly: " .. Errors(env))
+		Expect(calls, "Disable", {}, label .. ": nothing is stopped on a clean start")
+		local got = Play(env, K, ns)
+		assert(got == healthy, label .. ": every part works again\nwant " .. healthy .. "\ngot  " .. got)
+		K.Modules.Disable("Bags")
+		Run(env)
+		assert(#env._errors == 2, label .. ": the clean run raises nothing: " .. Errors(env))
+	end
+end
+
+-- A part that throws when Bags takes over again after the gamepad style is left out the same way, and the next switch
+-- back to keyboard and mouse starts it again.
+do
+	local env, K, ns, probe = Bags(nil, "early")
+	B.Enable(env, K)
+	env.SetGamepad(true)
+	Run(env)
+	probe.run.fail = "Bank"
+	Reset(probe.calls)
+	env.SetGamepad(false)
+	Run(env)
+	assert(#env._errors == 1 and Errors(env):find("injected bags part failure: Bank", 1, true), "the switch back reports the bank's error: " .. Errors(env))
+	assert(K.Modules.IsRunning("Bags") and Taken(env, K), "Bags runs and holds Blizzard's bags")
+	Expect(probe.calls, "Disable", { Bank = 1 }, "the bank is stopped again, and only it")
+	local got = Play(env, K, ns)
+	assert(got == Without(healthy, "Bank"), "the bags work without the bank: " .. got)
+	probe.run.fail = nil
+	env.SetGamepad(true)
+	Run(env)
+	env.SetGamepad(false)
+	Run(env)
+	got = Play(env, K, ns)
+	assert(got == healthy and #env._errors == 1, "the next switch back starts the bank again: " .. got .. " " .. Errors(env))
+end
+
+print("bags part failure ok")
