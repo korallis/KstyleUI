@@ -2,24 +2,16 @@
 local _, ns = ...
 
 local Widgets = ns.Widgets
-local Tokens, Scale, Motion = ns.Tokens, ns.Scale, ns.Motion
-local max, min = math.max, math.min
+local Tokens, Scale = ns.Tokens, ns.Scale
+local Bar = Widgets.SlimBar
+local Plain = Bar.Plain
+local max = math.max
 
 local DEFAULT_WIDTH, DEFAULT_HEIGHT = 300, 160
 local WHEEL_LINES = 3
-local BAR_WIDTH = 3
-local BAR_GAP = 2
-local THUMB_MIN = 16
-local THUMB_ALPHA, THUMB_HOVER_ALPHA = 0.35, 1
 
 local Area = {}
-
-local function Plain(v, fallback)
-	if Widgets.IsSecret(v) or type(v) ~= "number" or v ~= v then
-		return fallback
-	end
-	return v
-end
+Area.GetOffset, Area.ScrollTo = Bar.GetOffset, Bar.ScrollTo
 
 local function ViewHeight(self)
 	return max(0, Plain(self.scroll:GetHeight(), 0))
@@ -34,24 +26,10 @@ function Area:GetMaxOffset()
 	return max(0, Plain(self.scroll:GetVerticalScrollRange(), 0))
 end
 
-function Area:GetOffset()
-	return self.offset
-end
-
 function Area:SetOffset(offset)
 	self.offset = offset
 	self.scroll:SetVerticalScroll(offset)
 	self:PaintBar()
-end
-
-function Area:ScrollTo(offset, instant)
-	local target = min(self:GetMaxOffset(), max(0, offset))
-	self.target = target
-	if instant or not Motion.Slides() then
-		Motion.Tween(self, "SetOffset", target, target, 0)
-	else
-		Motion.Tween(self, "SetOffset", self.offset, target, Tokens.Duration("fade"), Tokens.Easing("move"))
-	end
 end
 
 function Area:ScrollToBottom(instant)
@@ -64,22 +42,8 @@ function Area:Scroll(delta)
 end
 
 function Area:PaintBar()
-	local view = ViewHeight(self)
-	local range = self:GetMaxOffset()
-	local overflow = range > 0 and view > 0
-	self.bar:SetShown(overflow)
-	if not overflow then
-		return
-	end
-	local content = view + range
-	local thumb = max(Widgets.Snap(self, THUMB_MIN), Widgets.Snap(self, view * view / content))
-	local share = min(1, max(0, self.offset / range))
-	self.thumbHeight = thumb
-	self.thumbTop = Widgets.Snap(self, (view - thumb) * share)
-	self.thumb:SetHeight(thumb)
-	self.thumb:ClearAllPoints()
-	self.thumb:SetPoint("TOP", self.bar, "TOP", 0, -self.thumbTop)
-	self.thumb:SetVertexColor(Widgets.MixTokens("text", THUMB_ALPHA, "accent", THUMB_HOVER_ALPHA, self.hoverT or 0))
+	local view, range = ViewHeight(self), self:GetMaxOffset()
+	Bar.Paint(self, view, range, view + range)
 end
 
 function Area:Paint()
@@ -128,7 +92,7 @@ end
 local function Fit(self)
 	local opts = self.opts
 	local pad = Widgets.Snap(self, Tokens.Size("gapMedium"))
-	local barSpace = Widgets.Snap(self, BAR_WIDTH + 2 * BAR_GAP)
+	local barSpace = Bar.Space(self)
 	local width = Plain(self:GetWidth(), opts.width or DEFAULT_WIDTH)
 	local height = Plain(self:GetHeight(), opts.height or DEFAULT_HEIGHT)
 	Widgets.Size(self.box, max(1, width - 2 * pad - barSpace), max(1, height - 2 * pad))
@@ -140,18 +104,11 @@ function Area:Restyle()
 		Widgets.Size(self, opts.width or DEFAULT_WIDTH, opts.height or DEFAULT_HEIGHT)
 	end
 	local pad = Widgets.Snap(self, Tokens.Size("gapMedium"))
-	local barSpace = Widgets.Snap(self, BAR_WIDTH + 2 * BAR_GAP)
 	self.scroll:ClearAllPoints()
 	self.scroll:SetPoint("TOPLEFT", self, "TOPLEFT", pad, -pad)
-	self.scroll:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -(pad + barSpace), pad)
+	self.scroll:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -(pad + Bar.Space(self)), pad)
 	Fit(self)
-	self.bar:ClearAllPoints()
-	local barInset = Widgets.Snap(self, BAR_GAP + Tokens.Size("gapSmall"))
-	self.bar:SetPoint("TOPRIGHT", self, "TOPRIGHT", -barInset, -pad)
-	self.bar:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -barInset, pad)
-	self.bar:SetWidth(Widgets.Snap(self, BAR_WIDTH))
-	self.thumb:SetWidth(Widgets.Snap(self, BAR_WIDTH))
-	self.track:SetVertexColor(Widgets.Rgba("track"))
+	Bar.Place(self, Tokens.Size("gapSmall"), -pad, pad)
 	self:Paint()
 end
 
@@ -184,47 +141,6 @@ local function OnCursorChanged(box, _, y, _, height)
 	elseif top + height > offset + view then
 		self:ScrollTo(top + height - view, true)
 	end
-end
-
-local function CursorInBar(bar)
-	local top, scale = bar:GetTop(), bar:GetEffectiveScale()
-	local _, y = GetCursorPosition()
-	top, scale = Plain(top, nil), Plain(scale, nil)
-	if not top or not scale or scale <= 0 or type(y) ~= "number" then
-		return nil
-	end
-	return top - y / scale
-end
-
-local function ThumbDrag(bar)
-	local self = bar.area
-	local depth, height = CursorInBar(bar), Plain(bar:GetHeight(), 0)
-	local travel = height - (self.thumbHeight or 0)
-	if not depth or travel <= 0 then
-		return
-	end
-	local share = min(1, max(0, (depth - self.grab) / travel))
-	self:ScrollTo(share * self:GetMaxOffset(), true)
-end
-
-local function ThumbGrab(bar)
-	local self = bar.area
-	local depth = CursorInBar(bar)
-	if not depth then
-		return
-	end
-	local thumbTop, thumbHeight = self.thumbTop or 0, self.thumbHeight or 0
-	if depth >= thumbTop and depth <= thumbTop + thumbHeight then
-		self.grab = depth - thumbTop
-	else
-		self.grab = thumbHeight / 2
-	end
-	bar:SetScript("OnUpdate", ThumbDrag)
-	ThumbDrag(bar)
-end
-
-local function StopDrag(bar)
-	bar:SetScript("OnUpdate", nil)
 end
 
 function Widgets.TextArea(parent, opts)
@@ -262,22 +178,7 @@ function Widgets.TextArea(parent, opts)
 		box.area.focused = false
 		box.area:Paint()
 	end)
-	area.bar = CreateFrame("Button", nil, area)
-	area.bar.area = area
-	area.track = area.bar:CreateTexture(nil, "BACKGROUND")
-	area.track:SetColorTexture(Tokens.Color("white"))
-	area.track:SetAllPoints(area.bar)
-	area.thumb = area.bar:CreateTexture(nil, "ARTWORK")
-	area.thumb:SetColorTexture(Tokens.Color("white"))
-	area.bar:SetScript("OnMouseDown", ThumbGrab)
-	area.bar:SetScript("OnMouseUp", StopDrag)
-	area.bar:SetScript("OnHide", StopDrag)
-	area.bar:SetScript("OnEnter", function()
-		Widgets.Hover(area, true)
-	end)
-	area.bar:SetScript("OnLeave", function()
-		Widgets.Hover(area, false)
-	end)
+	Bar.New(area)
 	area:EnableMouse(true)
 	area:SetScript("OnMouseDown", function(self)
 		self.box:SetFocus()

@@ -2335,10 +2335,6 @@ ns.Callbacks.Register("SettingChanged", SECTION, function(_, module, key)
 	end
 end)
 
-function Widgets.Clamp(v, low, high)
-	return min(high, max(low, v))
-end
-
 Widgets.ChromeKit = {
 	NewTexture = NewTexture,
 	NewSlice = NewSlice,

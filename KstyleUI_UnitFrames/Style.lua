@@ -957,7 +957,7 @@ function Style.Layout(view, s, width, height)
 	Overlays(view, s)
 	if g.portrait then
 		Place(view, view.portraitFrame, g.portrait)
-		view.portraitChrome:SetChamfer(PORTRAIT_CHAMFER * g.portrait.w)
+		view.portraitChrome:SetRadius(PORTRAIT_CHAMFER * g.portrait.w)
 		view.portraitChrome:Restyle()
 		local inset = view.round and Snap(view, g.portrait.w * Widgets.RING_INSET) or Widgets.Border(view.parent) * 2
 		view.portrait:ClearAllPoints()
@@ -969,7 +969,7 @@ function Style.Layout(view, s, width, height)
 	end
 	if g.badge then
 		Place(view, view.badge, g.badge)
-		view.badgeChrome:SetChamfer(OCTAGON * g.badge.w)
+		view.badgeChrome:SetRadius(OCTAGON * g.badge.w)
 		view.badgeChrome:Restyle()
 		view.badge:Show()
 		view.levelText:ClearAllPoints()
