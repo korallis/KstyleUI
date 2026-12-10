@@ -62,11 +62,18 @@ jobs:
         with:
           path: ~/.cache/lua51/*.deb
           key: ${{ runner.os }}-${{ runner.arch }}-lua515
+      - name: Take apt-install.sh from this workflow's commit, which the commit under test may predate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .workflow-commit
+          sparse-checkout: Tools/hooks/apt-install.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Install hosted Lua 5.1
         run: |
           mkdir -p "$HOME/.cache/lua51/partial"
-          sudo apt-get update -qq
-          sudo apt-get -o Dir::Cache::archives="$HOME/.cache/lua51" install -y lua5.1
+          bash .workflow-commit/Tools/hooks/apt-install.sh -o Dir::Cache::archives="$HOME/.cache/lua51" lua5.1
+          rm -rf .workflow-commit
           lua5.1 -v 2>&1 | grep '^Lua 5\.1\.5 '
       - name: Every Lua test file, one slice, recording what each loads
         env:
@@ -161,12 +168,19 @@ jobs:
             ~/.local/share/wow-dev/venv
             ~/.cache/pre-commit
           key: ${{ runner.os }}-${{ runner.arch }}-python${{ steps.python.outputs.python-version }}-precommit470-pillow1300-numpy255-luacheck120-${{ hashFiles('.pre-commit-config.yaml') }}
+      - name: Take apt-install.sh from this workflow's commit, which the commit under test may predate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .workflow-commit
+          sparse-checkout: Tools/hooks/apt-install.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Install the hosted runner tools
         env:
           CACHE_HIT: ${{ steps.tools.outputs.cache-hit }}
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y lua5.1 luajit luarocks
+          bash .workflow-commit/Tools/hooks/apt-install.sh lua5.1 luajit luarocks
+          rm -rf .workflow-commit
           if [ "$CACHE_HIT" != true ]; then
             luarocks --local --lua-version=5.1 install luacheck 1.2.0
             python3 -m venv "$HOME/.local/share/wow-dev/venv"
