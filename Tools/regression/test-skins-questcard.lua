@@ -336,9 +336,9 @@ do
 				local px = K.Scale.Pixel(1) + 0.01
 				assert(math.abs(card.top - column.top) <= px and glass.right < card.left, what .. ": the quest card starts on its column's top, right of the guide's card, got " .. card.top .. " for " .. column.top)
 				local w, h = Layouts.Footprint(preset, "meters.threat")
-				local _, _, _, threatTop = Layouts.Rect({ width = w, height = h }, Layouts.Get(preset, rh)["meters.threat"], rw, rh)
+				local _, _, _, threatTop = Layouts.Rect({ width = w, height = h }, Layouts.Get(preset)["meters.threat"], rw, rh)
 				local tw, th = Layouts.Footprint(preset, "unitframes.targettarget")
-				local _, _, totRight, totTop = Layouts.Rect({ width = tw, height = th }, Layouts.Get(preset, rh)["unitframes.targettarget"], rw, rh)
+				local _, _, totRight, totTop = Layouts.Rect({ width = tw, height = th }, Layouts.Get(preset)["unitframes.targettarget"], rw, rh)
 				local foot = column.left >= totRight + 4 and threatTop + 16 or totTop + 16
 				assert(math.abs(column.bottom - foot) <= px, what .. ": the column ends a rail gap over the threat card's top where it clears the target of target, else a rail gap over the cluster top, got " .. story.tracker.bottom .. " for " .. foot)
 				need = shown and 1 or need
@@ -371,7 +371,7 @@ for _, preset in ipairs({ "DPS", "Tank", "Healer" }) do
 		local rw, rh = K.Layout.RootSize()
 		local function Box(key)
 			local w, h = Layouts.Footprint(preset, key)
-			local l, b, r, t = Layouts.Rect({ width = w, height = h }, Layouts.Get(preset, rh)[key], rw, rh)
+			local l, b, r, t = Layouts.Rect({ width = w, height = h }, Layouts.Get(preset)[key], rw, rh)
 			return { left = l, bottom = b, right = r, top = t }
 		end
 		local slot = Layouts.Slot(preset, rh)

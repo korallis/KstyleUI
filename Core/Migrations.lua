@@ -4,7 +4,7 @@ local _, ns = ...
 local Store = ns.Store
 local L = ns.L
 
-Store.DB_VERSION = 55
+Store.DB_VERSION = 56
 Store.migrations = {}
 
 Store.migrations[38] = function(data)
@@ -158,12 +158,7 @@ Store.migrations[7] = function(data)
 	for name, layout in pairs(data.layouts) do
 		local profile = type(data.profiles[name]) == "table" and data.profiles[name] or {}
 		local section = type(profile.Layout) == "table" and profile.Layout or {}
-		local appearance = type(profile.Appearance) == "table" and profile.Appearance or {}
-		local size = appearance.uiScale
-		if type(size) ~= "number" or size ~= size or size <= 0 then
-			size = ns.Appearance.defaults.uiScale
-		end
-		layouts.Upgrade(layout, section.preset or "DPS", 1080 / size)
+		layouts.Upgrade(layout, section.preset or "DPS")
 	end
 end
 
@@ -1266,6 +1261,16 @@ Store.migrations[55] = function(data)
 		if type(reminders) == "table" and reminders.thornsTank ~= nil then
 			if reminders.thornsTank == true then reminders.thornsWho = "TANK" end
 			reminders.thornsTank = nil
+		end
+	end
+end
+
+Store.migrations[56] = function(data)
+	for _, profile in pairs(data.profiles) do
+		local minimap = type(profile) == "table" and profile.Minimap
+		local column = type(minimap) == "table" and minimap.column
+		if type(column) == "table" and column.side == "inside" then
+			column.side = "right"
 		end
 	end
 end
