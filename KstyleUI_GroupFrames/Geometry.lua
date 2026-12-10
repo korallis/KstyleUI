@@ -21,7 +21,6 @@ local GROWTH = {
 	RIGHT = { point = "LEFT", x = 1, y = 0, vertical = false, column = "LEFT" },
 	LEFT = { point = "RIGHT", x = -1, y = 0, vertical = false, column = "RIGHT" },
 }
-Geometry.GROWTHS = { "DOWN", "UP", "RIGHT", "LEFT" }
 
 local function Clean(growth, fallback)
 	if GROWTH[growth] then
@@ -619,7 +618,6 @@ end
 
 local AURA_INSIDE = { TOPLEFT = true, TOPRIGHT = true, BOTTOMLEFT = true, BOTTOMRIGHT = true }
 local AURA_OUTSIDE = { OUTSIDE_RIGHT = "RIGHT", OUTSIDE_LEFT = "LEFT" }
-Geometry.AURA_POSITIONS = { "BOTTOMLEFT", "BOTTOMRIGHT", "TOPLEFT", "TOPRIGHT", "OUTSIDE_RIGHT", "OUTSIDE_LEFT" }
 
 function Geometry.AuraAnchor(position, growth, wrap, inset, gap)
 	growth = growth == "LEFT" and "LEFT" or "RIGHT"
@@ -679,8 +677,4 @@ function Geometry.AuraBlock(s, w, h, size, spacing, inset, lane)
 	end
 	local cells = columns * rows
 	return { position = position, columns = columns, rows = rows, cells = cells, size = size, width = Line(columns, size, spacing), height = Line(rows, size, spacing) }
-end
-
-function Geometry.AuraLine(columns, size, spacing)
-	return Line(columns, size, spacing)
 end

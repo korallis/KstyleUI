@@ -1393,7 +1393,7 @@ local function Configure(f)
 		container:SetFlowLayoutAxis(axis.Horizontal)
 		container:SetFlowLayoutAnchorPoint(point)
 		container:SetFlowLayoutGrowthDirection(k.auraGrowth == "LEFT" and direction.Left or direction.Right, k.auraWrap == "DOWN" and direction.Down or direction.Up)
-		container:SetFlowLayoutMaximumLineSize(Geometry.AuraLine(math.max(1, block.columns), block.size, block.spacing) + LINE_SLACK)
+		container:SetFlowLayoutMaximumLineSize(Geometry.Line(math.max(1, block.columns), block.size, block.spacing) + LINE_SLACK)
 	else
 		Style.LogOnce("auraAnchor", "AnchorUtil is missing; debuffs keep the engine's default layout")
 	end

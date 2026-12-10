@@ -996,27 +996,6 @@ function Settings.Get(key)
 	return Checked(key, Saved(key))
 end
 
-local kinds = { party = {}, raid = {} }
-
-function Settings.Kind(kind)
-	local out = kinds[kind]
-	if not out then
-		error("KstyleUI_GroupFrames: unknown frame kind " .. tostring(kind), 2)
-	end
-	for name in pairs(Settings.defaults[kind]) do
-		out[name] = Settings.Get(kind .. "." .. name)
-	end
-	return out
-end
-
-function Settings.Section(section)
-	local out = {}
-	for name in pairs(Settings.defaults[section]) do
-		out[name] = Settings.Get(section .. "." .. name)
-	end
-	return out
-end
-
 local current = {}
 for section, values in pairs(Settings.defaults) do
 	current[section] = {}

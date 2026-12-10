@@ -30,10 +30,6 @@ local function Api()
 	end
 end
 
-function ClickCast.Available()
-	return Api() ~= nil
-end
-
 local function Plain(v)
 	return not Unit.IsSecret(v)
 end

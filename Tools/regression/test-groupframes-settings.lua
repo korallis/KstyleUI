@@ -125,10 +125,9 @@ saved.party.width = 9999
 saved.raid.sortBy = 42
 saved.health.color = { r = 2, g = "x", b = 0 }
 saved.text.nameFont = ""
-local party = S.Kind("party")
-eq(party.growth, "DOWN", "an unknown growth reads as the default")
-eq(party.width, rows["party.width"].max, "a width out of range is clamped")
-eq(S.Kind("raid").sortBy, "GROUP", "a sort of the wrong type reads as the default")
+eq(S.Get("party.growth"), "DOWN", "an unknown growth reads as the default")
+eq(S.Get("party.width"), rows["party.width"].max, "a width out of range is clamped")
+eq(S.Get("raid.sortBy"), "GROUP", "a sort of the wrong type reads as the default")
 local color = S.Get("health.color")
 eq(color.r, d.health.color.r, "a colour out of range reads as the default")
 eq(S.Get("text.nameFont"), d.text.nameFont, "an empty font reads as the default")
