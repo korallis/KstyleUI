@@ -720,12 +720,14 @@ function Bar:PlaySheen(loop)
 	self.sheenAnim:Stop()
 	self.sheen:Show()
 	self.sheenAnim:Play()
+	self.sheenLooping = loop and true or false
 end
 
 function Bar:StopSheen()
 	if self.sheenAnim then
 		self.sheenAnim:Stop()
 		self.sheen:Hide()
+		self.sheenLooping = false
 	end
 end
 
