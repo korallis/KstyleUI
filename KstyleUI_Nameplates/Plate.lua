@@ -1310,8 +1310,6 @@ function Plate:UpdateLevel()
 	end
 end
 
-Plate.UpdateMarker = Plate.UpdateLevel
-
 function Plate.MarkersHidden()
 	return ns.state.inInstance and not Settings.Get("markers.instances")
 end

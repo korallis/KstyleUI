@@ -257,7 +257,6 @@ function Plate:UpdateLevel()
 	end
 	self.levelText:SetTextColor(LevelColor(self, self:Is("level", UnitEffectiveLevel or UnitLevel, self.unit)))
 end
-Plate.UpdateMarker = Plate.UpdateLevel
 
 local function OnHudStyle()
 	Plates.ReadSize()

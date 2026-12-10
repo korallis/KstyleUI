@@ -378,7 +378,7 @@ local UNIT_EVENTS = {
 	UNIT_LEVEL = function(plate) plate:UpdateLevel(); plate:RefreshType(); plate:UpdateTags("Level") end,
 	PLAYER_FLAGS_CHANGED = function(plate) if plate.statusTags then plate:UpdateName() end end,
 	UNIT_CLASSIFICATION_CHANGED = function(plate)
-		plate:UpdateMarker()
+		plate:UpdateLevel()
 		plate:RefreshType()
 	end,
 	UNIT_FACTION = Method("RefreshFlags"),

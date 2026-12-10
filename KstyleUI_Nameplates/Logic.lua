@@ -92,10 +92,6 @@ function Logic.IsCaster(powerType, powerMax, mana)
 	return powerMax > 0
 end
 
-Logic.INTERRUPTS = KstyleUI.Interrupt.INTERRUPTS
-Logic.InterruptSpell = KstyleUI.Interrupt.Spell
-Logic.InterruptReady = KstyleUI.Interrupt.Ready
-
 function Logic.Footprint(width, height, above, below, scale)
 	if not IsNumber(scale) or scale <= 0 then
 		return nil
@@ -113,10 +109,6 @@ function Logic.LevelText(level)
 		return format("%d", level)
 	end
 	return nil
-end
-
-function Logic.Ramp(r, g, b)
-	return KstyleUI.Widgets.FillRamp(r, g, b)
 end
 
 function Logic.PlateScale(rootScale, parentScale)

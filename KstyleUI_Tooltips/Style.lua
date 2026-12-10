@@ -32,7 +32,6 @@ local function KitRole(role, semantic)
 	return KIT_ROLES[role]
 end
 local GILT, GILT_FALLBACK = "gilt", "neutral"
-Style.GILT_FALLBACK = GILT_FALLBACK
 local DIVIDER_GAP = 1
 local RULE_ALPHA = 0.5
 local DIVIDER_SUBLEVEL = 7

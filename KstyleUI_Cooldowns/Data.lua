@@ -108,8 +108,6 @@ local function Entry(id, info)
 	entry.spell = entry.overrideSpellID or base
 	entry.iconSpell = entry.tooltipSpellID or base
 	entry.charges = info.charges == true
-	entry.selfAura = info.selfAura == true
-	entry.hasAura = info.hasAura == true
 	entry.hideAura = HasFlag(info.flags, FlagMask("HideAura", HIDE_AURA))
 	entry.equipSlot = Number(info.equipSlot)
 	entry.categoryID = Number(info.spellCategoryID)

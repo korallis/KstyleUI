@@ -1,7 +1,6 @@
 -- Init.lua: the KstyleUI_Cooldowns addon table, which the module's files share, and its devlog helpers.
-local addonName, ns = ...
+local _, ns = ...
 
-ns.addonName = addonName
 ns.MODULE = "Cooldowns"
 ns.INACTIVE_ALPHA = 0.45
 

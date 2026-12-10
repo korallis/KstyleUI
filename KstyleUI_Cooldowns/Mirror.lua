@@ -653,7 +653,6 @@ local function ApplySettings(key)
 	Reskin.Refresh()
 	Focus.Apply(key)
 end
-Mirror.ApplySettings = ApplySettings
 
 local function Build(group)
 	local row = rows[group]
