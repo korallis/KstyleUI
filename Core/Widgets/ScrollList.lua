@@ -267,7 +267,11 @@ local function ReanchorRegions(...)
 end
 
 local function RedrawRow(row)
-	ReanchorRegions(row:GetRegions())
+	if Widgets.MayMove(row) then
+		ReanchorRegions(row:GetRegions())
+	else
+		Widgets.ReanchorWhenMovable(row)
+	end
 end
 
 local function MakeRow(self)

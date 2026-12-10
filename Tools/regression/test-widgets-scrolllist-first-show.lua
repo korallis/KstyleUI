@@ -108,6 +108,7 @@ do
 	env.RunTimers()
 	assert(list:GetMaxOffset() > 0, "the textures overflow the menu")
 	assert(list.rows[1].sample:IsVisible(), "the texture picker's rows show their samples")
+	ThumbPlaced(K, list, list:GetHeight(), "the texture picker's first open")
 	Drawn(env, K, menu, "the texture picker's first open")
 	Steps(env, K, list, menu, "the texture picker")
 	textures:Close()
@@ -147,6 +148,45 @@ do
 	env.RunTimers()
 	ThumbPlaced(K, area, area.scroll:GetHeight(), "a text area filled while its page was closed")
 	Drawn(env, K, page, "a text area filled while its page was closed")
+end
+
+do
+	local env, K = W.New()
+	W.Lockdown(env, {})
+	local page = ClosedPage(env, K)
+	local items = {}
+	for i = 1, 10 do
+		items[i] = { label = "Item " .. i }
+	end
+	local list = K.Widgets.ScrollList(page, { width = 200, height = 120, stagger = false, createRow = function(owner)
+		local row = env.CreateFrame("Button", nil, owner.view)
+		row.IsProtected = W.Protected
+		row.face = row:CreateTexture(nil, "BACKGROUND")
+		row.face:SetAllPoints(row)
+		row.inner = env.CreateFrame("Frame", nil, row)
+		row.inner:SetAllPoints(row)
+		row.inner.face = row.inner:CreateTexture(nil, "ARTWORK")
+		row.inner.face:SetAllPoints(row.inner)
+		return row
+	end, updateRow = function() end })
+	list:SetPoint("CENTER")
+	list:SetData(items)
+	local row = list.rows[1]
+	assert(not row.face:IsRectValid() and not row.inner.face:IsRectValid(), "the stub marks a row's textures placed while its page is closed")
+	env.SetCombat(true)
+	page:Show()
+	env.RunTimers()
+	assert(#env._blockedAnchors == 0, "a protected row shown in combat makes no anchoring call the game blocks, not " .. tostring(env._blockedAnchors[1]))
+	assert(row.inner.face:IsRectValid(), "in combat a protected row's open child draws at once")
+	assert(not row.face:IsRectValid(), "its own texture waits for the end of combat")
+	env.SetCombat(false)
+	env.RunTimers()
+	assert(row.face:IsRectValid(), "and draws once combat ends")
+	env.SetCombat(true)
+	row.face:SetPoint("CENTER")
+	assert(env._blockedAnchors[1] == "Texture:SetPoint", "in combat the model records anchoring a protected row's texture: " .. tostring(env._blockedAnchors[1]))
+	env.SetCombat(false)
+	assert(#env._errors == 0 and K.ErrorCount() == 0, "no error: " .. tostring(env._errors[1]))
 end
 
 print("widgets scrolllist first show ok")
