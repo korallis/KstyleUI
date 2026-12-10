@@ -16,9 +16,7 @@ local registered = false
 local queued = false
 local settling = false
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
+local Log = K.Logger(MODULE)
 
 function Frames.Active()
 	return Frames.running and not Frames.gamepad

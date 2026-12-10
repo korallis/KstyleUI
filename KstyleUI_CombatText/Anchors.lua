@@ -52,21 +52,8 @@ end
 local state = { field = nil, pool = nil, cfg = nil, pending = false, lastMiss = -math.huge, counts = { unit = 0, group = 0 } }
 local lastSummary
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
-
-local function Log(message)
-	K.DevTest.Log("CombatText", message)
-end
-
-local logged = {}
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Log(message)
-	end
-end
+local IsSecret = K.IsSecret
+local Log, LogOnce = K.Logger("CombatText")
 
 local function UnitOf(frame)
 	if type(frame) ~= "table" or type(frame.GetAttribute) ~= "function" then

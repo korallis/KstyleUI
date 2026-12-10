@@ -22,9 +22,7 @@ local WRAP = [[
 	end
 ]]
 
-local issecretvalue = issecretvalue or function()
-	return false
-end
+local issecretvalue = ns.Unit.IsSecret
 
 local built = {}
 local ticker, listening

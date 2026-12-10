@@ -20,9 +20,7 @@ local CENTRE_PIECE = 5
 local ROLE_OPTIONS = { displayRoleIcon = true, displayRaidRoleIcon = true }
 local PIP_COLORS = { TANK = "rare", HEALER = "friendly", DAMAGER = "hostile" }
 
-local issecretvalue = issecretvalue or function()
-	return false
-end
+local issecretvalue = ns.Unit.IsSecret
 
 local BADGE_SUBLEVEL = 2
 local BEHIND_SUBLEVEL = 5

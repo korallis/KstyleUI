@@ -75,9 +75,7 @@ local function InvalidateStyles()
 	styleGeneration = styleGeneration + 1
 end
 
-local issecretvalue = issecretvalue or function()
-	return false
-end
+local issecretvalue = ns.Unit.IsSecret
 
 local function AurasSecret()
 	local secrets = C_Secrets

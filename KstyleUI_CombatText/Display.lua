@@ -33,9 +33,7 @@ local DEFAULT_STRATA = "MEDIUM"
 local MOVE_SMOOTHING, FALL_SMOOTHING = "OUT", "IN"
 local FOLLOWS = { unit = true, group = true }
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local IsSecret = K.IsSecret
 
 local function Plain(v, default)
 	if IsSecret(v) or type(v) ~= "number" or v ~= v then
@@ -44,13 +42,7 @@ local function Plain(v, default)
 	return v
 end
 
-local logged = {}
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		K.DevTest.Log("CombatText", message)
-	end
-end
+local _, LogOnce = K.Logger("CombatText")
 
 function Display.NewEmitter(frame, kind, pool)
 	return { frame = frame, kind = kind, pool = pool, active = {}, lane = 0, side = 1 }

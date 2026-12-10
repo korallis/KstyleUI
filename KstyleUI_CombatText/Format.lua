@@ -20,12 +20,10 @@ local FALLBACK_WORDS = {
 	RESIST = L["Resist"], INTERRUPT = L["Interrupt"],
 }
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local IsSecret = K.IsSecret
 Format.IsSecret = IsSecret
 
-local logged = {}
+local _, LogOnce = K.Logger("CombatText")
 
 local SCHOOL_ORDER = {
 	{ mask = 2, token = "schoolHoly" },
@@ -45,12 +43,6 @@ local function SchoolToken(mask)
 		if math.floor(mask / school.mask) % 2 == 1 then
 			return school.token
 		end
-	end
-end
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		K.DevTest.Log("CombatText", message)
 	end
 end
 

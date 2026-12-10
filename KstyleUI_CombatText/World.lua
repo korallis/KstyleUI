@@ -8,9 +8,7 @@ ns.World = World
 
 local original
 
-local function Log(message)
-	K.DevTest.Log("CombatText", message)
-end
+local Log = K.Logger("CombatText")
 
 function World.Capture()
 	if original == nil then

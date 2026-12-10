@@ -21,14 +21,7 @@ for _, cvar in ipairs(CVARS) do
 end
 
 local state = { active = false, cfg = nil, writing = false, queued = false }
-local logged = {}
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		K.DevTest.Log(MODULE, message)
-	end
-end
+local _, LogOnce = K.Logger(MODULE)
 
 local function IsText(v)
 	return not IsSecret(v) and type(v) == "string"
