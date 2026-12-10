@@ -74,9 +74,7 @@ local function Level(frame, holder, offset)
 	frame:SetFrameLevel(holder:GetFrameLevel() + offset)
 end
 
-local function Snap(frame, units)
-	return Widgets.Snap(frame, units)
-end
+local Snap = Widgets.Snap
 
 local function NewText(parent)
 	local text = Widgets.FontString(parent, "OVERLAY")
@@ -135,25 +133,6 @@ local function Fade(texture, orientation, darkFirst)
 		return
 	end
 	texture:SetVertexColor(r, g, b, VIGNETTE_ALPHA / 4)
-end
-
-local function PlaceVignette(edges, area, depth)
-	local top, bottom, left, right = edges.top, edges.bottom, edges.left, edges.right
-	for _, texture in pairs(edges) do
-		texture:ClearAllPoints()
-	end
-	Widgets.Point(top, "TOPLEFT", area, "TOPLEFT")
-	Widgets.Point(top, "TOPRIGHT", area, "TOPRIGHT")
-	top:SetHeight(depth)
-	Widgets.Point(bottom, "BOTTOMLEFT", area, "BOTTOMLEFT")
-	Widgets.Point(bottom, "BOTTOMRIGHT", area, "BOTTOMRIGHT")
-	bottom:SetHeight(depth)
-	Widgets.Point(left, "TOPLEFT", area, "TOPLEFT")
-	Widgets.Point(left, "BOTTOMLEFT", area, "BOTTOMLEFT")
-	left:SetWidth(depth)
-	Widgets.Point(right, "TOPRIGHT", area, "TOPRIGHT")
-	Widgets.Point(right, "BOTTOMRIGHT", area, "BOTTOMRIGHT")
-	right:SetWidth(depth)
 end
 
 local function PaintVignette(edges)
@@ -879,7 +858,7 @@ function Face:Layout()
 
 	local border = Widgets.Border(area)
 	PlaceLines(self.shade, area, 0, border)
-	PlaceVignette(self.vignette, area, Snap(area, VIGNETTE))
+	PlaceLines(self.vignette, area, 0, Snap(area, VIGNETTE))
 
 	local north = round and BADGE or Format.NORTH
 	local plateSize = Snap(area, north)
