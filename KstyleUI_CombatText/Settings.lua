@@ -330,9 +330,7 @@ function Settings.Schema()
 	return Settings.schema
 end
 
-local function IsSecret(v)
-	return issecretvalue ~= nil and issecretvalue(v) == true
-end
+local IsSecret = K.IsSecret
 
 local function Choice(v, allowed, default)
 	if not IsSecret(v) and type(v) == "string" and allowed[v] then

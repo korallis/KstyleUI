@@ -276,7 +276,7 @@ do
 	eq(x, -3, "one gap out to the left")
 	point = Geo.AuraAnchor("NOWHERE", "UP", "SIDEWAYS", 2, 3)
 	eq(point, "BOTTOMLEFT", "unknown values fall back to bottom left, right, up")
-	eq(Geo.AuraLine(3, 20, 2), 64, "a line of three 20-unit icons with 2-unit gaps")
+	eq(Geo.Line(3, 20, 2), 64, "a line of three 20-unit icons with 2-unit gaps")
 end
 
 -- The party card holds only the rows the party shows: you and up to four others, at least one row, the whole

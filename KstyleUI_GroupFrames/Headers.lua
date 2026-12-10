@@ -433,10 +433,6 @@ function Headers.ApplyParty(settings)
 	return geo
 end
 
-local function SetCardSize(frame, width, height)
-	frame:SetSize(width, height)
-end
-
 local function SetCardHeight(frame, height)
 	frame:SetHeight(height)
 end
@@ -460,7 +456,7 @@ local function Fit(card, holder, width, height, now, vertical)
 	local from = vertical and frame:GetHeight() or frame:GetWidth()
 	local to = vertical and height or width
 	if now or not K.Motion.Slides() or type(from) ~= "number" or from <= 1 or from == to then
-		SetCardSize(frame, width, height)
+		frame:SetSize(width, height)
 		return
 	end
 	if vertical then

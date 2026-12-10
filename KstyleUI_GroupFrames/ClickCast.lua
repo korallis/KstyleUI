@@ -30,10 +30,6 @@ local function Api()
 	end
 end
 
-function ClickCast.Available()
-	return Api() ~= nil
-end
-
 local function Plain(v)
 	return not Unit.IsSecret(v)
 end
@@ -121,9 +117,7 @@ local function Save(profile)
 	if not api then
 		return false, L["This client has no Click Casting."]
 	end
-	local ok, err = pcall(api.SetProfileByInfo, profile)
-	if not ok then
-		Style.LogOnce("clickSave", "C_ClickBindings.SetProfileByInfo refused the profile: " .. tostring(err))
+	if not Style.Try("clickSave", "C_ClickBindings.SetProfileByInfo refused the profile: ", api.SetProfileByInfo, profile) then
 		return false, L["The game refused the binding."]
 	end
 	return true

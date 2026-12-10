@@ -53,14 +53,14 @@ Style.ROLE_LETTERS = ROLE_LETTERS
 Style.PILL_HEIGHT = PILL_HEIGHT
 Style.PILL_RISE = PILL_RISE
 
-local logged = {}
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		K.DevTest.Log(Settings.MODULE, message)
-	end
-end
+local _, LogOnce = K.Logger(Settings.MODULE)
 Style.LogOnce = LogOnce
+
+function Style.Try(key, what, fn, ...)
+	local ok, err = pcall(fn, ...)
+	if not ok then LogOnce(key, what .. tostring(err)) end
+	return ok
+end
 
 function Style.Ring(owner, layer, sublevel)
 	layer, sublevel = layer or "OVERLAY", sublevel or 0

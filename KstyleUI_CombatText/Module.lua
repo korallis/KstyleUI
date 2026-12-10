@@ -26,9 +26,7 @@ local stats = {
 }
 Module.stats = stats
 
-local function Log(message)
-	K.DevTest.Log(MODULE, message)
-end
+local Log = K.Logger(MODULE)
 
 local function Build()
 	if Module.pool then

@@ -20,22 +20,9 @@ local FRAMES = {
 
 local missing = {}
 local hidden = {}
-local logged = {}
 
-local issecretvalue = issecretvalue or function()
-	return false
-end
-
-local function Log(message)
-	K.DevTest.Log(ns.Settings.MODULE, message)
-end
-
-local function LogOnce(key, message)
-	if not logged[key] then
-		logged[key] = true
-		Log(message)
-	end
-end
+local issecretvalue = ns.Unit.IsSecret
+local Log, LogOnce = K.Logger(ns.Settings.MODULE)
 
 local function FromInputUtil()
 	local input = InputUtil

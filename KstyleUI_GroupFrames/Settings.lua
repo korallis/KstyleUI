@@ -363,10 +363,8 @@ function Settings.Schema(includeText)
 		add(Slider(p .. "spacing", L["Spacing"], L["The gap between frames."], 0, 40, 1))
 		add(Dropdown(p .. "growth", L["Growth"], L["Which way the next frame goes."], GROWTH))
 		add(Toggle(p .. "card", L["Card"], L["Seats the frames in a card with a title, as the quest tracker is."]))
-		add(Toggle(p .. "roleRing", L["Role rings"], L["A ring in the class colour with the role's letter where the portrait would be."]))
-		schema[#schema].showWhen = fits
-		add(Toggle(p .. "classLine", L["Class and level"], L["A small caption with the member's class and level at the right."]))
-		schema[#schema].showWhen = Portraits(kind)
+		add(Toggle(p .. "roleRing", L["Role rings"], L["A ring in the class colour with the role's letter where the portrait would be."], { showWhen = fits }))
+		add(Toggle(p .. "classLine", L["Class and level"], L["A small caption with the member's class and level at the right."], { showWhen = Portraits(kind) }))
 		if kind == "party" then
 			add(Dropdown(p .. "sortBy", L["Sort by"], L["The order of the party frames."], PARTY_SORT))
 			add(Toggle(p .. "showPlayer", L["Show yourself"], L["Includes your own frame with the party."]))
@@ -374,21 +372,16 @@ function Settings.Schema(includeText)
 			add(Toggle(p .. "centerSolo", L["Centre when solo"], L["Centres your own frame in the party frames' space while you are not in a group."], { showWhen = Is(p .. "showSolo", true) }))
 			add(Toggle(p .. "smallRaid", L["Party frames in small raids"], L["In a raid of under 10 players, shows group 1 as party frames. Not in battlegrounds."]))
 			add(Toggle(p .. "portrait", L["Portraits"], L["Shows each member's portrait beside the bar."]))
-			add(Slider(p .. "portraitZoom", L["Portrait zoom"], L["Crops into each portrait so the face fills more of it."], 0, 0.3, 0.05))
-			schema[#schema].showWhen = function() return ns.Style.PartyPortraitPlace() == "portrait" end
-			add(Slider(p .. "portraitRingAlpha", L["Ring opacity"], L["How solid the class ring round each portrait or role ring is."], 0, 1, 0.05))
-			schema[#schema].showWhen = fits
-			add(Toggle(p .. "line", L["Thin-line party frames"], L["Each row shows a medallion disc and the name over a thin health line, like Thin-line frames."]))
-			schema[#schema].showWhen = function() return ns.Line.Fits() end
+			add(Slider(p .. "portraitZoom", L["Portrait zoom"], L["Crops into each portrait so the face fills more of it."], 0, 0.3, 0.05, function() return ns.Style.PartyPortraitPlace() == "portrait" end))
+			add(Slider(p .. "portraitRingAlpha", L["Ring opacity"], L["How solid the class ring round each portrait or role ring is."], 0, 1, 0.05, fits))
+			add(Toggle(p .. "line", L["Thin-line party frames"], L["Each row shows a medallion disc and the name over a thin health line, like Thin-line frames."], { showWhen = function() return ns.Line.Fits() end }))
 		else
 			add(Dropdown(p .. "sortBy", L["Sort by"], L["Groups side by side, or everyone in role or class order."], RAID_SORT))
 			add(Toggle(p .. "merge", L["Merge groups"], L["Runs the groups on in one block, in group order, with no gap between them."], { showWhen = RaidByGroup }))
 			add(Dropdown(p .. "groupGrowth", L["Group growth"], L["Which way the next group or column goes."], GROWTH))
 			add(Slider(p .. "groupSpacing", L["Group spacing"], L["The gap between groups or columns."], 0, 40, 1))
-			add(Slider(p .. "groupsPerRow", L["Groups per row"], L["How many groups sit side by side before a new row."], 1, 8, 1))
-			schema[#schema].showWhen = SideBySide
-			add(Slider(p .. "unitsPerColumn", L["Frames per column"], L["How many frames fill a column before the next."], 1, 40, 1))
-			schema[#schema].showWhen = function(settings) return not SideBySide(settings) end
+			add(Slider(p .. "groupsPerRow", L["Groups per row"], L["How many groups sit side by side before a new row."], 1, 8, 1, SideBySide))
+			add(Slider(p .. "unitsPerColumn", L["Frames per column"], L["How many frames fill a column before the next."], 1, 40, 1, function(settings) return not SideBySide(settings) end))
 			for g = 1, 8 do
 				add(Toggle("groups.show" .. g, L["Show group %d"]:format(g), L["Shows this raid group's members. The groups shown close up, in order."]))
 			end
@@ -396,19 +389,16 @@ function Settings.Schema(includeText)
 			add(Toggle("groups.hideEmpty", L["Close up empty groups"], L["Moves empty raid groups to the end, so the groups with members sit side by side."], { showWhen = RaidByGroup }))
 		end
 		add(Toggle(p .. "power", L["Power bar"], L["Shows a thin mana, rage or energy bar under the health bar."]))
-		add(Slider(p .. "powerHeight", L["Power bar height"], L["The height of the power bar in interface units."], 1, 12, 1))
-		schema[#schema].showWhen = Is(p .. "power", true)
+		add(Slider(p .. "powerHeight", L["Power bar height"], L["The height of the power bar in interface units."], 1, 12, 1, Is(p .. "power", true)))
 		add(Dropdown(p .. "textLayout", L["Name position"], L["Puts the name above the health bar or on it."], TEXT_LAYOUT))
 		add(Slider(p .. "nameSize", L["Name size"], L["The size of the name text."], 6, 24, 1))
 		add(Slider(p .. "nameChars", L["Name letters"], L["Shortens names to this many letters. 0 keeps whole names."], 0, 20, 1))
 		add(Dropdown(p .. "nameFormat", L["Name format"], L["Shows the whole name, its first or last word, or the first words as initials."], NAME_FORMAT))
 		add(Dropdown(p .. "healthText", L["Health text"], L["What the health text shows."], HEALTH_TEXT))
-		add(Slider(p .. "healthTextSize", L["Health text size"], L["The size of the health text."], 6, 24, 1))
-		schema[#schema].showWhen = IsNot(p .. "healthText", "NONE")
-		add(Dropdown(p .. "healthTextPlace", L["Health text place"], L["Beside the name, or on the bar so a narrow frame keeps the whole name."], TEXT_PLACE))
-		schema[#schema].showWhen = function(settings)
+		add(Slider(p .. "healthTextSize", L["Health text size"], L["The size of the health text."], 6, 24, 1, IsNot(p .. "healthText", "NONE")))
+		add(Dropdown(p .. "healthTextPlace", L["Health text place"], L["Beside the name, or on the bar so a narrow frame keeps the whole name."], TEXT_PLACE, { showWhen = function(settings)
 			return IsNot(p .. "healthText", "NONE")(settings) and Is(p .. "textLayout", "ABOVE")(settings) and Portraits(kind)(settings)
-		end
+		end }))
 		add(Slider(p .. "iconSize", L["Status icon size"], L["The size of the role, leader, marker and ready-check icons."], 6, 32, 1))
 		add(Slider(p .. "auraSize", L["Debuff icon size"], L["The size of each debuff icon."], 8, 40, 1))
 		add(Slider(p .. "auraCount", L["Debuff count"], L["The most debuffs each frame shows."], 1, 10, 1))
@@ -677,11 +667,10 @@ function Settings.Schema(includeText)
 		local targets = Is("targets.enabled", true)
 		add(Toggle("targets.enabled", L["Party targets"], L["A small frame beside each party member for what they target; click it to target that too."]))
 		add(Toggle("targets.self", L["Include your own target"], L["Also shows your own target beside your frame."], { showWhen = targets }))
-		add(Slider("targets.width", L["Target width"], L["How wide each target frame is."], 30, 200, 1))
-		add(Slider("targets.height", L["Target height"], L["How tall each target frame is."], 12, 60, 1))
-		add(Slider("targets.x", L["Target offset across"], L["Moves the target frames left or right from their place."], -100, 100, 1))
-		add(Slider("targets.y", L["Target offset up"], L["Moves the target frames up or down from their place."], -100, 100, 1))
-		for i = #schema - 3, #schema do schema[i].showWhen = targets end
+		add(Slider("targets.width", L["Target width"], L["How wide each target frame is."], 30, 200, 1, targets))
+		add(Slider("targets.height", L["Target height"], L["How tall each target frame is."], 12, 60, 1, targets))
+		add(Slider("targets.x", L["Target offset across"], L["Moves the target frames left or right from their place."], -100, 100, 1, targets))
+		add(Slider("targets.y", L["Target offset up"], L["Moves the target frames up or down from their place."], -100, 100, 1, targets))
 		add(Dropdown("targets.nameColor", L["Target name colour"], L["Colours target names in the text colour, by class for players or in one colour."], NAME_COLOR, { showWhen = targets }))
 		add({ type = "color", key = "targets.color", label = L["Custom target name colour"], help = L["The target names' colour when they use a custom colour."], showWhen = function(s) return targets(s) and s.targets.nameColor == "custom" end })
 		KindRows(schema, "raid", L["Raid frames"])
@@ -692,10 +681,8 @@ function Settings.Schema(includeText)
 		add({ type = "color", key = "health.gradientHigh", label = L["Full health colour"], help = L["The bar's colour at full health; it blends toward the half health colour as health falls."], showWhen = gradient })
 		add({ type = "color", key = "health.gradientMid", label = L["Half health colour"], help = L["The bar's colour at half health."], showWhen = gradient })
 		add({ type = "color", key = "health.gradientLow", label = L["Low health colour"], help = L["The bar's colour as health runs out."], showWhen = gradient })
-		add(Slider("health.gradientLowAt", L["Low threshold"], L["At or below this health percentage the low health colour holds."], 0, 20, 1))
-		schema[#schema].showWhen = gradient
-		add(Slider("health.gradientHighAt", L["High threshold"], L["At or above this health percentage the full health colour holds."], 80, 100, 1))
-		schema[#schema].showWhen = gradient
+		add(Slider("health.gradientLowAt", L["Low threshold"], L["At or below this health percentage the low health colour holds."], 0, 20, 1, gradient))
+		add(Slider("health.gradientHighAt", L["High threshold"], L["At or above this health percentage the full health colour holds."], 80, 100, 1, gradient))
 		add(Slider("health.alpha", L["Fill opacity"], L["How solid the health fill is."], 0.1, 1, 0.05))
 		add(Dropdown("health.orientation", L["Fill direction"], L["Fills the health bar from left to right or from the bottom up."], ORIENTATION))
 		add(Toggle("health.missing", L["Fill missing health"], L["The bar fills with the health a member has lost, growing as they take damage."]))
@@ -742,13 +729,11 @@ function Settings.Schema(includeText)
 		add(Toggle("icons.summon", L["Incoming summon"], L["Marks members with a summon on the way."], { showWhen = Is("icons.statuses", true) }))
 		local readySpace = function(settings) return Is("icons.readyCheck", true)(settings) or Is("icons.statuses", true)(settings) end
 		add(Dropdown("icons.readyPlace", L["Ready check place"], L["Where on the health bar the ready check, resurrection, summon and AFK icons sit."], ICON_PLACE, { showWhen = readySpace }))
-		add(Slider("icons.readySize", L["Ready check size"], L["The size of those icons; 0 sizes them to the bar."], 0, 40, 1))
-		schema[#schema].showWhen = readySpace
+		add(Slider("icons.readySize", L["Ready check size"], L["The size of those icons; 0 sizes them to the bar."], 0, 40, 1, readySpace))
 		add(Toggle("icons.combat", L["Combat icon"], L["Shows crossed swords on members who are in combat."]))
 		local combat = Is("icons.combat", true)
 		add(Dropdown("icons.combatPlace", L["Combat icon place"], L["Where on the health bar the combat icon sits."], INDICATOR_POSITION, { showWhen = combat }))
-		add(PinCapped(Slider("icons.combatSize", L["Combat icon size"], L["The size of the combat icon."], PIN_SIZES.min, PIN_SIZES.max, 1)))
-		schema[#schema].showWhen = combat
+		add(PinCapped(Slider("icons.combatSize", L["Combat icon size"], L["The size of the combat icon."], PIN_SIZES.min, PIN_SIZES.max, 1, combat)))
 		add(Toggle("icons.combatClass", L["Class-coloured combat icon"], L["Tints the combat icon in the member's class colour."], { showWhen = combat }))
 		add(Toggle("threat.enabled", L["Threat border"], L["Draws a border in the threat colour around members with aggro."]))
 		add(Toggle("threat.shapes", L["Threat shapes"], L["Adds a tick, triangle or square beside the threat border. Off keeps the border alone."]))
@@ -775,12 +760,9 @@ function Settings.Schema(includeText)
 		add(Toggle("auras.tipCombat", L["Aura tooltips in combat"], L["Off keeps debuff, heal and indicator tooltips hidden while you are in combat."]))
 		add(Dropdown("auras.textOutline", L["Icon text outline"], L["The outline of the stack count and time left on debuff, heal and indicator icons."], OUTLINE))
 		add(Toggle("auras.dispelHighlight", L["Dispel highlight"], L["Outlines a frame in the debuff type's colour when it can be dispelled."]))
-		add(Dropdown("auras.dispelFilter", L["Highlight debuffs"], L["Highlights debuffs you can dispel, or ones anyone in the group can."], DISPEL_FILTER))
-		schema[#schema].showWhen = Is("auras.dispelHighlight", true)
-		add(Slider("auras.dispelAlpha", L["Highlight fill opacity"], L["How strongly the debuff type's colour tints the frame."], 0, 0.5, 0.02))
-		schema[#schema].showWhen = Is("auras.dispelHighlight", true)
-		add(Slider("auras.dispelLines", L["Highlight outline"], L["The highlight's outline: two lines, one, or none for the tint alone."], 0, 2, 1))
-		schema[#schema].showWhen = Is("auras.dispelHighlight", true)
+		add(Dropdown("auras.dispelFilter", L["Highlight debuffs"], L["Highlights debuffs you can dispel, or ones anyone in the group can."], DISPEL_FILTER, { showWhen = Is("auras.dispelHighlight", true) }))
+		add(Slider("auras.dispelAlpha", L["Highlight fill opacity"], L["How strongly the debuff type's colour tints the frame."], 0, 0.5, 0.02, Is("auras.dispelHighlight", true)))
+		add(Slider("auras.dispelLines", L["Highlight outline"], L["The highlight's outline: two lines, one, or none for the tint alone."], 0, 2, 1, Is("auras.dispelHighlight", true)))
 		add({ type = "header", label = L["Debuff priority"] })
 		for i = 1, #PRIORITY do
 			add(Dropdown("auras.priority" .. i, L["Priority"] .. " " .. i, L["Which debuffs take this place in the row; a repeat counts once."], PRIORITY,
@@ -797,8 +779,7 @@ function Settings.Schema(includeText)
 			end
 			add(Dropdown(p .. "position", L["Place"], L["Where on the frame the indicator sits."], INDICATOR_POSITION, { showWhen = on }))
 			add(Dropdown(p .. "show", L["Show on"], L["Shows this indicator on party and raid frames, or on one kind only."], SHOW_ON, { showWhen = on }))
-			add(Slider(p .. "size", L["Size"], L["The indicator's icon size."], 6, 32, 1))
-			schema[#schema].showWhen = function(s) return on(s) and s["indicator" .. i].style ~= "BAR" end
+			add(Slider(p .. "size", L["Size"], L["The indicator's icon size."], 6, 32, 1, function(s) return on(s) and s["indicator" .. i].style ~= "BAR" end))
 			add(Toggle(p .. "mine", L["Only yours"], L["Shows only auras you cast."], { showWhen = on }))
 			add({ type = "text", key = p .. "spells", label = L["Spell IDs"], help = L["Buff spell IDs, separated by commas, such as 774, 139."], maxLetters = 120, showWhen = Is(p .. "category", "SPELLS") })
 			for _, misfit in ipairs(MISFITS) do
@@ -814,23 +795,17 @@ function Settings.Schema(includeText)
 		add({ type = "header", label = L["Automatic layout"] })
 		add(Toggle("auto.size", L["Size by raid size"], L["Larger raid frames up to 10 players; over 25, shorter ones without power bars or health text."]))
 		local sized = Is("auto.size", true)
-		add(Slider("auto.smallMost", L["Larger frames up to"], L["The most players a raid may have and still get the larger frames."], 5, 14, 1))
-		schema[#schema].showWhen = sized
-		add(Slider("auto.largeLeast", L["Compact frames from"], L["The fewest players a raid needs for the compact frames."], 21, 40, 1))
-		schema[#schema].showWhen = sized
+		add(Slider("auto.smallMost", L["Larger frames up to"], L["The most players a raid may have and still get the larger frames."], 5, 14, 1, sized))
+		add(Slider("auto.largeLeast", L["Compact frames from"], L["The fewest players a raid needs for the compact frames."], 21, 40, 1, sized))
 		add(Toggle("auto.shownOnly", L["Count only shown groups"], L["Sizes the raid by the members in the groups you show, not by everyone."], { showWhen = sized }))
 		add(Toggle("auto.icons", L["Resize icons with the frames"], L["Debuff icons and indicators grow and shrink with the larger and compact frames."], { showWhen = sized }))
 		add(Toggle("auto.heals", L["Resize heal icons with the frames"], L["Your heal icons grow and shrink with the larger and compact frames."], { showWhen = sized }))
 		for _, size in ipairs({ { "small", L["Larger frames: width"], L["Larger frames: height"], L["Larger frames: X offset"], L["Larger frames: Y offset"] },
 			{ "large", L["Compact frames: width"], L["Compact frames: height"], L["Compact frames: X offset"], L["Compact frames: Y offset"] } }) do
-			add(Slider("auto." .. size[1] .. "Width", size[2], L["The frames' width at this raid size; 0 sizes them automatically."], 0, 400, 1))
-			schema[#schema].showWhen = sized
-			add(Slider("auto." .. size[1] .. "Height", size[3], L["The frames' height at this raid size; 0 sizes them automatically."], 0, 120, 1))
-			schema[#schema].showWhen = sized
-			add(Slider("auto." .. size[1] .. "X", size[4], L["Moves the raid frames right, or left below 0, at this raid size."], -400, 400, 1))
-			schema[#schema].showWhen = sized
-			add(Slider("auto." .. size[1] .. "Y", size[5], L["Moves the raid frames up, or down below 0, at this raid size."], -400, 400, 1))
-			schema[#schema].showWhen = sized
+			add(Slider("auto." .. size[1] .. "Width", size[2], L["The frames' width at this raid size; 0 sizes them automatically."], 0, 400, 1, sized))
+			add(Slider("auto." .. size[1] .. "Height", size[3], L["The frames' height at this raid size; 0 sizes them automatically."], 0, 120, 1, sized))
+			add(Slider("auto." .. size[1] .. "X", size[4], L["Moves the raid frames right, or left below 0, at this raid size."], -400, 400, 1, sized))
+			add(Slider("auto." .. size[1] .. "Y", size[5], L["Moves the raid frames up, or down below 0, at this raid size."], -400, 400, 1, sized))
 		end
 		add(Toggle("auto.role", L["Healer frames when you heal"], L["As a healer: two dispellable debuffs first and three of your heals, on wider raid frames."]))
 		add({ type = "header", label = L["Click casting"] })
@@ -847,37 +822,30 @@ function Settings.Schema(includeText)
 		add(Toggle("prediction.glow", L["Shield glow"], L["A bright line at the bar's end when a shield is bigger than the missing health."]))
 		add(Toggle("prediction.shield", L["Shield line"], L["A thin line under the health bar for the whole shield, seen even at full health."]))
 		local line = Is("prediction.shield", true)
-		add(Slider("prediction.shieldLines", L["Shield line thickness"], L["How many pixels thick the shield line is."], 1, 20, 1))
-		schema[#schema].showWhen = line
+		add(Slider("prediction.shieldLines", L["Shield line thickness"], L["How many pixels thick the shield line is."], 1, 20, 1, line))
 		add(Dropdown("prediction.shieldPlace", L["Shield line place"], L["Which edge of the health bar the shield line runs along."], SHIELD_PLACE, { showWhen = line }))
-		add(Dropdown("prediction.shieldGrow", L["Shield line growth"], L["Which way a shield line on the left or right edge grows."], Options({ { "UP", L["Up"] }, { "DOWN", L["Down"] } })))
-		schema[#schema].showWhen = function(settings) return line(settings) and not Is("prediction.shieldPlace", "BOTTOM")(settings) and not Is("prediction.shieldPlace", "TOP")(settings) end
+		add(Dropdown("prediction.shieldGrow", L["Shield line growth"], L["Which way a shield line on the left or right edge grows."], Options({ { "UP", L["Up"] }, { "DOWN", L["Down"] } }), { showWhen = function(settings) return line(settings) and not Is("prediction.shieldPlace", "BOTTOM")(settings) and not Is("prediction.shieldPlace", "TOP")(settings) end }))
 		add(Toggle("prediction.healAbsorbs", L["Heal absorbs"], L["Marks the health that heal-absorbing debuffs will eat, from the fill's end."]))
 		add({ type = "color", key = "prediction.healAbsorbColor", label = L["Heal absorb colour"], help = L["The colour of heal absorbs on the health bar."], hasAlpha = true, showWhen = Is("prediction.healAbsorbs", true) })
 		add(Dropdown("prediction.healAbsorbStyle", L["Heal absorb style"], L["Draws heal absorbs as a solid fill or in the game's heal absorb pattern."], FILL_STYLE, { showWhen = Is("prediction.healAbsorbs", true) }))
 		add(Toggle("prediction.healAbsorbLine", L["Heal absorb line"], L["A thin line for the whole heal absorb on the edge across from the shield line."]))
-		add(Slider("prediction.healAbsorbLines", L["Heal absorb line thickness"], L["How many pixels thick the heal absorb line is; 0 matches the shield line."], 0, 20, 1))
-		schema[#schema].showWhen = Is("prediction.healAbsorbLine", true)
+		add(Slider("prediction.healAbsorbLines", L["Heal absorb line thickness"], L["How many pixels thick the heal absorb line is; 0 matches the shield line."], 0, 20, 1, Is("prediction.healAbsorbLine", true)))
 		add(Dropdown("prediction.maxLoss", L["Lost maximum health"], L["Marks the maximum health a debuff has taken away, at the bar's end."], Options({ { "OFF", L["Off"] }, { "SOLID", L["Solid"] }, { "STRIPES", L["Patterned"] } })))
 		add({ type = "color", key = "prediction.maxLossColor", label = L["Lost maximum health colour"], help = L["The colour and opacity of lost maximum health."], hasAlpha = true, showWhen = IsNot("prediction.maxLoss", "OFF") })
-		add(Slider("prediction.backing", L["Backing opacity"], L["How solid the fill under patterned shields, heal absorbs and lost maximum health is."], 0, 1, 0.05))
-		schema[#schema].showWhen = function(settings)
+		add(Slider("prediction.backing", L["Backing opacity"], L["How solid the fill under patterned shields, heal absorbs and lost maximum health is."], 0, 1, 0.05, function(settings)
 			return Is("prediction.absorbStyle", "STRIPES")(settings) or Is("prediction.healAbsorbStyle", "STRIPES")(settings) or Is("prediction.maxLoss", "STRIPES")(settings)
-		end
+		end))
 		add({ type = "header", label = L["Range and highlight"] })
 		add(Toggle("range.fade", L["Fade out of range"], L["Fades members who are too far away to heal."]))
 		for _, readable in ipairs({ false, true }) do
-			add(Slider(readable and "range.alphaReadable" or "range.alpha", L["Out of range opacity"], L["How faint a member out of range looks."], 0.1, 1, 0.05))
-			schema[#schema].showWhen = function(settings) return Is("range.fade", true)(settings) and Is("readable.text", readable)(settings) end
+			add(Slider(readable and "range.alphaReadable" or "range.alpha", L["Out of range opacity"], L["How faint a member out of range looks."], 0.1, 1, 0.05, function(settings) return Is("range.fade", true)(settings) and Is("readable.text", readable)(settings) end))
 		end
 		add(Dropdown("accent.source", L["Highlight colour"], L["The colour that marks your target and the frame under the mouse."], ACCENT))
 		add({ type = "color", key = "accent.color", label = L["Custom highlight colour"], help = L["The highlight colour when it uses a custom colour."], showWhen = Is("accent.source", "custom") })
 		add(Toggle("accent.hover", L["Hover highlight"], L["Lights the frame's edge under the mouse."]))
-		add(Slider("accent.hoverLines", L["Hover highlight lines"], L["The hover highlight's thickness: one line or two."], 1, 2, 1))
-		schema[#schema].showWhen = Is("accent.hover", true)
+		add(Slider("accent.hoverLines", L["Hover highlight lines"], L["The hover highlight's thickness: one line or two."], 1, 2, 1, Is("accent.hover", true)))
 		add(Toggle("accent.target", L["Highlight the target"], L["Rings the frame of the member you target."]))
-		add(Slider("accent.targetLines", L["Target ring lines"], L["The target ring's thickness: two lines or one."], 1, 2, 1))
-		schema[#schema].showWhen = Is("accent.target", true)
+		add(Slider("accent.targetLines", L["Target ring lines"], L["The target ring's thickness: two lines or one."], 1, 2, 1, Is("accent.target", true)))
 		schema.preview = function(parent)
 			return ns.Preview.Build(parent)
 		end
@@ -994,27 +962,6 @@ function Settings.Get(key)
 	end
 	if key == "blizzard.manager" then return not Settings.Get("blizzard.keepManager") end
 	return Checked(key, Saved(key))
-end
-
-local kinds = { party = {}, raid = {} }
-
-function Settings.Kind(kind)
-	local out = kinds[kind]
-	if not out then
-		error("KstyleUI_GroupFrames: unknown frame kind " .. tostring(kind), 2)
-	end
-	for name in pairs(Settings.defaults[kind]) do
-		out[name] = Settings.Get(kind .. "." .. name)
-	end
-	return out
-end
-
-function Settings.Section(section)
-	local out = {}
-	for name in pairs(Settings.defaults[section]) do
-		out[name] = Settings.Get(section .. "." .. name)
-	end
-	return out
 end
 
 local current = {}

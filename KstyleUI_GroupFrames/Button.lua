@@ -31,9 +31,7 @@ local function OnShow(button)
 	Style.LiveRulesMayChange()
 end
 
-local issecretvalue = issecretvalue or function()
-	return false
-end
+local issecretvalue = ns.Unit.IsSecret
 
 local function ClickSpellsBound()
 	local api = C_ClickBindings
