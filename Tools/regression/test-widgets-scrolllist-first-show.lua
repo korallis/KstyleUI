@@ -40,8 +40,45 @@ local function ClosedPage(env, K)
 	return page
 end
 
+local function SharedMedia(textures)
+	return function(env)
+		local names, paths = {}, {}
+		for i = 1, textures do
+			names[i] = "Bar " .. i
+			paths[names[i]] = "Interface\\AddOns\\Media\\Bar" .. i .. ".tga"
+		end
+		local lsm = {
+			Register = function() end,
+			List = function(_, kind)
+				return kind == "statusbar" and names or {}
+			end,
+			Fetch = function(_, _, name)
+				return paths[name]
+			end,
+		}
+		env.LibStub = function()
+			return lsm
+		end
+	end
+end
+
+local function Steps(env, K, list, menu, what)
+	local up, top = { "a wheel step up", function() list:Scroll(1) end }, { "a jump to the top", function() list:ScrollTo(0, true) end }
+	local down, bottom = { "a wheel step down", function() list:Scroll(-1) end }, { "a jump to the end", function() list:ScrollTo(list:GetMaxOffset(), true) end }
+	local steps = list:GetOffset() > 0 and { up, top, down, bottom } or { down, bottom, up, top }
+	for _, step in ipairs(steps) do
+		local before = list:GetOffset()
+		step[2]()
+		W.Settle(env)
+		local where = what .. " after " .. step[1]
+		assert(list:GetOffset() ~= before, where .. ": the open menu scrolls")
+		ThumbPlaced(K, list, list:GetHeight(), where)
+		Drawn(env, K, menu, where)
+	end
+end
+
 do
-	local env, K = W.New()
+	local env, K = W.New({ setup = SharedMedia(12) })
 	local fonts = K.Widgets.MediaOptions("font")
 	local picker = K.Widgets.FontPicker(K.Scale.Root(), { value = fonts[#fonts].value })
 	picker:SetPoint("CENTER")
@@ -52,10 +89,7 @@ do
 	assert(list:GetMaxOffset() > 0 and list:GetOffset() == list:GetMaxOffset(), "the faces overflow the menu, which opens on the last one")
 	ThumbPlaced(K, list, list:GetHeight(), "the font picker's first open")
 	Drawn(env, K, menu, "the font picker's first open")
-	list:Scroll(1)
-	W.Settle(env)
-	assert(list:GetOffset() < list:GetMaxOffset(), "a wheel step up scrolls the open menu")
-	ThumbPlaced(K, list, list:GetHeight(), "a wheel step in the open menu")
+	Steps(env, K, list, menu, "the font picker")
 	for _, reopen in ipairs({
 		{ "a plain reopen", function() end },
 		{ "a reopen after every widget restyled while closed", function() K.Widgets.RestyleAll() end },
@@ -72,8 +106,10 @@ do
 	textures:SetPoint("CENTER")
 	W.Click(textures)
 	env.RunTimers()
+	assert(list:GetMaxOffset() > 0, "the textures overflow the menu")
 	assert(list.rows[1].sample:IsVisible(), "the texture picker's rows show their samples")
 	Drawn(env, K, menu, "the texture picker's first open")
+	Steps(env, K, list, menu, "the texture picker")
 	textures:Close()
 end
 

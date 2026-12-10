@@ -351,6 +351,9 @@ function List:Refresh(force)
 					row:SetHeight(ItemHeight(self, index))
 				end
 				ns.Call(update, row, item, index, self)
+				if row:IsVisible() then
+					RedrawRow(row)
+				end
 			end
 			row:Show()
 		else
