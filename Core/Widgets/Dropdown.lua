@@ -194,6 +194,7 @@ local function MenuRow(list)
 	row.Paint = MenuRowPaint
 	row.onClick = MenuRowClick
 	Widgets.HookPointer(row)
+	row:HookScript("OnShow", Widgets.Reanchor)
 	return row
 end
 

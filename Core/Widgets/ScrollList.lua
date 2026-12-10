@@ -119,6 +119,7 @@ function Bar.New(owner)
 	owner.thumb:SetColorTexture(Tokens.Color("white"))
 	bar:SetScript("OnMouseDown", ThumbGrab)
 	bar:SetScript("OnMouseUp", StopDrag)
+	bar:SetScript("OnShow", Widgets.Reanchor)
 	bar:SetScript("OnHide", StopDrag)
 	bar:SetScript("OnEnter", function()
 		Widgets.Hover(owner, true)
@@ -255,6 +256,7 @@ local function DefaultRow(list)
 	row.Paint = RowPaint
 	row.onClick = RowClick
 	Widgets.HookPointer(row)
+	row:HookScript("OnShow", Widgets.Reanchor)
 	RowPaint(row)
 	return row
 end

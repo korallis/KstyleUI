@@ -386,7 +386,7 @@ Options: `text`, `placeholder`, `width` (default 200), `height` (default `rowHei
 
 Options: `width`, `height`, `rowHeight` (default `rowHeight`, 24), `createRow(list) -> row`, `updateRow(row, item, index, list)`, `onClick(item, index, list)` for the default rows, `stagger` (`false` turns off the row fade), `name`.
 
-The default row is a button with a `body` label that shows `item.label`, or the item itself when it is a string, and lights under the mouse. A custom row is any frame. `updateRow` runs only when a row moves to another item, or on `Refresh(true)`.
+The default row is a button with a `body` label that shows `item.label`, or the item itself when it is a string, and lights under the mouse. It anchors its light again each time it shows (`Reanchor` from its `OnShow`), as a list is often filled while its page is closed. A custom row is any frame. `updateRow` runs only when a row moves to another item, or on `Refresh(true)`.
 
 | Method | Behaviour |
 | --- | --- |
@@ -400,7 +400,7 @@ Rows sit at whole-pixel offsets in a view that clips them. A 3-unit scroll bar s
 
 Fields: `view`, `rows` (each with `index` and `list`), `bar`, `track`, `thumb`, `items`.
 
-`Widgets.SlimBar` is that scroll bar, one owner for the list and `TextArea`. `New(owner)` makes `owner.bar` (its `owner` field points back), `owner.track` and `owner.thumb` with the drag and hover scripts. `Place(owner, inset, top, bottom)` sets the 3-unit bar 2 units plus `inset` in from the owner's right edge, with `top` and `bottom` as its vertical offsets, and `Space(owner)` is the 7 units the owner leaves it. `Paint(owner, view, range, content)` shows the bar while `range` and `view` are both above 0 and sizes and places the thumb. `ScrollTo` and `GetOffset` are the methods both widgets share, and `Plain(v, fallback)` gives `fallback` for a secret, a NaN or a value that is not a number, so the drag never compares a secret.
+`Widgets.SlimBar` is that scroll bar, one owner for the list and `TextArea`. `New(owner)` makes `owner.bar` (its `owner` field points back), `owner.track` and `owner.thumb` with the drag and hover scripts. `Place(owner, inset, top, bottom)` sets the 3-unit bar 2 units plus `inset` in from the owner's right edge, with `top` and `bottom` as its vertical offsets, and `Space(owner)` is the 7 units the owner leaves it. `Paint(owner, view, range, content)` shows the bar while `range` and `view` are both above 0 and sizes and places the thumb. It often runs while the owner is hidden: the dropdown lays its menu out before showing it, and a page fills its list or text area while closed. In game a texture anchored while hidden is not drawn when it shows, so the bar anchors its track and thumb again each time it shows (`Reanchor` from its `OnShow`). `Tools/regression/test-widgets-scrolllist-first-show.lua` opens the font and texture pickers and shows a list and a text area filled on a closed page. `ScrollTo` and `GetOffset` are the methods both widgets share, and `Plain(v, fallback)` gives `fallback` for a secret, a NaN or a value that is not a number, so the drag never compares a secret.
 
 ## TextArea
 
@@ -438,7 +438,7 @@ A click opens the one shared menu, `DropdownMenu()`, below the box at the box's 
 
 - A `ScrollList` of 24-unit rows, up to `maxRows`, scrolled to show the chosen option.
 - The chosen row has a one-border `accent` bar on its left and an `accent` wash at 12%. Other rows wash white at 5% under the mouse.
-- The menu shows and hides at once, with no fade.
+- The menu shows and hides at once, with no fade. It is laid out while hidden, so each menu row anchors its wash, chosen bar and texture sample again each time it shows (`Reanchor` from its `OnShow`).
 - A row click chooses that option and closes the menu. A click anywhere else (on `menu.catcher`, a full-screen button under the menu) and Escape close it too, as does hiding the dropdown.
 - While open, the box's hairline is `accent` and its chevron points up.
 
