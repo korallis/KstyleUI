@@ -134,11 +134,16 @@ local function Art(object)
 	return stored and " " .. tostring(stored[1]) or ""
 end
 
+-- Layout places no frame of a module that is off, so such an element counts only what it would draw: its shown regions,
+-- never its bare frames, which draw nothing.
 function Birg.Drawn(env, K)
-	local owners, out = {}, {}
+	local owners, off, out = {}, {}, {}
 	for _, element in ipairs(K.Layout.Elements()) do
 		local el = K.Layout.Element(element.key)
-		if el and el.frame then owners[el.frame] = element.key end
+		if el and el.frame then
+			owners[el.frame] = element.key
+			off[element.key] = el.module and K.Modules.IsRegistered(el.module) and not K.Modules.IsRunning(el.module)
+		end
 	end
 	local S = Scene()
 	local solver = S.RectSolver(env)
@@ -155,7 +160,7 @@ function Birg.Drawn(env, K)
 			while up and not owners[up] do up = up._parent end
 			local key = up and owners[up]
 			if key then
-				Add(key, frame)
+				if not off[key] then Add(key, frame) end
 				for _, region in ipairs(frame._regions) do
 					if region:IsVisible() then Add(key, region) end
 				end
