@@ -187,7 +187,7 @@ local function Pin(region)
 	return p[1] .. " " .. Number(p[4]) .. " " .. Number(p[5])
 end
 
-local stayedOn, scaled, modules = {}, nil, nil
+local stayedOn, scaled, modules = {}
 do
 	local env, K, reskins = M.Boot()
 	Prepare(env)
