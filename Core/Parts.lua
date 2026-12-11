@@ -4,38 +4,49 @@ local _, ns = ...
 local Parts = {}
 ns.Parts = Parts
 
+local function Run(part, hook, ...)
+	if type(hook) == "function" then
+		return ns.Call(hook, part, ...)
+	end
+	local fn = part[hook]
+	if not fn then
+		return true
+	end
+	return ns.Call(fn, ...)
+end
+
 function Parts.New(list, start, stop)
-	local started = {}
+	local started, failed = {}, {}
 	local run = {}
 
 	function run.Start(...)
 		for _, part in ipairs(list) do
-			local fn = part[start]
-			if not fn or ns.Call(fn, ...) then
+			if Run(part, start, ...) then
+				failed[part] = nil
 				started[#started + 1] = part
-			elseif part[stop] then
-				ns.Call(part[stop])
+			else
+				failed[part] = true
+				Run(part, stop)
 			end
 		end
 	end
 
 	function run.Each(hook, ...)
 		for _, part in ipairs(started) do
-			local fn = part[hook]
-			if fn then
-				ns.Call(fn, ...)
-			end
+			Run(part, hook, ...)
 		end
 	end
 
 	function run.Stop()
 		for i = #started, 1, -1 do
-			local fn = started[i][stop]
+			local part = started[i]
 			started[i] = nil
-			if fn then
-				ns.Call(fn)
-			end
+			Run(part, stop)
 		end
+	end
+
+	function run.Failed(part)
+		return failed[part] == true
 	end
 
 	return run

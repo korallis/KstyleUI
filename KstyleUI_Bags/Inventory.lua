@@ -197,7 +197,7 @@ function Inventory.Build()
 	if Inventory.window then
 		return Inventory.window
 	end
-	Inventory.window = ns.Window.New({
+	local win = ns.Window.New({
 		key = Inventory.KEY,
 		label = L["Bag window"],
 		title = L["Bags"],
@@ -216,7 +216,6 @@ function Inventory.Build()
 		onClosed = Closed,
 		refresh = Refreshed,
 	})
-	local win = Inventory.window
 	win.junkButton = win:AddButton(Widgets.Button(win.panel, {
 		text = L["Sell junk"],
 		onClick = function()
@@ -246,6 +245,8 @@ function Inventory.Build()
 		end,
 	}))
 	win.picker:Hide()
+	win:Place()
+	Inventory.window = win
 	return win
 end
 
@@ -260,7 +261,7 @@ end
 
 function Inventory.Open()
 	local window = Inventory.window
-	if not window then
+	if not window or not Blizzard.IsActive() then
 		return
 	end
 	open = true
@@ -311,7 +312,7 @@ end
 
 Junk.onChange = function()
 	local window = Inventory.window
-	if not window then
+	if not window or not Blizzard.IsActive() then
 		return
 	end
 	if open then
@@ -414,7 +415,7 @@ local function BusyChanged(kind, on)
 end
 
 for event, kind in pairs(SHOWN) do
-	ns.On(event, function()
+	ns.On(Inventory, event, function()
 		if OURS[kind] and not open and Blizzard.IsActive() and Settings.Get(Settings.AUTO[kind]) ~= "none" and Blizzard.MayOpen() then
 			Inventory.Open()
 			owner = kind
@@ -423,7 +424,7 @@ for event, kind in pairs(SHOWN) do
 	end)
 end
 for event, kind in pairs(CLOSED) do
-	ns.On(event, function()
+	ns.On(Inventory, event, function()
 		if owner == kind then
 			owner = nil
 			if open and Settings.Get(Settings.AUTO[kind]) == "both" then
@@ -434,35 +435,35 @@ for event, kind in pairs(CLOSED) do
 	end)
 end
 
-ns.On("BAG_UPDATE_DELAYED", Refresh)
-ns.On("BAG_NEW_ITEMS_UPDATED", Refresh)
-ns.On("BAG_CONTAINER_UPDATE", Prepare)
-ns.On("GET_ITEM_INFO_RECEIVED", InfoArrived)
-ns.On("PLAYER_MONEY", function()
+ns.On(Inventory, "BAG_UPDATE_DELAYED", Refresh)
+ns.On(Inventory, "BAG_NEW_ITEMS_UPDATED", Refresh)
+ns.On(Inventory, "BAG_CONTAINER_UPDATE", Prepare)
+ns.On(Inventory, "GET_ITEM_INFO_RECEIVED", InfoArrived)
+ns.On(Inventory, "PLAYER_MONEY", function()
 	local window = Inventory.window
 	if window then
 		window:UpdateMoney()
 	end
 end)
-ns.On("ITEM_LOCK_CHANGED", function(_, bag, slot)
+ns.On(Inventory, "ITEM_LOCK_CHANGED", function(_, bag, slot)
 	local window = Inventory.window
 	if window and open and bag and slot then
 		window:UpdateLock(bag, slot)
 	end
 end)
-ns.On("BAG_UPDATE_COOLDOWN", function()
+ns.On(Inventory, "BAG_UPDATE_COOLDOWN", function()
 	local window = Inventory.window
 	if window and open then
 		window:UpdateCooldowns()
 	end
 end)
-ns.On("CURRENCY_DISPLAY_UPDATE", function()
+ns.On(Inventory, "CURRENCY_DISPLAY_UPDATE", function()
 	local window = Inventory.window
 	if window and open then
 		window:UpdateCurrencies()
 	end
 end)
-ns.On("EQUIPMENT_SETS_CHANGED", function()
+ns.On(Inventory, "EQUIPMENT_SETS_CHANGED", function()
 	Data.SetsChanged()
 	if Settings.Get("setNames") or Settings.Get("splitSets") then
 		Refresh()
@@ -490,8 +491,10 @@ local function WatchCharacter()
 end
 
 function Inventory.Enable()
+	Blizzard.Start()
 	WatchCharacter()
 	local window = Inventory.Build()
+	window:SetLive(true)
 	if not InCombatLockdown() then
 		window:Prepare()
 	end
@@ -509,7 +512,9 @@ function Inventory.Disable()
 	local window = Inventory.window
 	if window then
 		window:Hide()
+		window:SetLive(false)
 	end
+	Blizzard.Stop()
 end
 
 function Inventory.SettingsChanged(key)

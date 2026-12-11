@@ -137,17 +137,12 @@ end
 
 function Blizzard.Start()
 	if active then
-		return true
-	end
-	if Blizzard.GamepadStyle() then
-		ns.Log("the gamepad interface style is on; Blizzard's bags stay, because its D-pad navigates them")
-		return false
+		return
 	end
 	Install()
 	active = true
 	K.Safe.HideBlizzard(ContainerFrameCombinedBags)
 	K.Safe.HideBlizzard(ContainerFrameContainer)
-	return true
 end
 
 function Blizzard.Stop()

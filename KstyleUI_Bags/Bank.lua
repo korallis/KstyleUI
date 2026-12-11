@@ -332,6 +332,7 @@ function Bank.Build()
 	local strip = { frame = CreateFrame("Frame", nil, panel), slots = {}, count = 0 }
 	strip.frame:Hide()
 	win.bankBags = strip
+	win:Place()
 	Bank.window = win
 	return win
 end
@@ -438,55 +439,39 @@ local function InfoArrived()
 	end
 end
 
-local BANKERS = { "Banker", "CharacterBanker", "AccountBanker" }
-
-local function IsBanker(kind)
-	kind = Data.Plain(kind, "number")
-	local types = Enum and Enum.PlayerInteractionType
-	if not kind or not types then
-		return false
-	end
-	for _, name in ipairs(BANKERS) do
-		if types[name] == kind then
-			return true
-		end
-	end
-	return false
-end
-
-ns.On("BANKFRAME_OPENED", Opened)
-ns.On("BANKFRAME_CLOSED", GameClosed)
-ns.On("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, kind)
-	if IsBanker(kind) and not atBank then
+ns.On(Bank, "BANKFRAME_OPENED", Opened)
+ns.On(Bank, "BANKFRAME_CLOSED", GameClosed)
+ns.On(Bank, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, kind)
+	if Data.IsBanker(kind) and not atBank then
 		ns.Log("the bank opened without BANKFRAME_OPENED; following PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
 		Opened()
 	end
 end)
-ns.On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, kind)
-	if IsBanker(kind) and atBank then
+ns.On(Bank, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, kind)
+	if Data.IsBanker(kind) and atBank then
 		GameClosed()
 	end
 end)
-ns.On("BAG_UPDATE_DELAYED", Refresh)
-ns.On("BAG_CONTAINER_UPDATE", Refresh)
-ns.On("BANK_TABS_CHANGED", Refresh)
-ns.On("EQUIPMENT_SETS_CHANGED", Refresh)
-ns.On("PLAYERBANKSLOTS_CHANGED", Refresh)
-ns.On("PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", Refresh)
-ns.On("GET_ITEM_INFO_RECEIVED", InfoArrived)
-ns.On("BAG_UPDATE_COOLDOWN", function()
+ns.On(Bank, "BAG_UPDATE_DELAYED", Refresh)
+ns.On(Bank, "BAG_CONTAINER_UPDATE", Refresh)
+ns.On(Bank, "BANK_TABS_CHANGED", Refresh)
+ns.On(Bank, "EQUIPMENT_SETS_CHANGED", Refresh)
+ns.On(Bank, "PLAYERBANKSLOTS_CHANGED", Refresh)
+ns.On(Bank, "PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", Refresh)
+ns.On(Bank, "GET_ITEM_INFO_RECEIVED", InfoArrived)
+ns.On(Bank, "BAG_UPDATE_COOLDOWN", function()
 	local window = Bank.window
 	if window and open then
 		window:UpdateCooldowns()
 	end
 end)
-ns.On("PLAYER_MONEY", function()
+ns.On(Bank, "PLAYER_MONEY", function()
 	local window = Bank.window
 	if window then
 		window:UpdateMoney()
 	end
 end)
-ns.On("ITEM_LOCK_CHANGED", function(_, bag, slot)
+ns.On(Bank, "ITEM_LOCK_CHANGED", function(_, bag, slot)
 	local window = Bank.window
 	if window and open and bag and slot then
 		window:UpdateLock(bag, slot)
@@ -532,7 +517,9 @@ function Bank.Enable()
 		ns.Log("Replace bank is off; Blizzard's bank stays")
 		return
 	end
-	Bank.Build():Layout(true)
+	local window = Bank.Build()
+	window:SetLive(true)
+	window:Layout(true)
 	if BlizzardBankShown() then
 		AfterVisit("hide")
 		ns.Log("Blizzard's bank is open; KstyleUI's bank takes over after this visit")
@@ -551,6 +538,7 @@ function Bank.Disable()
 	openedBags = false
 	if window then
 		window:Hide()
+		window:SetLive(false)
 	end
 	atBank = false
 	if not replaced then

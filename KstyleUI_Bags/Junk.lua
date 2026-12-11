@@ -158,7 +158,7 @@ local function NewVisit(shown)
 	selling = false
 end
 
-ns.On("MERCHANT_SHOW", function()
+ns.On(Junk, "MERCHANT_SHOW", function()
 	NewVisit(true)
 	if Settings.Get("autoSellJunk") then
 		Junk.Sell()
@@ -168,7 +168,7 @@ ns.On("MERCHANT_SHOW", function()
 	end
 end)
 
-ns.On("MERCHANT_CLOSED", function()
+ns.On(Junk, "MERCHANT_CLOSED", function()
 	NewVisit(false)
 	if Junk.onChange then
 		Junk.onChange()
