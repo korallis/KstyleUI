@@ -3,7 +3,10 @@
 -- work queued just before the stop make no call on that module's frames, nor does Action Bars' crown on the unit frames'
 -- class resource row. Each module turned on again shows its frames at the alpha, size and place they have when it stays on
 -- through the same changes: its root frames for every module, every frame for QoL and Meters. Shown state is compared
--- only there, as the suite's unit watch never shows a restarted unit button. The client's own secure state drivers,
+-- only there, as the suite's unit watch never shows a restarted unit button. Single-module passes then show each catch-up
+-- on start that another module's start would hide: the restyle an element's scale change queues just before Group Frames
+-- stops, the player frame's idle opacity and portrait sheen, Action Bars' slab after the clean screen wakes while it is
+-- off, and a region the kit pins to a frame that resizes while its module is off. The client's own secure state drivers,
 -- which keep Action Bars' hidden bars hidden, are left out.
 local M = dofile("Tools/regression/module_off_lib.lua")
 
@@ -11,6 +14,7 @@ local ALPHA = { "DataBars", "Minimap", "UnitFrames", "ActionBars" }
 local QUEUED = { "DataBars", "Meters", "UnitFrames" }
 local IDLE = { "databars.xp", "minimap.main", "unitframes.player" }
 local WHOLE = { QoL = true, Meters = true }
+local SCALED = "groupframes.party"
 local SETTLED, RESTING = 4000, 2000
 
 local function Settle(env)
@@ -91,6 +95,13 @@ local CHANGES = {
 	end },
 }
 
+local function Change(name)
+	for _, change in ipairs(CHANGES) do
+		if change[1] == name then return change[2] end
+	end
+	error("no change named " .. name)
+end
+
 local function Number(v)
 	return type(v) == "number" and string.format("%.4f", v) or tostring(v)
 end
@@ -146,11 +157,38 @@ local function WritesOn(env, K, module, reskins)
 	return M.Writes((M.Tree(M.Roots(env, K, module, reskins))))
 end
 
-local stayedOn, modules = {}, nil
+local function Rest(env, K)
+	env.UnitPower = function() return SETTLED end
+	env.FireEvent("UNIT_HEALTH", "player")
+	Settle(env)
+	assert(K.Layout.Rest.Quiet(), "the clean screen rests")
+end
+
+local function Pinned(env, K, module)
+	local holder = K.Widgets.ModuleRoot(env.CreateFrame("Frame", nil, K.Scale.Root()), module)
+	holder:SetPoint("CENTER")
+	holder:SetSize(100, 50)
+	local mark = holder:CreateTexture()
+	mark:SetSize(3, 3)
+	K.Widgets.Point(mark, "CENTER", holder, "CENTER")
+	return holder, mark
+end
+
+local function Pin(region)
+	local p = region._points[1]
+	return p[1] .. " " .. Number(p[4]) .. " " .. Number(p[5])
+end
+
+local stayedOn, scaled, modules = {}, nil, nil
 do
 	local env, K, reskins = M.Boot()
 	Prepare(env)
 	modules = M.Running(K)
+	assert(K.Layout.Set(SCALED, "scale", 1.37))
+	M.Watch(env, function() Settle(env) end)
+	assert(WritesOn(env, K, "GroupFrames", reskins) > 0, "with Group Frames on, the restyle an element's scale change queues reaches its frames, so counting none after a stop means something")
+	M.Forget(env)
+	scaled = M.Look(M.Elements(K, { SCALED }))
 	Queue(env, K)
 	M.Watch(env, function() Settle(env) end)
 	for _, module in ipairs(QUEUED) do
@@ -203,6 +241,16 @@ end
 do
 	local env, K, reskins = M.Boot()
 	Prepare(env)
+	assert(K.Layout.Set(SCALED, "scale", 1.37))
+	assert(K.Modules.Disable("GroupFrames"))
+	M.Forget(env)
+	M.Watch(env, function() Settle(env) end)
+	local made, by = WritesOn(env, K, "GroupFrames", reskins)
+	assert(made == 0, "the restyle an element's scale change queues just before Group Frames stops makes no call on its frames: " .. by)
+	M.Forget(env)
+	M.Cycle(env, K, "GroupFrames", true)
+	Same("GroupFrames", scaled, M.Look(M.Elements(K, { SCALED })), "after a scale change queued just before its stop draws its party frames at that scale")
+
 	Queue(env, K)
 	OffThrough(env, K, reskins, modules, CHANGES)
 	for _, module in ipairs(modules) do
@@ -218,18 +266,62 @@ do
 	assert(sheens > 0, "the unit frames' portrait sheen runs, so finding it again after a restart means something")
 	M.Cycle(env, K, "UnitFrames", false)
 	M.Forget(env)
-	M.Watch(env, function() CHANGES[1][2](env, K) end)
-	local made, by = WritesOn(env, K, "UnitFrames", reskins)
-	assert(made == 0, "with Unit Frames off and Action Bars on, a HUD style change makes no call on its frames: " .. by)
+	M.Watch(env, function()
+		Change("a HUD style change")(env, K)
+		assert(K.Layout.Set("unitframes.player", "alphaIdle", 0.8))
+		Settle(env)
+		Change("the Motion setting")(env, K)
+		Change("the Medallions motion setting")(env, K)
+	end)
+	made, by = WritesOn(env, K, "UnitFrames", reskins)
+	assert(made == 0, "with Unit Frames off under Medallions and Action Bars on, a HUD style change, an idle opacity and the motion settings make no call on its frames: " .. by)
 	M.Forget(env)
 	M.Cycle(env, K, "UnitFrames", true)
 	Same("UnitFrames", before, Place(K, row, true), "after two HUD style changes shows its class resource row as before")
+	local alpha = Number(K.Layout.Element("unitframes.player").frame:GetAlpha())
+	assert(alpha == Number(0.8), "Unit Frames turned on again shows the player frame at once at the idle opacity set while it was off, not " .. alpha)
 	assert(Sheens(env, K, reskins) == sheens, "Unit Frames turned on again runs its portrait sheen as before")
 	K.Options.Write("Appearance", "motion", "off")
 	assert(Sheens(env, K, reskins) == 0, "Unit Frames turned on again stops its portrait sheen when Motion turns off")
 	K.Options.Write("Appearance", "motion", "full")
 	assert(Sheens(env, K, reskins) == sheens, "Unit Frames turned on again runs its portrait sheen when Motion turns back on")
-	M.Settled(env, K, "a HUD style change with Unit Frames off")
+
+	K.Options.Write("Appearance", "motion", "off")
+	Rest(env, K)
+	local resting, followers = Number(K.Layout.Rest.Level("actionbars.bar1")), {}
+	for _, at in ipairs(M.Made(env, { "KstyleUI_ActionBars/Slab.lua" })) do
+		if Number(at.frame:GetAlpha()) == resting then followers[#followers + 1] = at.frame end
+	end
+	assert(resting ~= Number(1) and #followers > 0, "with Motion off the clean screen rests Action Bars' slab at once, so finding it caught up means something")
+	M.Cycle(env, K, "ActionBars", false)
+	env.SetTarget(true)
+	Settle(env)
+	assert(not K.Layout.Rest.Quiet(), "a target wakes the clean screen")
+	M.Cycle(env, K, "ActionBars", true)
+	local bar = Number(K.Layout.Element("actionbars.bar1").frame:GetAlpha())
+	for _, frame in ipairs(followers) do
+		assert(Number(frame:GetAlpha()) == bar, "Action Bars turned on after the clean screen woke shows its slab at bar 1's opacity, " .. bar .. ", not " .. Number(frame:GetAlpha()))
+	end
+	env.SetTarget(false)
+	K.Options.Write("Appearance", "motion", "full")
+	Settle(env)
+
+	local stays, stayed = Pinned(env, K, "Minimap")
+	local stops, stopped = Pinned(env, K, "QoL")
+	local placed = Pin(stayed)
+	M.Cycle(env, K, "QoL", false)
+	M.Forget(env)
+	M.Watch(env, function()
+		stays:SetSize(100.37, 50.37)
+		stops:SetSize(100.37, 50.37)
+	end)
+	assert(Pin(stayed) ~= placed, "a size change moves a region the kit pins to a frame's centre onto the pixel grid, so following it later means something")
+	made, by = M.Writes({ stopped })
+	assert(made == 0, "with QoL off, its frame's size change makes no call on a region the kit pins to it: " .. by)
+	M.Forget(env)
+	M.Cycle(env, K, "QoL", true)
+	assert(Pin(stopped) == Pin(stayed), "QoL turned on again places a region the kit pins to its frame as one that stayed on: " .. Pin(stopped) .. ", not " .. Pin(stayed))
+	M.Settled(env, K, "the single-module passes")
 end
 
 print("ok: a module that is off takes no alpha, motion, follow or queued work, and comes back at the alpha and place it would have")

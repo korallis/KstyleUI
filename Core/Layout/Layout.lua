@@ -1072,14 +1072,9 @@ local function ApplyVisibility(el)
 end
 
 local function ApplyAlpha(el, instant, duration)
-	if el.parked then
+	if el.parked or ModuleOff(el) then
 		return
 	end
-	if ModuleOff(el) then
-		el.alphaMissed = true
-		return
-	end
-	instant, el.alphaMissed = instant or el.alphaMissed, nil
 	local s = el.settings
 	local alpha = Watch.Alpha(el)
 	local calm, rest = Layout.Calm, Layout.Rest
