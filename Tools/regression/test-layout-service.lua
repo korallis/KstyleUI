@@ -649,6 +649,88 @@ do
 	assert(panel:GetScale() == 1.25 and panel:GetWidth() == 400, "and a later restyle keeps both")
 end
 
+-- A theme change restyles a widget that is not live without placing it, and Layout places it again as it comes back -----
+
+local function AnchorAndScaleCalls(frame)
+	return #W.Calls(frame, "ClearAllPoints") + #W.Calls(frame, "SetPoint") + #W.Calls(frame, "SetScale")
+end
+
+local function Geometry(frame)
+	local anchor, relative, point, x, y = Point(frame)
+	return string.format("%s %s %s %.6f %.6f %.6f %.6f %.6f", anchor, tostring(relative), point, x, y, frame:GetWidth(), frame:GetHeight(), frame:GetScale())
+end
+
+local RESTYLED_WIDTH, LAYOUT_WIDTH, LAYOUT_SCALE = 220, 400, 1.25
+
+local function OwnedPanel(K, key, module)
+	local panel = K.Widgets.Panel(K.Scale.Root(), {
+		width = RESTYLED_WIDTH, height = 100,
+		layout = { key = key, position = { anchor = "TOPLEFT", x = 40, y = -60 }, options = { label = key, module = module, resizable = true, scalable = true, maxWidth = 600 } },
+	})
+	assert(K.Layout.Set(key, "width", LAYOUT_WIDTH) and K.Layout.Set(key, "scale", LAYOUT_SCALE))
+	K._env.RunTimers()
+	return panel
+end
+
+do
+	local env, K = New({ boot = false })
+	K.Modules.Register(CoreEnv.Module("UnitFrames"))
+	CoreEnv.Boot(env)
+	assert(K.Modules.Enable("UnitFrames"))
+	local panel = OwnedPanel(K, "Test.Owned", "UnitFrames")
+	local placed = Geometry(panel)
+	local before = AnchorAndScaleCalls(panel)
+	K.Callbacks.Fire("ThemeChanged")
+	assert(AnchorAndScaleCalls(panel) > before, "with its module running, a theme change places the element again")
+	assert(Geometry(panel) == placed, "and it keeps the size, scale and place Layout gives it")
+	assert(K.Modules.Disable("UnitFrames"))
+	before = AnchorAndScaleCalls(panel)
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(AnchorAndScaleCalls(panel) == before, "a theme change places no element of a module that is off")
+	assert(panel:GetWidth() == RESTYLED_WIDTH, "nor sizes it after its own restyle")
+	assert(K.Layout.SetLive("Test.Owned", false) and K.Layout.SetLive("Test.Owned", true))
+	assert(AnchorAndScaleCalls(panel) == before, "nor does switching it off and on while its module is off")
+	assert(K.Modules.Enable("UnitFrames"))
+	assert(Geometry(panel) == placed, "the element comes back with the size, scale and place Layout gives it: " .. Geometry(panel))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K = New()
+	local Layout = K.Layout
+	local panel = OwnedPanel(K, "Test.Shelved")
+	local placed = Geometry(panel)
+	assert(Layout.SetLive("Test.Shelved", false))
+	local before = AnchorAndScaleCalls(panel)
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(AnchorAndScaleCalls(panel) == before and panel:GetWidth() == RESTYLED_WIDTH, "a theme change places no element its module took off screen")
+	assert(Layout.SetLive("Test.Shelved", true))
+	assert(Geometry(panel) == placed, "the element comes back with the size, scale and place Layout gives it: " .. Geometry(panel))
+	before = AnchorAndScaleCalls(panel)
+	assert(Layout.SetLive("Test.Shelved", false) and Layout.SetLive("Test.Shelved", true))
+	assert(AnchorAndScaleCalls(panel) == before, "an element that missed no theme change comes back without being placed again")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K = New()
+	local Layout = K.Layout
+	local panel = Protect(env, OwnedPanel(K, "Test.Guarded"))
+	local placed = Geometry(panel)
+	assert(Layout.SetLive("Test.Guarded", false))
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	env.SetCombat(true)
+	assert(Layout.SetLive("Test.Guarded", true))
+	assert(#env._blocked == 0, "a protected element that comes back in combat is not moved in combat: " .. table.concat(env._blocked, ", "))
+	assert(panel:GetWidth() == RESTYLED_WIDTH, "it waits for combat to end")
+	env.SetCombat(false)
+	assert(Geometry(panel) == placed, "and takes the size, scale and place Layout gives it as combat ends: " .. Geometry(panel))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 -- A new scale restyles only the widgets inside the scaled element, not every widget in the UI -----------------------------
 
 do

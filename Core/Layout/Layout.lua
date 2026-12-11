@@ -900,6 +900,7 @@ end
 
 local function PlaceGeometry(el, quiet)
 	local frame, s = el.frame, el.settings
+	el.placeOwed = nil
 	if el.docked then
 		ApplyStrata(el)
 		return
@@ -1425,8 +1426,12 @@ function Layout.Register(frame, key, defaultPosition, opts)
 			frame.Restyle = function(self, ...)
 				restyle(self, ...)
 				local owner = byFrame[self]
-				if owner and (owner.opts.resizable or owner.opts.scalable) and MayMove(self) then
-					ApplyGeometry(owner)
+				if owner and (owner.opts.resizable or owner.opts.scalable) then
+					if not IsLive(owner) then
+						owner.placeOwed = true
+					elseif MayMove(self) then
+						ApplyGeometry(owner)
+					end
 				end
 			end
 		end
@@ -1562,7 +1567,21 @@ function Layout.Live(key)
 	return el ~= nil and IsLive(el)
 end
 
+local function PlaceOwed(el)
+	if not el.placeOwed or not IsLive(el) then
+		return
+	end
+	if MayMove(el.frame) then
+		ApplyGeometry(el)
+	else
+		Queue(el)
+	end
+end
+
 local function FollowLive(el)
+	if el.placeOwed then
+		ns.Callbacks.Settle(el, PlaceOwed, "layout")
+	end
 	Applied(el)
 	RefreshLinks(el.key)
 	Watch.Update()

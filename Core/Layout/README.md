@@ -133,6 +133,8 @@ Layout owns the registered frame's anchor, and its size, scale, strata, visibili
 
 A module that fades or shows and hides its own frame, such as a cast bar, a unit frame with `RegisterUnitWatch` or a range fade with `SetAlphaFromBoolean`, registers a holder frame and fades or toggles a child, so Layout and the module never fight over one frame.
 
+A registered frame with a `Restyle` method, such as a kit panel, restyles itself on a theme or scale change and may reset its own size. For a `resizable` or `scalable` element, Layout then places the frame again with its own size, scale and place, but only while the element is live (`Live(key)`). A theme change makes no geometry call on an element whose module is off or that its module took off screen with `SetLive`. Layout remembers that it owes the element a place. Its module starting places it again, and `SetLive(true)` places it once the change settles, after the module's own start has placed it, so it is placed once. A protected element that comes back in combat waits for combat to end. `test-layout-service.lua` and `test-layout-theme-module-off.lua` cover it.
+
 ## Element settings
 
 Every element has these settings, saved per profile in `KstyleUIDB.layouts[profile][key]`. Only the fields that differ from the defaults are saved, with one exception: a place is saved whole. Once any of `anchor`, `x` and `y` differs from the default, all three are saved, so a layout class (`Scale.Aspect()`, whose places can differ) never moves an element the player placed; when all three are back at the default, none is saved and the element follows its class again. Store migration 30 made older partial places whole against the defaults they were saved against.
