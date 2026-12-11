@@ -138,6 +138,47 @@ do
 	page:Show()
 	TabsDrawn(env, K, page, strip, "a first show in combat")
 	env.SetCombat(false)
+
+	env, K = W.New()
+	page = ClosedPage(env, K)
+	strip = K.Widgets.Tabs(page, {})
+	strip:SetPoint("TOPLEFT", page, "TOPLEFT", 10, -10)
+	page:Show()
+	assert(not strip.underline:IsShown() and not strip.underGlow:IsShown(), "a strip with no tabs shows no underline")
+	strip:SetTabs(TABS, "warband")
+	TabsDrawn(env, K, page, strip, "shown with no tabs, then given its tabs")
+end
+
+do
+	local env, K = W.New()
+	local page = env.CreateFrame("Frame", nil, K.Scale.Root(), "SecureHandlerStateTemplate")
+	page:SetSize(400, 300)
+	page:SetPoint("CENTER")
+	env.RegisterStateDriver(page, "visibility", "[combat] show; hide")
+	local dropdown = K.Widgets.Dropdown(page, { options = OPTIONS, value = "valerin" })
+	dropdown:SetPoint("TOPLEFT", page, "TOPLEFT", 10, -10)
+	local strip = K.Widgets.Tabs(page, { tabs = TABS, value = "bank" })
+	strip:SetPoint("TOPLEFT", page, "TOPLEFT", 10, -50)
+	for _, host in ipairs({ dropdown, strip }) do
+		local secure = env.CreateFrame("Button", nil, host, "SecureActionButtonTemplate")
+		secure:SetSize(12, 12)
+		secure:SetPoint("LEFT", host, "RIGHT")
+	end
+	local control = env.CreateFrame("Frame", nil, page)
+	local mark = control:CreateTexture()
+	W.Lockdown(env, { dropdown, strip, control })
+	env.SetCombat(true)
+	assert(dropdown:IsVisible() and strip:IsVisible(), "a page shown by its state driver in combat shows both widgets")
+	assert(#env._blockedAnchors == 0, "a widget protected by a secure child, first shown in combat: the game blocks "
+		.. #env._blockedAnchors .. " anchoring calls, the first " .. tostring(env._blockedAnchors[1]))
+	mark:SetPoint("CENTER")
+	assert(#env._blockedAnchors == 1, "control: the lockdown model records an anchoring call on a protected frame's texture")
+	env._blockedAnchors[1] = nil
+	env.UnregisterStateDriver(page, "visibility")
+	env.SetCombat(false)
+	env.RunTimers()
+	local textures = { chevron = dropdown.chevron, underline = strip.underline, glow = strip.underGlow }
+	Drawn(env, K, page, textures, "widgets protected by a secure child, first shown in combat and still open when it ends")
 end
 
 print("widgets dropdown tabs first show ok")

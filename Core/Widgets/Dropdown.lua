@@ -297,7 +297,11 @@ function Dropdown:Open()
 end
 
 local function DrawChevron(self)
-	Widgets.ReanchorRegion(self.chevron)
+	if Widgets.MayMove(self) then
+		Widgets.ReanchorRegion(self.chevron)
+	else
+		Widgets.ReanchorWhenMovable(self)
+	end
 end
 
 function Widgets.Dropdown(parent, opts)
