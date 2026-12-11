@@ -1,5 +1,5 @@
 -- test-module-off-alpha-motion.lua: DC-20261211-7, with a module off, Layout's alpha on the re-apply a HUD style or a
--- scale change makes, the motion settings, combat calm, the clean screen, the kit's pixel-grid follow, its combat key pass and
+-- scale change makes, the motion settings, combat calm, the clean screen, Layout Mode, the kit's pixel-grid follow, its combat key pass and
 -- work queued just before the stop make no call on that module's frames, nor does Action Bars' crown on the unit frames'
 -- class resource row. Each module turned on again shows its frames at the alpha, size and place they have when it stays on
 -- through the same changes: its root frames for every module, every frame for QoL and Meters. Shown state is compared
@@ -20,6 +20,7 @@ local IDLE = { "databars.xp", "minimap.main", "unitframes.player" }
 local WHOLE = { QoL = true, Meters = true }
 local SCALED = "groupframes.party"
 local SETTLED, RESTING = 4000, 2000
+local LAYOUT_MODE = "Layout Mode, left by its button and by its overlay hiding"
 
 local function Settle(env)
 	env.RunTimers()
@@ -99,6 +100,15 @@ local CHANGES = {
 	{ "the Medallions motion setting", function(env, K)
 		K.Options.Write("Medallions", "motion", "calm")
 		K.Options.Write("Medallions", "motion", "full")
+		Settle(env)
+	end },
+	{ LAYOUT_MODE, function(env, K)
+		assert(K.Layout.Enter())
+		Settle(env)
+		K.Layout.Exit(true)
+		assert(K.Layout.Enter())
+		K.Layout.Mode.Overlay():Hide()
+		K.Layout.Exit(false)
 		Settle(env)
 	end },
 }
@@ -202,6 +212,9 @@ do
 	for _, module in ipairs(QUEUED) do
 		assert(WritesOn(env, K, module, reskins) > 0, "with " .. module .. " on, the work a HUD style or scale change queues reaches its frames, so counting none after a stop means something")
 	end
+	M.Forget(env)
+	M.Watch(env, function() Change(LAYOUT_MODE)(env, K) end)
+	assert(WritesOn(env, K, "Nameplates", reskins) > 0, "with Nameplates on, Layout Mode shows and hides its sample plate, so counting no call on it while off means something")
 	M.Forget(env)
 	M.Watch(env, function()
 		for _, change in ipairs(CHANGES) do change[2](env, K) end

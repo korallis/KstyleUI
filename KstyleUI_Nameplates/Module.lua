@@ -111,8 +111,8 @@ local function Enable()
 end
 
 local function Disable()
-	Plates.Stop()
 	Preview.Hide()
+	Plates.Stop()
 	CVars.Schedule()
 	Stacking.Schedule()
 end

@@ -145,8 +145,26 @@ local layoutHooked = false
 
 local function ShowSample(shown)
 	local sample = Preview.sample
-	if sample then
-		sample:SetShown(shown and Plates.running and K.Layout.IsActive() == true)
+	if sample and Plates.running then
+		sample:SetShown(shown and K.Layout.IsActive() == true)
+	end
+end
+
+local function HookOverlay()
+	local Mode = K.Layout.Mode
+	local overlay = Mode and Mode.Overlay and Mode.Overlay()
+	if overlay and not Preview.overlayHooked then
+		Preview.overlayHooked = true
+		overlay:HookScript("OnHide", function()
+			ShowSample(false)
+		end)
+	end
+end
+
+local function Reveal()
+	if Plates.running then
+		HookOverlay()
+		ShowSample(true)
 	end
 end
 
@@ -160,17 +178,7 @@ local function HookLayout()
 		return
 	end
 	layoutHooked = true
-	hooksecurefunc(Layout, "Enter", function()
-		ShowSample(true)
-		local Mode = Layout.Mode
-		local overlay = Mode and Mode.Overlay and Mode.Overlay()
-		if overlay and not Preview.overlayHooked then
-			Preview.overlayHooked = true
-			overlay:HookScript("OnHide", function()
-				ShowSample(false)
-			end)
-		end
-	end)
+	hooksecurefunc(Layout, "Enter", Reveal)
 	hooksecurefunc(Layout, "Exit", function()
 		ShowSample(false)
 	end)
@@ -203,7 +211,7 @@ function Preview.Register()
 		})
 	end
 	HookLayout()
-	ShowSample(true)
+	Reveal()
 end
 
 function Preview.Hide()
