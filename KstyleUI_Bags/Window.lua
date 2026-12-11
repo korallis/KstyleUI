@@ -902,6 +902,7 @@ function Window:PlaceStack(groups, content, top, width, room, rowsLimit, capBloc
 	local side = Settings.Get("compactGroups") and not g.list
 	local half = floor((width - gap) / 2)
 	local stackTop, x, bottom = 0, 0, 0
+	self.viewport:Show()
 	for _, group in ipairs(groups) do
 		local need, cap = width, group.cap
 		if side and group.width <= half then
@@ -931,7 +932,6 @@ function Window:PlaceStack(groups, content, top, width, room, rowsLimit, capBloc
 	self.viewport:ClearAllPoints()
 	self.viewport:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
 	self.viewport:SetSize(max(1, width), height)
-	self.viewport:Show()
 	self:PlaceStackOffset()
 	return top + height + gap
 end
