@@ -16,7 +16,7 @@ local THEME = {
 	{ "Appearance", "fontScale", 1.3 },
 	{ "Appearance", "accentSource", "custom" },
 	{ "Widgets", "panelOpacity", 0.5 },
-	{ "Widgets", "shadows", false },
+	{ "Widgets", "shadows", true },
 }
 
 local function Reader(method)

@@ -2358,7 +2358,13 @@ local function RestyleDeferred(_, module)
 			Widgets.StyleText(text)
 		end
 	end
-	Widgets.RestyleUnder(roots)
+	local chosen = WidgetsUnder(roots)
+	for i = 1, #tracked do
+		local widget = tracked[i]
+		if chosen[widget] then
+			ns.Call(widget.Restyle, widget)
+		end
+	end
 end
 
 local styleRevision = 0
