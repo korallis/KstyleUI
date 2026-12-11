@@ -55,21 +55,32 @@ local function describe(r)
 	return string.format("(%.1f, %.1f to %.1f, %.1f)", r.left, r.top, r.right, r.bottom)
 end
 
-local function resize(width, height)
-	local win = ns.Window.Frame()
-	K.Widgets.Size(win, width, height)
-	win:Restyle()
-	local content = ns.Window.Parts().content
-	content:GetScript("OnSizeChanged")(content, content:GetWidth(), content:GetHeight())
-	ns.Window.Refresh()
-	settle()
+local WINDOW = ns.Pages.WINDOW_KEY
+
+-- The smallest size the settings window registers with Layout, read once the window exists.
+local function minimumSize()
+	local element = assert(O.Find(K.Layout.Elements(), function(entry)
+		return entry.key == WINDOW
+	end), "the settings window is a Layout element")
+	return element.opts.minWidth, element.opts.minHeight
 end
 
--- Check every row the list shows wholly inside its view.
-local function check(page, width, height)
+local function assertSize(where, width, height)
 	local win = ns.Window.Frame()
 	assert(math.abs(win:GetWidth() - width) < EPS and math.abs(win:GetHeight() - height) < EPS,
-		page .. ": the window is " .. win:GetWidth() .. " by " .. win:GetHeight() .. ", not " .. width .. " by " .. height)
+		where .. ": the window is " .. win:GetWidth() .. " by " .. win:GetHeight() .. ", not " .. width .. " by " .. height)
+end
+
+-- Size the window the way a Layout Mode drag commits it, so Layout keeps the size.
+local function resize(width, height)
+	assert(K.Layout.Update(WINDOW, { width = width, height = height }))
+	settle()
+	assertSize("after the resize", width, height)
+end
+
+-- Check every row the list shows wholly inside its view, and record each one in seen.
+local function check(page, width, height, bar, seen)
+	assertSize(page, width, height)
 	local content = ns.Window.Parts().content
 	local view = rect(content.view)
 	local scene = Scene.Build(env)
@@ -123,29 +134,51 @@ local function check(page, width, height)
 				end
 			end
 			checked = checked + 1
+			seen[row.index] = true
 		end
 	end
-	assert(checked >= 3, page .. " at " .. width .. " by " .. height .. ": only " .. checked .. " rows were checked")
+	assert(checked >= bar, page .. " at " .. width .. " by " .. height .. ": only " .. checked .. " rows were checked")
 	return checked
 end
 
-for _, size in ipairs({ minimum and { 880, 520 } or { 1040, 680 } }) do
-	for _, page in ipairs({ "UnitFrames", "General" }) do
-		-- Open the page once: opening it again scrolls it back to the top, so the walk never left the first view.
-		K.Options.Open(page)
+-- At the minimum, General's first screen holds only its HUD header above the tall HUD style pictures,
+-- so a screen must show one whole row; the walk brings each row to the top in turn and every row must be checked whole.
+local function walkMinimum(page, content, width, height)
+	local seen = {}
+	for index = 1, #content:GetData() do
+		content:ScrollToIndex(index, true, "TOP")
 		settle()
-		resize(size[1], size[2])
-		check(page, size[1], size[2])
-		local content = ns.Window.Parts().content
-		for _ = 1, 60 do
-			content:ScrollTo(content:GetOffset() + 120, true)
-			settle()
-			check(page, size[1], size[2])
-			if content:GetOffset() >= content:GetMaxOffset() then
-				break
-			end
+		check(page, width, height, 1, seen)
+	end
+	for index, item in ipairs(content:GetData()) do
+		assert(seen[index], page .. " at the minimum: row " .. index .. " (" .. tostring(item.label) .. ") never lies wholly in view")
+	end
+end
+
+local function walkDefault(page, content, width, height)
+	check(page, width, height, 3, {})
+	for _ = 1, 60 do
+		content:ScrollTo(content:GetOffset() + 120, true)
+		settle()
+		check(page, width, height, 3, {})
+		if content:GetOffset() >= content:GetMaxOffset() then
+			break
 		end
 	end
+end
+
+for _, page in ipairs({ "UnitFrames", "General" }) do
+	-- Open the page once: opening it again scrolls it back to the top, so the walk never left the first view.
+	K.Options.Open(page)
+	settle()
+	local content = ns.Window.Parts().content
+	local width, height = 1040, 680
+	if minimum then
+		width, height = minimumSize()
+	end
+	resize(width, height)
+	local walk = minimum and walkMinimum or walkDefault
+	walk(page, content, width, height)
 end
 
 if minimum then
@@ -159,7 +192,7 @@ do
 	K.Theme.SetFontScale(1.1)
 	K.Options.Open("UnitFrames")
 	settle()
-	resize(880, 520)
+	resize(minimumSize())
 	local content = ns.Window.Parts().content
 	local tall, short
 	for i, item in ipairs(ns.Window.State().items) do
