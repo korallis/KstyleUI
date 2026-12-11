@@ -217,7 +217,9 @@ function Widgets.SetClassCrown(seat)
 end
 
 function Widgets.ClassCrown(follow)
-	follower = follow or follower
+	if follow ~= nil then
+		follower = follow or nil
+	end
 	return crown
 end
 

@@ -326,6 +326,7 @@ function Resource.Disable()
 	state.listening = false
 	K.Events.UnregisterAll(OWNER)
 	K.Callbacks.Unregister("EffectsLevelChanged", OWNER)
+	Widgets.ClassCrown(false)
 	ns.Pips.Fed(nil)
 	if state.built then
 		state.content:Hide()

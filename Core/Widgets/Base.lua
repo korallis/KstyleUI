@@ -297,6 +297,27 @@ local function Under(node, roots, seen)
 	return under
 end
 
+local stopped, followLater = {}, {}
+
+local function StoppedModule(region)
+	if next(stopped) == nil then
+		return nil
+	end
+	local node = region
+	while node do
+		local module = owners[node]
+		if module then
+			return stopped[module] and not ns.Modules.IsRunning(module) and module or nil
+		end
+		local ok, parent = pcall(node.GetParent, node)
+		if not ok then
+			return nil
+		end
+		node = parent
+	end
+	return nil
+end
+
 local function DeferModulesOff()
 	local Modules, off = ns.Modules, {}
 	for frame, module in pairs(owners) do
@@ -1393,11 +1414,27 @@ function Refollow(frame)
 	following[frame] = true
 	for region in pairs(set) do
 		local record = helped[region]
-		if record then
+		local module = record and StoppedModule(region)
+		if module then
+			local regions = followLater[module] or setmetatable({}, { __mode = "k" })
+			regions[region] = true
+			followLater[module] = regions
+		elseif record then
 			pcall(Replay, region, record, frame)
 		end
 	end
 	following[frame] = nil
+end
+
+local function FollowAgain(module)
+	local regions = followLater[module]
+	followLater[module] = nil
+	for region in pairs(regions or NONE) do
+		local record = helped[region]
+		if record then
+			pcall(Replay, region, record)
+		end
+	end
 end
 
 Widgets.Refollow = Refollow
@@ -2280,7 +2317,9 @@ local function WatchCombat()
 	watchingCombat = true
 	ns.Events.Register("Widgets.Escape", "PLAYER_REGEN_DISABLED", function()
 		for frame in pairs(escapes) do
-			PassKeys(frame)
+			if not StoppedModule(frame) then
+				PassKeys(frame)
+			end
 		end
 	end)
 end
@@ -2387,6 +2426,34 @@ ns.Callbacks.Register("ScaleChanged", SECTION, function()
 end)
 ns.Callbacks.Register("ProfileChanged", SECTION, Widgets.RestyleAll)
 ns.Callbacks.Register("ModuleStarting", SECTION, RestyleDeferred)
+
+local function SettleMotion(module)
+	local roots = {}
+	for frame, owner in pairs(owners) do
+		if owner == module then
+			roots[frame] = true
+		end
+	end
+	if next(roots) == nil then
+		return
+	end
+	local seen = {}
+	Motion.Settle(function(object)
+		return type(object) == "table" and type(object.GetParent) == "function" and Under(object, roots, seen)
+	end)
+end
+
+ns.Callbacks.Register("ModuleChanged", SECTION, function(_, module, on)
+	if module == nil then
+		return
+	end
+	stopped[module] = not on or nil
+	if on then
+		FollowAgain(module)
+	else
+		SettleMotion(module)
+	end
+end)
 
 ns.Callbacks.Register("HudStyleChanged", SECTION, function()
 	ns.Callbacks.Fire("ThemeChanged")

@@ -693,7 +693,7 @@ do
 	K.Callbacks.Fire("ThemeChanged")
 	env.RunTimers()
 	assert(AnchorAndScaleCalls(panel) == before, "a theme change places no element of a module that is off")
-	assert(panel:GetWidth() == RESTYLED_WIDTH, "nor sizes it after its own restyle")
+	assert(panel:GetWidth() == LAYOUT_WIDTH, "nor lets the restyle queued while its module ran resize it after the stop")
 	assert(K.Modules.Enable("UnitFrames"))
 	assert(Geometry(panel) == placed, "the element comes back with the size, scale and place Layout gives it: " .. Geometry(panel))
 	assert(#env._errors == 0, tostring(env._errors[1]))

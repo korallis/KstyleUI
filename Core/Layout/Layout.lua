@@ -802,10 +802,26 @@ local scaledRoots = {}
 
 local function RestyleWidgets()
 	restylePending = false
-	ns.Widgets.RestyleUnder(scaledRoots)
-	ns.Widgets.PlaceAgain(scaledRoots)
+	local roots = {}
 	for frame in pairs(scaledRoots) do
+		local el = byFrame[frame]
+		if not (el and ModuleOff(el)) then
+			roots[frame] = true
+		end
+	end
+	if next(roots) then
+		ns.Widgets.RestyleUnder(roots)
+		ns.Widgets.PlaceAgain(roots)
+	end
+	for frame in pairs(roots) do
 		scaledRoots[frame] = nil
+	end
+end
+
+local function RestyleSoon()
+	if not restylePending then
+		restylePending = true
+		C_Timer.After(0, RestyleWidgets)
 	end
 end
 
@@ -953,10 +969,7 @@ local function PlaceGeometry(el, quiet)
 	Place(el, s.anchor, s.x, s.y, w * f, h * f, f, pixel)
 	if not quiet and (restyle or oldWidth ~= w or oldHeight ~= h) then
 		scaledRoots[frame] = true
-		if not restylePending then
-			restylePending = true
-			C_Timer.After(0, RestyleWidgets)
-		end
+		RestyleSoon()
 	end
 	ApplyStrata(el)
 	el.placing = false
@@ -1064,6 +1077,11 @@ local function ApplyAlpha(el, instant, duration)
 	if el.parked then
 		return
 	end
+	if ModuleOff(el) then
+		el.alphaMissed = true
+		return
+	end
+	instant, el.alphaMissed = instant or el.alphaMissed, nil
 	local s = el.settings
 	local alpha = Watch.Alpha(el)
 	local calm, rest = Layout.Calm, Layout.Rest
@@ -1602,6 +1620,11 @@ end
 function Layout.Live(key)
 	local el = elements[key]
 	return el ~= nil and IsLive(el)
+end
+
+function Layout.ModuleOff(key)
+	local el = elements[key]
+	return el ~= nil and ModuleOff(el)
 end
 
 local function FollowLive(el)
@@ -2154,7 +2177,7 @@ ns.Callbacks.Register("HudStyleChanged", SECTION, function()
 	end
 end)
 
-ns.Callbacks.Register("ModuleChanged", SECTION, function(_, name)
+ns.Callbacks.Register("ModuleChanged", SECTION, function(_, name, on)
 	if name == "DataBars" then
 		if TopInset() ~= state.topInset then ApplyAll(true) end
 	end
@@ -2163,6 +2186,7 @@ ns.Callbacks.Register("ModuleChanged", SECTION, function(_, name)
 		local el = elements[order[i]]
 		if el.module == name then
 			ns.Call(Apply, el)
+			if on and scaledRoots[el.frame] then RestyleSoon() end
 			if state.active then
 				Mode("Changed", el.key)
 			end

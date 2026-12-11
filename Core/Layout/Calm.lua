@@ -145,6 +145,16 @@ local function Apply(duration)
 	end
 end
 
+local function GiveBack()
+	for frame, rec in pairs(owned) do
+		if Mine(frame, rec) then
+			Fade(frame, rec, 1, 0)
+		end
+		owned[frame] = nil
+		hovered[frame] = nil
+	end
+end
+
 local function Poll()
 	if not calm then
 		return
@@ -291,8 +301,11 @@ ns.Callbacks.Register("SettingChanged", OWNER, function(_, module, key)
 	end
 end)
 ns.Callbacks.Register("ProfileChanged", OWNER, Calm.Update)
-ns.Callbacks.Register("ModuleChanged", OWNER, function(_, name)
+ns.Callbacks.Register("ModuleChanged", OWNER, function(_, name, on)
 	if name == SKINS then
+		if not on then
+			GiveBack()
+		end
 		Calm.Update()
 	end
 end)

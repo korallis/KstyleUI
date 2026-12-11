@@ -760,7 +760,7 @@ local function Unfaded(frame)
 end
 
 local function BuildPlate()
-	local slab = BuildSlab(K.Scale.Root())
+	local slab = Widgets.ModuleRoot(BuildSlab(K.Scale.Root()), "ActionBars")
 	Slab.frame = slab
 	K.Layout.Rest.Follow("actionbars.bar1", slab)
 end
