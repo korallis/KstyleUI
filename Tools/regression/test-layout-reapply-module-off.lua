@@ -2,8 +2,8 @@
 -- change, a saved change to a window's place or resetting every position places none of that module's windows. Each
 -- window takes the place the change gives it when the module turns on again, the place it takes when the module stays on
 -- through the same change. While it is off, Layout already reports the place and size of a window it sizes, the chat
--- windows, so bar 4 stands clear of a hidden chat window at the height the current profile gives it. Bags sizes its own
--- windows, and lays them out again when it starts.
+-- windows, so bar 4 stands clear of a hidden chat window at the height the current profile gives it, also when the chat
+-- window matches bar 4's width. Bags sizes its own windows, and lays them out again when it starts.
 local B = dofile("Tools/regression/bags_env.lua")
 local C = dofile("Tools/regression/chat_env.lua")
 local AB = dofile("Tools/regression/actionbars_env.lua")
@@ -159,7 +159,7 @@ OffThroughEachChange(function()
 	return env, K, ns
 end, "Chat", { "chat.copy", "chat.main" })
 
-do
+local function BarFourClearsHiddenChat(matchBar)
 	local env, K = AB.New({
 		width = 1920, height = 1080,
 		setup = function(e) C.Install(e) end,
@@ -168,9 +168,12 @@ do
 	AB.Enable(env, K)
 	C.Enable(env, K)
 	assert(K.HudStyle.Current() == "medallions")
-	assert(K.Layout.Update("chat.main", { anchor = "BOTTOMLEFT", x = 18, y = 18, height = 186 }))
+	assert(K.Layout.Update("chat.main", { anchor = "BOTTOMLEFT", x = 120, y = 18, height = 186 }))
 	K.Options.Write("ActionBars", "extraBarsLayout", "beside")
 	K.Options.Write("ActionBars", "bar4.showEmpty", true)
+	if matchBar then
+		assert(K.Layout.Update("chat.main", { matchWidth = true, link = { width = "actionbars.bar4" } }))
+	end
 	Settle(env)
 	local bar, chat = K.Layout.Element("actionbars.bar4"), K.Layout.Element("chat.main").frame
 	assert(bar.clear == "chat.main", "under Beside the slab, bar 4 stands clear of the saved chat window")
@@ -180,6 +183,7 @@ do
 	local short = Bottom()
 	assert(K.Modules.Disable("Chat"))
 	Settle(env)
+	assert(pcall(K.Layout.Rect, "chat.main"), "Layout measures the hidden chat window")
 	assert(K.Store.CopyProfile(K.Store.ProfileName(), "TallChat"))
 	env.KstyleUIDB.layouts.TallChat["chat.main"].height = 320
 	local before = Calls(chat)
@@ -194,5 +198,8 @@ do
 	assert(off == on, "with Chat off, bar 4 stands clear of the chat window at the height the profile gives it: " .. off .. ", not " .. on)
 	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
 end
+
+BarFourClearsHiddenChat(false)
+BarFourClearsHiddenChat(true)
 
 print("layout reapply module off ok")

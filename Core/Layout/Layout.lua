@@ -962,8 +962,23 @@ local function PlaceGeometry(el, quiet)
 	el.placing = false
 end
 
+local function HeldSize(el)
+	if el.docked or not Placeable(el, el.settings) then
+		return nil, nil
+	end
+	local f, pixel = DrawnFactor(el), Scale.Pixel(1)
+	if el.opts.resizable then
+		return DrawnSize(el, f, pixel)
+	end
+	local w, h = KnownSize(el, el.frame, f, pixel)
+	return G.SnapSize(w, f, pixel), G.SnapSize(h, f, pixel)
+end
+
 local function ApplyGeometry(el, quiet)
-	if not ModuleOff(el) then
+	if ModuleOff(el) then
+		el.heldWidth, el.heldHeight = HeldSize(el)
+	else
+		el.heldWidth, el.heldHeight = nil, nil
 		PlaceGeometry(el, quiet)
 	end
 	Applied(el)
@@ -1633,19 +1648,12 @@ function Layout.Park(key, parked)
 end
 
 local function OnRootSize(el)
-	local frame = el.frame
-	local w, h = FrameSize(frame)
-	if el.docked or not ModuleOff(el) or not Placeable(el, el.settings) then
-		local f = Factor(frame)
-		return w * f, h * f
+	if el.heldWidth and ModuleOff(el) then
+		local f = DrawnFactor(el)
+		return el.heldWidth * f, el.heldHeight * f
 	end
-	local f, pixel = DrawnFactor(el), Scale.Pixel(1)
-	if el.opts.resizable then
-		w, h = DrawnSize(el, f, pixel)
-	else
-		w, h = KnownSize(el, frame, f, pixel)
-		w, h = G.SnapSize(w, f, pixel), G.SnapSize(h, f, pixel)
-	end
+	local w, h = FrameSize(el.frame)
+	local f = Factor(el.frame)
 	return w * f, h * f
 end
 
