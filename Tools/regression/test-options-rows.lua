@@ -80,6 +80,8 @@ local function checkRowsInView(page, width, height)
 	assertSize(page, width, height)
 	local content = ns.Window.Parts().content
 	local view = rect(content.view)
+	local window = rect(ns.Window.Frame())
+	assert(inside(view, window), page .. ": the list's view " .. describe(view) .. " lies inside the window " .. describe(window))
 	local scene = Scene.Build(env)
 	local checked, count, previous = {}, 0, nil
 	local rows = {}
@@ -130,7 +132,7 @@ local function checkRowsInView(page, width, height)
 					end
 				end
 			end
-			checked[row.index] = true
+			checked[row.index] = row
 			count = count + 1
 		end
 	end
@@ -138,8 +140,8 @@ local function checkRowsInView(page, width, height)
 end
 
 local MINIMUM_PAGES = {
-	UnitFrames = { firstScreen = 6, setting = "Grid style" },
-	General = { firstScreen = 1, setting = "Accent colour" },
+	UnitFrames = { firstScreen = 6, module = "UnitFrames", key = "style" },
+	General = { firstScreen = 1, module = "Appearance", key = "accentSource" },
 }
 
 local function walkRowByRow(page, content, width, height)
@@ -147,15 +149,20 @@ local function walkRowByRow(page, content, width, height)
 	local where = page .. " at " .. width .. " by " .. height
 	local _, firstScreen = checkRowsInView(page, width, height)
 	assert(firstScreen >= expected.firstScreen, where .. ": the first screen shows " .. firstScreen .. " whole rows, not " .. expected.firstScreen)
+	local setting = expected.module .. "." .. expected.key
 	local settingChecked = false
 	for index, item in ipairs(content:GetData()) do
 		content:ScrollToIndex(index, true, "TOP")
 		settle()
-		assert(checkRowsInView(page, width, height)[index],
-			where .. ": row " .. index .. " (" .. tostring(item.label) .. ") lies wholly in view once scrolled to")
-		settingChecked = settingChecked or item.label == expected.setting
+		local row = checkRowsInView(page, width, height)[index]
+		assert(row, where .. ": row " .. index .. " (" .. tostring(item.label) .. ") lies wholly in view once scrolled to")
+		if row.item.module == expected.module and row.item.key == expected.key then
+			local control = row.controls[row.item.kind]
+			assert(control and control:IsShown(), where .. ": " .. setting .. " shows its control")
+			settingChecked = true
+		end
 	end
-	assert(settingChecked, where .. ": the walk checks " .. expected.setting)
+	assert(settingChecked, where .. ": the walk checks " .. setting)
 end
 
 local function walkByScreens(page, content, width, height)
