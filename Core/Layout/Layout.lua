@@ -900,7 +900,6 @@ end
 
 local function PlaceGeometry(el, quiet)
 	local frame, s = el.frame, el.settings
-	el.placeOwed = nil
 	if el.docked then
 		ApplyStrata(el)
 		return
@@ -1108,7 +1107,7 @@ local refreshing = {}
 function RefreshLinks(key)
 	for _, el in pairs(links) do
 		local s = el.settings
-		if (s.attachTo == key and Layout.CanAttach(el.key, key) or el.clear == key or s.link and (s.link.width == key or s.link.height == key)) and not refreshing[el] then
+		if (s.attachTo == key and Layout.CanAttach(el.key, key) or el.clear == key or s.link and (s.link.width == key or s.link.height == key)) and not refreshing[el] and ModuleRunning(el) then
 			refreshing[el] = true
 			Apply(el)
 			refreshing[el] = nil
@@ -1426,12 +1425,8 @@ function Layout.Register(frame, key, defaultPosition, opts)
 			frame.Restyle = function(self, ...)
 				restyle(self, ...)
 				local owner = byFrame[self]
-				if owner and (owner.opts.resizable or owner.opts.scalable) then
-					if not IsLive(owner) then
-						owner.placeOwed = true
-					elseif MayMove(self) then
-						ApplyGeometry(owner)
-					end
+				if owner and (owner.opts.resizable or owner.opts.scalable) and ModuleRunning(owner) and MayMove(self) then
+					ApplyGeometry(owner)
 				end
 			end
 		end
@@ -1567,21 +1562,7 @@ function Layout.Live(key)
 	return el ~= nil and IsLive(el)
 end
 
-local function PlaceOwed(el)
-	if not el.placeOwed or not IsLive(el) then
-		return
-	end
-	if MayMove(el.frame) then
-		ApplyGeometry(el)
-	else
-		Queue(el)
-	end
-end
-
 local function FollowLive(el)
-	if el.placeOwed then
-		ns.Callbacks.Settle(el, PlaceOwed, "layout")
-	end
 	Applied(el)
 	RefreshLinks(el.key)
 	Watch.Update()

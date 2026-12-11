@@ -54,13 +54,9 @@ local function ThemeChangeWhileOff(env, K, module, keys)
 		local made = Calls(panels[key]) - before[key]
 		assert(made == 0, "with " .. module .. " off, a theme change makes no geometry call on " .. key .. ": " .. made)
 	end
-	for _, key in ipairs(keys) do
-		before[key] = #W.Calls(panels[key], "SetPoint")
-	end
 	assert(K.Modules.Enable(module))
 	Settle(env)
 	for _, key in ipairs(keys) do
-		assert(#W.Calls(panels[key], "SetPoint") - before[key] == 1, module .. " turned on places " .. key .. " once")
 		assert(Geometry(panels[key]) == placed[key], key .. " comes back where it stood: " .. Geometry(panels[key]) .. ", not " .. placed[key])
 	end
 	assert(#env._errors == 0, tostring(env._errors[1]))

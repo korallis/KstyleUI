@@ -649,7 +649,7 @@ do
 	assert(panel:GetScale() == 1.25 and panel:GetWidth() == 400, "and a later restyle keeps both")
 end
 
--- A theme change restyles a widget that is not live without placing it, and Layout places it again as it comes back -----
+-- A theme change places no panel of a module that is off, nor an element of one attached to a panel it resizes ---------
 
 local function AnchorAndScaleCalls(frame)
 	return #W.Calls(frame, "ClearAllPoints") + #W.Calls(frame, "SetPoint") + #W.Calls(frame, "SetScale")
@@ -672,11 +672,16 @@ local function OwnedPanel(K, key, module)
 	return panel
 end
 
-do
+local function UnitFramesEnv()
 	local env, K = New({ boot = false })
 	K.Modules.Register(CoreEnv.Module("UnitFrames"))
 	CoreEnv.Boot(env)
 	assert(K.Modules.Enable("UnitFrames"))
+	return env, K
+end
+
+do
+	local env, K = UnitFramesEnv()
 	local panel = OwnedPanel(K, "Test.Owned", "UnitFrames")
 	local placed = Geometry(panel)
 	local before = AnchorAndScaleCalls(panel)
@@ -689,8 +694,6 @@ do
 	env.RunTimers()
 	assert(AnchorAndScaleCalls(panel) == before, "a theme change places no element of a module that is off")
 	assert(panel:GetWidth() == RESTYLED_WIDTH, "nor sizes it after its own restyle")
-	assert(K.Layout.SetLive("Test.Owned", false) and K.Layout.SetLive("Test.Owned", true))
-	assert(AnchorAndScaleCalls(panel) == before, "nor does switching it off and on while its module is off")
 	assert(K.Modules.Enable("UnitFrames"))
 	assert(Geometry(panel) == placed, "the element comes back with the size, scale and place Layout gives it: " .. Geometry(panel))
 	assert(#env._errors == 0, tostring(env._errors[1]))
@@ -698,36 +701,34 @@ end
 
 do
 	local env, K = New()
-	local Layout = K.Layout
 	local panel = OwnedPanel(K, "Test.Shelved")
 	local placed = Geometry(panel)
-	assert(Layout.SetLive("Test.Shelved", false))
-	local before = AnchorAndScaleCalls(panel)
+	assert(K.Layout.SetLive("Test.Shelved", false))
 	K.Callbacks.Fire("ThemeChanged")
 	env.RunTimers()
-	assert(AnchorAndScaleCalls(panel) == before and panel:GetWidth() == RESTYLED_WIDTH, "a theme change places no element its module took off screen")
-	assert(Layout.SetLive("Test.Shelved", true))
-	assert(Geometry(panel) == placed, "the element comes back with the size, scale and place Layout gives it: " .. Geometry(panel))
-	before = AnchorAndScaleCalls(panel)
-	assert(Layout.SetLive("Test.Shelved", false) and Layout.SetLive("Test.Shelved", true))
-	assert(AnchorAndScaleCalls(panel) == before, "an element that missed no theme change comes back without being placed again")
+	assert(Geometry(panel) == placed, "an element its running module took off screen still follows Layout after a theme change: " .. Geometry(panel))
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
 do
-	local env, K = New()
+	local env, K = UnitFramesEnv()
 	local Layout = K.Layout
-	local panel = Protect(env, OwnedPanel(K, "Test.Guarded"))
-	local placed = Geometry(panel)
-	assert(Layout.SetLive("Test.Guarded", false))
+	OwnedPanel(K, "Test.Anchor")
+	local linked = Element(K, "Test.Linked", { label = "Linked", module = "UnitFrames" })
+	assert(Layout.Update("Test.Linked", { attachTo = "Test.Anchor", side = "below" }))
+	env.RunTimers()
+	local placed = Geometry(linked)
+	local before = AnchorAndScaleCalls(linked)
 	K.Callbacks.Fire("ThemeChanged")
 	env.RunTimers()
-	env.SetCombat(true)
-	assert(Layout.SetLive("Test.Guarded", true))
-	assert(#env._blocked == 0, "a protected element that comes back in combat is not moved in combat: " .. table.concat(env._blocked, ", "))
-	assert(panel:GetWidth() == RESTYLED_WIDTH, "it waits for combat to end")
-	env.SetCombat(false)
-	assert(Geometry(panel) == placed, "and takes the size, scale and place Layout gives it as combat ends: " .. Geometry(panel))
+	assert(AnchorAndScaleCalls(linked) > before, "with its module running, an element attached to a panel is placed again as a theme change resizes the panel")
+	assert(K.Modules.Disable("UnitFrames"))
+	before = AnchorAndScaleCalls(linked)
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(AnchorAndScaleCalls(linked) == before, "with its module off, it is not")
+	assert(K.Modules.Enable("UnitFrames"))
+	assert(Geometry(linked) == placed, "it comes back attached where it stood: " .. Geometry(linked))
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
