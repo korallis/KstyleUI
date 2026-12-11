@@ -141,4 +141,20 @@ do
 	end
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
+do
+	local env, K = Suite.New({ version = 42, profiles = { Default = {} }, characters = {}, account = { setupSeen = true } }, 1920, 1080, Fake.Install)
+	K.Options.Write("Setup", "looks", false)
+	assert(K.Setup.Open(true))
+	local panel = K.Setup.window
+	W.Click(panel.next)
+	assert(K.Setup.Step() == 2, "Next reaches HUD style")
+	local strip = panel.lookTabs
+	assert(not strip:IsVisible() and #strip.items == 0, "with One-click Looks off, HUD style shows no look tabs")
+	K.Options.Write("Setup", "looks", true)
+	env.RunTimers()
+	assert(strip:IsVisible() and strip.underline:IsVisible() and strip.underGlow:IsVisible(), "One-click Looks turned on while HUD style shows: the look tabs show their underline and its glow")
+	local undrawn = Undrawn(panel, {})
+	assert(#undrawn == 0, "One-click Looks turned on while HUD style shows: " .. #undrawn .. " shown textures have an invalid rect, the first " .. tostring(undrawn[1] and (undrawn[1]:GetTexture() or "a colour fill")))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
 print("setup first show ok")
