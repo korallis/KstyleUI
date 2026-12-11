@@ -1,14 +1,17 @@
--- test-layout-reapply-module-off.lua: DC-20261211-3, turning Bags or Chat off places none of that module's windows,
--- nor does a profile, HUD style, readability or scale change, a saved change to a window's place or resetting every
--- position while it is off, and each window takes the place the change gives it when the module turns on again, the
--- place it takes when the module stays on through the same change.
+-- test-layout-reapply-module-off.lua: DC-20261211-3, with Bags or Chat off, a profile, HUD style, readability or scale
+-- change, a saved change to a window's place or resetting every position places none of that module's windows. Each
+-- window takes the place the change gives it when the module turns on again, the place it takes when the module stays on
+-- through the same change. While it is off, Layout already reports the place and size of a window it sizes, the chat
+-- windows, so bar 4 stands clear of a hidden chat window at the height the current profile gives it. Bags sizes its own
+-- windows, and lays them out again when it starts.
 local B = dofile("Tools/regression/bags_env.lua")
 local C = dofile("Tools/regression/chat_env.lua")
+local AB = dofile("Tools/regression/actionbars_env.lua")
+local Load = dofile("Tools/regression/load_files.lua")
 local W = B.W
 
 local GEOMETRY = { "ClearAllPoints", "SetPoint", "SetSize", "SetScale" }
 local PROFILE = "Elsewhere"
-local ELSEWHERE = { anchor = "TOPLEFT", x = 120, y = -140 }
 
 local function Calls(frame)
 	local n = 0
@@ -32,7 +35,11 @@ end
 local CHANGES = {
 	{ "a profile change", function(env, K, keys)
 		assert(K.Store.CopyProfile(K.Store.ProfileName(), PROFILE))
-		env.KstyleUIDB.layouts[PROFILE][keys[1]] = ELSEWHERE
+		local el = K.Layout.Element(keys[1])
+		local place = { anchor = "TOPLEFT", x = 120, y = -140 }
+		if el.opts.scalable then place.scale = 1.2 end
+		if el.opts.resizable then place.height = el.settings.height + 40 end
+		env.KstyleUIDB.layouts[PROFILE][keys[1]] = place
 		assert(K.Store.SetProfile(PROFILE))
 	end },
 	{ "a HUD style change", function(_, K)
@@ -62,6 +69,12 @@ local function Windows(K, module, keys)
 		frames[key] = el.frame
 	end
 	return frames
+end
+
+local function Reported(K, key)
+	local left, bottom, width, height = K.Layout.Rect(key)
+	local _, _, drawnWidth, drawnHeight = K.Layout.Resolved(key)
+	return string.format("%.6f %.6f %.6f %.6f, drawn %s x %s", left, bottom, width, height, tostring(drawnWidth), tostring(drawnHeight))
 end
 
 local function Places(K, frames, keys)
@@ -99,29 +112,29 @@ local function OffThroughEachChange(open, module, keys)
 	end
 	for _, change in ipairs(CHANGES) do
 		local label = change[1]
+		assert(K.Modules.Disable(module))
+		Settle(env)
+		assert(not K.Modules.IsRunning(module), module .. " is off")
 		local before = {}
 		for _, key in ipairs(keys) do
 			before[key] = Calls(frames[key])
 		end
-		assert(K.Modules.Disable(module))
-		Settle(env)
-		assert(not K.Modules.IsRunning(module), module .. " is off")
-		for _, key in ipairs(keys) do
-			local made = Calls(frames[key]) - before[key]
-			assert(made == 0, "turning " .. module .. " off makes no geometry call on " .. key .. ": " .. made)
-			before[key] = Calls(frames[key])
-		end
 		change[2](env, K, keys)
 		Settle(env)
+		local reported = {}
 		for _, key in ipairs(keys) do
 			local made = Calls(frames[key]) - before[key]
 			assert(made == 0, "with " .. module .. " off, " .. label .. " makes no geometry call on " .. key .. ": " .. made)
+			if K.Layout.Element(key).opts.resizable then
+				reported[key] = Reported(K, key)
+			end
 		end
 		assert(K.Modules.Enable(module))
 		Settle(env)
 		for _, key in ipairs(keys) do
 			local got = Geometry(K, frames[key])
 			assert(got == want[label][key], "after " .. label .. ", " .. key .. " takes the place it would have with " .. module .. " on: " .. got .. ", not " .. want[label][key])
+			assert(not reported[key] or Reported(K, key) == reported[key], "with " .. module .. " off after " .. label .. ", Layout reports the rect and size " .. key .. " takes when it turns on: " .. tostring(reported[key]) .. ", not " .. Reported(K, key))
 		end
 	end
 	for _, key in ipairs(keys) do
@@ -145,5 +158,41 @@ OffThroughEachChange(function()
 	Settle(env)
 	return env, K, ns
 end, "Chat", { "chat.copy", "chat.main" })
+
+do
+	local env, K = AB.New({
+		width = 1920, height = 1080,
+		setup = function(e) C.Install(e) end,
+		beforeAddon = function(e) Load(C.Files(), e) end,
+	})
+	AB.Enable(env, K)
+	C.Enable(env, K)
+	assert(K.HudStyle.Current() == "medallions")
+	assert(K.Layout.Update("chat.main", { anchor = "BOTTOMLEFT", x = 18, y = 18, height = 186 }))
+	K.Options.Write("ActionBars", "extraBarsLayout", "beside")
+	K.Options.Write("ActionBars", "bar4.showEmpty", true)
+	Settle(env)
+	local bar, chat = K.Layout.Element("actionbars.bar4"), K.Layout.Element("chat.main").frame
+	assert(bar.clear == "chat.main", "under Beside the slab, bar 4 stands clear of the saved chat window")
+	local function Bottom()
+		return bar.frame:GetBottom() * bar.frame:GetEffectiveScale() / K.Scale.Root():GetEffectiveScale()
+	end
+	local short = Bottom()
+	assert(K.Modules.Disable("Chat"))
+	Settle(env)
+	assert(K.Store.CopyProfile(K.Store.ProfileName(), "TallChat"))
+	env.KstyleUIDB.layouts.TallChat["chat.main"].height = 320
+	local before = Calls(chat)
+	assert(K.Store.SetProfile("TallChat"))
+	Settle(env)
+	assert(Calls(chat) == before, "with Chat off, the profile change makes no geometry call on the chat window")
+	local off = Bottom()
+	assert(K.Modules.Enable("Chat"))
+	Settle(env)
+	local on = Bottom()
+	assert(on > short, "the taller chat window lifts bar 4 with Chat on: " .. on .. ", not above " .. short)
+	assert(off == on, "with Chat off, bar 4 stands clear of the chat window at the height the profile gives it: " .. off .. ", not " .. on)
+	assert(#env._errors == 0 and K.ErrorCount() == 0, tostring(env._errors[1]))
+end
 
 print("layout reapply module off ok")
