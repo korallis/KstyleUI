@@ -69,7 +69,7 @@ local function Cover()
 	local on = ns.running and ns.Get("guildCover")
 	if not on then revealed = false end
 	if on and not cover then
-		cover = CreateFrame("Button", nil, chat)
+		cover = Widgets.ModuleRoot(CreateFrame("Button", nil, chat), ns.MODULE)
 		cover:SetAllPoints(messages)
 		cover:SetFrameLevel(messages:GetFrameLevel() + 10)
 		cover.chrome = Widgets.Chrome(cover, { shape = "tile", fill = "surface", shadow = false })

@@ -270,7 +270,7 @@ end
 
 local function Build(name)
 	local root = K.Scale.Root()
-	local host = LayoutFrame(root)
+	local host = Widgets.ModuleRoot(LayoutFrame(root), MODULE)
 	local desc = { name = name, host = host, buttons = {}, enchants = {} }
 	local ok, container = pcall(CreateFrame, "AuraContainer", nil, host, TEMPLATE)
 	if ok and container then

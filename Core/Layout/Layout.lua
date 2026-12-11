@@ -1472,6 +1472,9 @@ function Layout.Register(frame, key, defaultPosition, opts)
 	end
 	el.label = opts.label or key
 	el.module = opts.module
+	if opts.module then
+		ns.Widgets.ModuleRoot(frame, opts.module)
+	end
 	el.opts = Copy(opts)
 	el.base = Defaults(el, frame, defaultPosition, opts)
 	if el.appliedScale == nil then

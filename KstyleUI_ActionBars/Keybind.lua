@@ -197,7 +197,7 @@ function Mode.Save()
 end
 
 local function BuildPanel()
-	local panel = Widgets.Panel(K.Scale.Root(), { title = L["Hover keybindings"], width = 460, height = 270, strata = "DIALOG", hidden = true })
+	local panel = Widgets.ModuleRoot(Widgets.Panel(K.Scale.Root(), { title = L["Hover keybindings"], width = 460, height = 270, strata = "DIALOG", hidden = true }), "ActionBars")
 	panel:SetPoint("TOP", K.Scale.Root(), "TOP", 0, -100)
 	panel:EnableMouse(true)
 	local help = Widgets.Text(panel, "body", "text")
@@ -223,7 +223,7 @@ local function Add(button, command, label)
 	if not button or not button:IsVisible() then return end
 	local overlay = Mode.overlays[button]
 	if not overlay then
-		overlay = CreateFrame("Frame", nil, K.Scale.Root())
+		overlay = Widgets.ModuleRoot(CreateFrame("Frame", nil, K.Scale.Root()), "ActionBars")
 		overlay:SetFrameStrata("DIALOG")
 		overlay:EnableMouse(true)
 		overlay:EnableMouseWheel(true)

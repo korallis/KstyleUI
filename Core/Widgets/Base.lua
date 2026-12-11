@@ -247,17 +247,18 @@ ns.Store.RegisterDefaults(SECTION, Widgets.defaults)
 ns.Options.Register(SECTION, Widgets.Schema)
 
 local tracked = {}
+local owners = setmetatable({}, { __mode = "k" })
+local skipped = {}
+local NONE = {}
 
 function Widgets.Track(widget)
 	tracked[#tracked + 1] = widget
 	return widget
 end
 
-function Widgets.RestyleAll()
-	for i = 1, #tracked do
-		local widget = tracked[i]
-		ns.Call(widget.Restyle, widget)
-	end
+function Widgets.ModuleRoot(frame, module)
+	owners[frame] = module
+	return frame
 end
 
 local REGION_FIELDS = { "owner", "holder", "frame", "bar", "button", "target" }
@@ -294,6 +295,48 @@ local function Under(node, roots, seen)
 		start = start:GetParent()
 	end
 	return under
+end
+
+local function DeferModulesOff()
+	local Modules, off = ns.Modules, {}
+	for frame, module in pairs(owners) do
+		if Modules.IsRegistered(module) and not Modules.IsRunning(module) then
+			off[frame] = module
+			local roots = skipped[module] or {}
+			roots[frame] = true
+			skipped[module] = roots
+		end
+	end
+	return off
+end
+
+local function WidgetsUnder(roots)
+	if next(roots) == nil then
+		return NONE
+	end
+	local under, seen = {}, {}
+	for i = 1, #tracked do
+		local widget = tracked[i]
+		local region = Region(widget)
+		if region and Under(region, roots, seen) then
+			under[widget] = true
+		end
+	end
+	return under
+end
+
+local function RestyleWidgets(off)
+	local skip = WidgetsUnder(off)
+	for i = 1, #tracked do
+		local widget = tracked[i]
+		if not skip[widget] then
+			ns.Call(widget.Restyle, widget)
+		end
+	end
+end
+
+function Widgets.RestyleAll()
+	RestyleWidgets(DeferModulesOff())
 end
 
 function Widgets.RestyleUnder(roots, only)
@@ -2288,9 +2331,38 @@ function Widgets.Sound(kit)
 	end
 end
 
-local function RestyleTexts()
+local function RestyleTexts(off)
+	local seen = {}
 	for text in pairs(textRole) do
-		Widgets.StyleText(text)
+		if next(off) == nil or not Under(text, off, seen) then
+			Widgets.StyleText(text)
+		end
+	end
+end
+
+local function RestyleRunning()
+	RestyleTexts(DeferModulesOff())
+	Widgets.RestyleAll()
+end
+
+local function RestyleDeferred(_, module)
+	local roots = skipped[module]
+	if not roots then
+		return
+	end
+	skipped[module] = nil
+	local seen = {}
+	for text in pairs(textRole) do
+		if Under(text, roots, seen) then
+			Widgets.StyleText(text)
+		end
+	end
+	local chosen = WidgetsUnder(roots)
+	for i = 1, #tracked do
+		local widget = tracked[i]
+		if chosen[widget] then
+			ns.Call(widget.Restyle, widget)
+		end
 	end
 end
 
@@ -2306,16 +2378,15 @@ end
 
 ns.Callbacks.Register("ThemeChanged", SECTION, function()
 	styleRevision = styleRevision + 1
-	RestyleTexts()
-	Widgets.RestyleAll()
+	RestyleRunning()
 end)
 ns.Callbacks.Register("ScaleChanged", SECTION, function()
 	styleRevision = styleRevision + 1
 	InvalidateScale()
-	RestyleTexts()
-	Widgets.RestyleAll()
+	RestyleRunning()
 end)
 ns.Callbacks.Register("ProfileChanged", SECTION, Widgets.RestyleAll)
+ns.Callbacks.Register("ModuleStarting", SECTION, RestyleDeferred)
 
 ns.Callbacks.Register("HudStyleChanged", SECTION, function()
 	ns.Callbacks.Fire("ThemeChanged")

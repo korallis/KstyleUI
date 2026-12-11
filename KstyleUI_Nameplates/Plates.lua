@@ -303,7 +303,7 @@ local function Attach(unit)
 	end
 	local plate = byBase[base]
 	if not plate then
-		plate = ns.NewPlate(base)
+		plate = K.Widgets.ModuleRoot(ns.NewPlate(base), MODULE)
 		plate.styleRevision = styleRevision
 		byBase[base] = plate
 		built[#built + 1] = plate

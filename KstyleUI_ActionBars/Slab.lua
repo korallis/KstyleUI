@@ -801,7 +801,7 @@ local function Build()
 		end)
 		Slab.rail = rail
 	end
-	local hub = CreateFrame("Frame", nil, root)
+	local hub = Widgets.ModuleRoot(CreateFrame("Frame", nil, root), "ActionBars")
 	hub:SetFrameStrata(STRATA)
 	local ring = Widgets.Snap(hub, RING)
 	hub:SetSize(ring, ring)
@@ -1275,7 +1275,7 @@ end
 
 function Slab.Gate()
 	if not state.gate then
-		local gate = CreateFrame("Frame", "KstyleUI_CrestGate", K.Scale.Root(), "SecureHandlerStateTemplate")
+		local gate = Widgets.ModuleRoot(CreateFrame("Frame", "KstyleUI_CrestGate", K.Scale.Root(), "SecureHandlerStateTemplate"), "ActionBars")
 		gate:SetAttribute("_onstate-crest", GATE)
 		gate:SetAttribute("_onstate-split", GATE)
 		gate:HookScript("OnShow", Gated)

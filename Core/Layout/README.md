@@ -109,7 +109,7 @@ KstyleUI.Layout.Register(frame, key, defaultPosition, opts)
 | Option | Meaning |
 | --- | --- |
 | `label` | The name on the mover plate and in the settings window. Default: the key. |
-| `module` | The module that owns the element, such as `"UnitFrames"`. Layout never shows a frame of a module that is not running. |
+| `module` | The module that owns the element, such as `"UnitFrames"`. Layout never shows a frame of a module that is not running, and gives the frame to `Widgets.ModuleRoot`, so the widget kit skips its restyle while the module is off. |
 | `resizable` | Layout owns the frame's width and height. Default size: the frame's size when it registers. |
 | `minWidth`, `maxWidth`, `minHeight`, `maxHeight` | Size limits in the frame's own units. Defaults 8 and 4096. |
 | `aspect` | `true` keeps the default proportions; a number is width over height. Only with `resizable`. |
