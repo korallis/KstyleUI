@@ -174,6 +174,17 @@ do
 	mark:SetPoint("CENTER")
 	assert(#env._blockedAnchors == 1, "control: the lockdown model records an anchoring call on a protected frame's texture")
 	env._blockedAnchors[1] = nil
+	local glowAnchors = 0
+	for _, method in ipairs({ "SetPoint", "ClearAllPoints" }) do
+		local anchor = strip.underGlow[method]
+		strip.underGlow[method] = function(self, ...)
+			glowAnchors = glowAnchors + 1
+			return anchor(self, ...)
+		end
+	end
+	K.Widgets.RestyleAll()
+	assert(glowAnchors == 0, "a protected strip restyled in combat leaves its glow for the end of combat, not "
+		.. glowAnchors .. " anchoring calls the game blocks")
 	env.UnregisterStateDriver(page, "visibility")
 	env.SetCombat(false)
 	env.RunTimers()

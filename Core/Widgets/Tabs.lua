@@ -71,6 +71,15 @@ local function Slide(strip, t)
 	strip.underGlow:SetWidth(w)
 end
 
+local function DrawUnderline(strip)
+	if Widgets.MayMove(strip) then
+		Widgets.ReanchorRegion(strip.underline)
+		Widgets.ReanchorRegion(strip.underGlow)
+	else
+		Widgets.ReanchorWhenMovable(strip)
+	end
+end
+
 local Tabs = {}
 
 function Tabs:IndexOf(value)
@@ -160,7 +169,7 @@ function Tabs:Layout()
 	if tx then
 		self.fromX, self.fromW, self.toX, self.toW = tx, tw, tx, tw
 		Slide(self, 1)
-		Widgets.Point(self.underGlow, "BOTTOMLEFT", self.underline, "TOPLEFT")
+		DrawUnderline(self)
 	end
 end
 
@@ -240,15 +249,6 @@ function Tabs:Restyle()
 	self:Paint()
 end
 
-local function DrawUnderline(strip)
-	if Widgets.MayMove(strip) then
-		Widgets.ReanchorRegion(strip.underline)
-		Widgets.ReanchorRegion(strip.underGlow)
-	else
-		Widgets.ReanchorWhenMovable(strip)
-	end
-end
-
 function Widgets.Tabs(parent, opts)
 	opts = opts or {}
 	local strip = CreateFrame("Frame", opts.name, parent or Scale.Root())
@@ -266,6 +266,7 @@ function Widgets.Tabs(parent, opts)
 	glow:SetTexture(shadowPath)
 	glow:SetBlendMode("ADD")
 	glow:SetTexCoord(GLOW_COLUMN - GLOW_REACH, GLOW_COLUMN + GLOW_REACH, 0, shadowTexels / 2 / Widgets.TEXTURE_TEXELS.shadow)
+	Widgets.Point(glow, "BOTTOMLEFT", strip.underline, "TOPLEFT")
 	strip.underGlow = glow
 	strip:HookScript("OnShow", DrawUnderline)
 	strip:SetTabs(opts.tabs, opts.value)
