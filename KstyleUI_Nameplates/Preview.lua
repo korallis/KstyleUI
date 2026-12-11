@@ -145,8 +145,8 @@ local layoutHooked = false
 
 local function ShowSample(shown)
 	local sample = Preview.sample
-	if sample then
-		sample:SetShown(shown and Plates.running and K.Layout.IsActive() == true)
+	if sample and Plates.running then
+		sample:SetShown(shown and K.Layout.IsActive() == true)
 	end
 end
 
