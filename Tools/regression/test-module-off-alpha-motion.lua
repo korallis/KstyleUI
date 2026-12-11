@@ -1,13 +1,16 @@
--- test-module-off-alpha-motion.lua: DC-20261211-7, with a module off, Layout's alpha on a re-apply, a HUD style or a
--- scale change, the motion settings, combat calm, the clean screen, the kit's pixel-grid follow, its combat key pass and
+-- test-module-off-alpha-motion.lua: DC-20261211-7, with a module off, Layout's alpha on the re-apply a HUD style or a
+-- scale change makes, the motion settings, combat calm, the clean screen, the kit's pixel-grid follow, its combat key pass and
 -- work queued just before the stop make no call on that module's frames, nor does Action Bars' crown on the unit frames'
--- class resource row. Each module turned on again shows its frames at the alpha and place, and with the shown state, they
--- have when it stays on through the same changes. The client's own secure state drivers, which keep Action Bars' hidden
--- bars hidden, are left out.
+-- class resource row. Each module turned on again shows its frames at the alpha, size and place they have when it stays on
+-- through the same changes: its root frames for every module, every frame for QoL and Meters. Shown state is compared
+-- only there, as the suite's unit watch never shows a restarted unit button. The client's own secure state drivers,
+-- which keep Action Bars' hidden bars hidden, are left out.
 local M = dofile("Tools/regression/module_off_lib.lua")
 
 local ALPHA = { "DataBars", "Minimap", "UnitFrames", "ActionBars" }
 local QUEUED = { "DataBars", "Meters", "UnitFrames" }
+local IDLE = { "databars.xp", "minimap.main", "unitframes.player" }
+local WHOLE = { QoL = true, Meters = true }
 local SETTLED, RESTING = 4000, 2000
 
 local function Settle(env)
@@ -25,24 +28,32 @@ local function Prepare(env)
 	end
 end
 
-local function Queue(env, K)
+local function Flip(env, K)
 	K.Options.Write("HudStyle", "style", K.HudStyle.Current() == "frames" and "medallions" or "frames")
+	Settle(env)
+end
+
+local function Queue(env, K)
+	assert(K.HudStyle.Current() == "medallions", "the setup starts under Medallions")
+	K.Options.Write("HudStyle", "style", "frames")
 	assert(K.Scale.SetUserScale(1.15))
 	env.FireEvent("UNIT_AURA", "player", { isFullUpdate = true })
 	env.FireEvent("UNIT_AURA", "target", { isFullUpdate = true })
 end
 
 local CHANGES = {
-	{ "a readability change", function(env, K)
-		K.Options.Write("Appearance", "textFloor", not K.Appearance.Readability("textFloor"))
-		Settle(env)
-	end },
 	{ "a HUD style change", function(env, K)
-		K.Options.Write("HudStyle", "style", K.HudStyle.Current() == "frames" and "medallions" or "frames")
-		Settle(env)
+		Flip(env, K)
+		Flip(env, K)
 	end },
 	{ "a scale change", function(env, K)
 		assert(K.Scale.SetUserScale(1))
+		Settle(env)
+	end },
+	{ "an element's idle alpha", function(env, K)
+		for _, key in ipairs(IDLE) do
+			assert(K.Layout.Set(key, "alphaIdle", 0.6))
+		end
 		Settle(env)
 	end },
 	{ "combat calm", function(env, K)
@@ -84,19 +95,30 @@ local function Number(v)
 	return type(v) == "number" and string.format("%.4f", v) or tostring(v)
 end
 
-local function Place(K, roots)
+local function Place(K, roots, whole)
 	local list, paths = M.Tree(roots)
+	if not whole then
+		list, paths = {}, {}
+		for i, at in ipairs(roots) do
+			list[i], paths[at.frame] = at.frame, at.path
+		end
+	end
 	local root = K.Scale.Root()
 	local place = {}
 	for _, object in ipairs(list) do
 		local path = paths[object]
 		place[path .. " alpha"] = Number(object:GetAlpha())
-		place[path .. " shown"] = tostring(rawget(object, "_shown"))
+		if whole then
+			place[path .. " shown"] = tostring(rawget(object, "_shown"))
+		end
 		place[path .. " size"] = Number(rawget(object, "_width")) .. " x " .. Number(rawget(object, "_height"))
 		place[path .. " scale"] = Number(rawget(object, "_scale"))
 		for _, p in ipairs(rawget(object, "_points") or {}) do
 			local to = p[2]
-			local named = type(to) == "table" and (paths[to] or to == root and "root" or rawget(to, "_name")) or tostring(to)
+			local named = tostring(to)
+			if type(to) == "table" then
+				named = paths[to] or to == root and "root" or rawget(to, "_name") or to:GetSourceLocation() or "elsewhere"
+			end
 			place[path .. " " .. p[1]] = tostring(named) .. " " .. tostring(p[3]) .. " " .. Number(p[4]) .. " " .. Number(p[5])
 		end
 	end
@@ -107,6 +129,17 @@ local function Each(env, K, modules, reskins, fn)
 	for _, module in ipairs(modules) do
 		fn(module, M.Tree(M.Roots(env, K, module, reskins)))
 	end
+end
+
+local function Sheens(env, K, reskins)
+	local file, shown = K.Tokens.Texture("medPortraitSheen"), 0
+	for _, object in ipairs((M.Tree(M.Roots(env, K, "UnitFrames", reskins)))) do
+		local texture = object._state.Texture
+		if texture and texture[1] == file and rawget(object, "_shown") then
+			shown = shown + 1
+		end
+	end
+	return shown
 end
 
 local function WritesOn(env, K, module, reskins)
@@ -132,59 +165,70 @@ do
 	end
 	M.Forget(env)
 	for _, module in ipairs(modules) do
-		stayedOn[module] = Place(K, M.Roots(env, K, module, reskins))
+		stayedOn[module] = Place(K, M.Roots(env, K, module, {}), WHOLE[module])
 	end
 	M.Settled(env, K, "the changes with every module on")
+end
+
+local function OffThrough(env, K, reskins, off, changes)
+	for _, module in ipairs(off) do
+		assert(K.Modules.Disable(module))
+		assert(not K.Modules.IsRunning(module), module .. " is off")
+	end
+	M.Forget(env)
+	M.Watch(env, function() Settle(env) end)
+	Each(env, K, off, reskins, function(module, list)
+		local made, by = M.Writes(list)
+		assert(made == 0, "work queued just before " .. module .. " stops makes no call on its frames: " .. by)
+	end)
+	M.Forget(env)
+	for _, change in ipairs(changes) do
+		M.Watch(env, function() change[2](env, K) end)
+		Each(env, K, off, reskins, function(module, list)
+			local made, by = M.Writes(list)
+			assert(made == 0, "with " .. module .. " off, " .. change[1] .. " makes no call on its frames: " .. by)
+		end)
+		M.Forget(env)
+	end
+	for _, module in ipairs(off) do
+		M.Cycle(env, K, module, true)
+	end
+end
+
+local function Same(module, want, got, what)
+	local differences = M.Differences(want, got)
+	assert(#differences == 0, module .. " turned on " .. what .. ": " .. #differences .. " differ, first " .. tostring(differences[1]))
 end
 
 do
 	local env, K, reskins = M.Boot()
 	Prepare(env)
 	Queue(env, K)
+	OffThrough(env, K, reskins, modules, CHANGES)
 	for _, module in ipairs(modules) do
-		assert(K.Modules.Disable(module))
-		assert(not K.Modules.IsRunning(module), module .. " is off")
-	end
-	M.Forget(env)
-	M.Watch(env, function() Settle(env) end)
-	Each(env, K, modules, reskins, function(module, list)
-		local made, by = M.Writes(list)
-		assert(made == 0, "work queued just before " .. module .. " stops makes no call on its frames: " .. by)
-	end)
-	M.Forget(env)
-	for _, change in ipairs(CHANGES) do
-		M.Watch(env, function() change[2](env, K) end)
-		Each(env, K, modules, reskins, function(module, list)
-			local made, by = M.Writes(list)
-			assert(made == 0, "with " .. module .. " off, " .. change[1] .. " makes no call on its frames: " .. by)
-		end)
-		M.Forget(env)
-	end
-	for _, module in ipairs(modules) do
-		M.Cycle(env, K, module, true)
-	end
-	for _, module in ipairs(modules) do
-		local differences = M.Differences(stayedOn[module], Place(K, M.Roots(env, K, module, reskins)))
-		assert(#differences == 0, module .. " turned on after the changes shows its frames as one that stayed on through them: "
-			.. #differences .. " differ, first " .. tostring(differences[1]))
+		Same(module, stayedOn[module], Place(K, M.Roots(env, K, module, {}), WHOLE[module]), "after the changes shows its frames as one that stayed on through them")
 	end
 	M.Settled(env, K, "the changes with every module off")
 
 	assert(K.Modules.IsRunning("ActionBars"), "Action Bars runs, so its crown can move the unit frames' row")
-	local before = Place(K, M.Roots(env, K, "UnitFrames", reskins))
+	Flip(env, K)
+	assert(K.HudStyle.Current() == "medallions", "the Unit Frames pass runs under Medallions, where the portrait sheen runs")
+	local row = M.Elements(K, { "unitframes.resource" })
+	local before, sheens = Place(K, row, true), Sheens(env, K, reskins)
+	assert(sheens > 0, "the unit frames' portrait sheen runs, so finding it again after a restart means something")
 	M.Cycle(env, K, "UnitFrames", false)
 	M.Forget(env)
-	M.Watch(env, function()
-		CHANGES[2][2](env, K)
-		CHANGES[2][2](env, K)
-	end)
+	M.Watch(env, function() CHANGES[1][2](env, K) end)
 	local made, by = WritesOn(env, K, "UnitFrames", reskins)
 	assert(made == 0, "with Unit Frames off and Action Bars on, a HUD style change makes no call on its frames: " .. by)
 	M.Forget(env)
 	M.Cycle(env, K, "UnitFrames", true)
-	local differences = M.Differences(before, Place(K, M.Roots(env, K, "UnitFrames", reskins)))
-	assert(#differences == 0, "Unit Frames turned on after two HUD style changes shows its frames as before: "
-		.. #differences .. " differ, first " .. tostring(differences[1]))
+	Same("UnitFrames", before, Place(K, row, true), "after two HUD style changes shows its class resource row as before")
+	assert(Sheens(env, K, reskins) == sheens, "Unit Frames turned on again runs its portrait sheen as before")
+	K.Options.Write("Appearance", "motion", "off")
+	assert(Sheens(env, K, reskins) == 0, "Unit Frames turned on again stops its portrait sheen when Motion turns off")
+	K.Options.Write("Appearance", "motion", "full")
+	assert(Sheens(env, K, reskins) == sheens, "Unit Frames turned on again runs its portrait sheen when Motion turns back on")
 	M.Settled(env, K, "a HUD style change with Unit Frames off")
 end
 

@@ -288,12 +288,22 @@ function Motion.TrackGroup(group, settle)
 	return group
 end
 
-function Motion.Settle()
-	while #active > 0 do
-		Motion.Stop(active[#active].handle, true)
+function Motion.Settle(on)
+	if on == nil then
+		while #active > 0 do
+			Motion.Stop(active[#active].handle, true)
+		end
+	else
+		local due = {}
+		for i = 1, #active do
+			if on(active[i].obj) then due[#due + 1] = active[i].handle end
+		end
+		for i = 1, #due do
+			Motion.Stop(due[i], true)
+		end
 	end
 	for group, settle in pairs(groups) do
-		if group:IsPlaying() then
+		if group:IsPlaying() and (on == nil or on(group:GetParent())) then
 			group:Stop()
 			settle(group)
 		end

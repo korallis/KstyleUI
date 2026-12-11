@@ -150,7 +150,14 @@ function Rest.Level(key)
 	return level
 end
 
+local missed = {}
+
 local function Follow(key, duration)
+	if Layout.ModuleOff(key) then
+		missed[key] = true
+		return
+	end
+	missed[key] = nil
 	local level = Rest.Level(key)
 	for _, frame in ipairs(followers[key]) do
 		local from = frame:GetAlpha()
@@ -545,6 +552,17 @@ Store.RegisterDefaults(SECTION, Rest.defaults)
 ns.Options.Register(SECTION, Rest.Schema)
 
 ns.Events.Register(FADE, "PLAYER_LOGIN", Rest.Listen)
+ns.Callbacks.Register("ModuleChanged", FADE, function(_, name, on)
+	if not on then
+		return
+	end
+	for key in pairs(missed) do
+		local el = Layout.Element(key)
+		if el and el.module == name then
+			Follow(key, 0)
+		end
+	end
+end)
 ns.Callbacks.Register("ProfileChanged", FADE, Rest.Listen)
 ns.Callbacks.Register("SettingChanged", FADE, function(_, module)
 	if module == SECTION or module == "ActionBars" then
