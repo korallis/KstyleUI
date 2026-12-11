@@ -2547,4 +2547,16 @@ function Windows.Spec(key)
 	error("no window " .. tostring(key))
 end
 
+-- InspectLoad(env) stands in for Blizzard_InspectUI loading on demand: the addon counts as loaded and its slot list
+-- exists (INSPECTPAPERDOLLFRAME_SLOTS, Camelot/Blizzard_InspectUI.lua:13 at 9dc84f0).
+function Windows.InspectLoad(env)
+	env._loaded.Blizzard_InspectUI = true
+	env.INSPECTPAPERDOLLFRAME_SLOTS = {
+		"InspectHeadSlot", "InspectNeckSlot", "InspectShoulderSlot", "InspectBackSlot", "InspectChestSlot",
+		"InspectShirtSlot", "InspectTabardSlot", "InspectWristSlot", "InspectHandsSlot", "InspectWaistSlot",
+		"InspectLegsSlot", "InspectFeetSlot", "InspectFinger0Slot", "InspectFinger1Slot", "InspectTrinket0Slot",
+		"InspectTrinket1Slot", "InspectMainHandSlot", "InspectSecondaryHandSlot", "InspectRangedSlot",
+	}
+end
+
 return Windows
