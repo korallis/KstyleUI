@@ -67,6 +67,9 @@ end
 
 -- Check every row the list shows wholly inside its view.
 local function check(page, width, height)
+	local win = ns.Window.Frame()
+	assert(math.abs(win:GetWidth() - width) < EPS and math.abs(win:GetHeight() - height) < EPS,
+		page .. ": the window is " .. win:GetWidth() .. " by " .. win:GetHeight() .. ", not " .. width .. " by " .. height)
 	local content = ns.Window.Parts().content
 	local view = rect(content.view)
 	local scene = Scene.Build(env)
