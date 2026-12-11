@@ -248,7 +248,7 @@ ns.Options.Register(SECTION, Widgets.Schema)
 
 local tracked = {}
 local owners = setmetatable({}, { __mode = "k" })
-local deferred = {}
+local skipped = {}
 local NONE = {}
 
 function Widgets.Track(widget)
@@ -302,9 +302,9 @@ local function DeferModulesOff()
 	for frame, module in pairs(owners) do
 		if Modules.IsRegistered(module) and not Modules.IsRunning(module) then
 			off[frame] = module
-			local roots = deferred[module] or {}
+			local roots = skipped[module] or {}
 			roots[frame] = true
-			deferred[module] = roots
+			skipped[module] = roots
 		end
 	end
 	return off
@@ -2347,11 +2347,11 @@ local function RestyleRunning()
 end
 
 local function RestyleDeferred(_, module)
-	local roots = deferred[module]
+	local roots = skipped[module]
 	if not roots then
 		return
 	end
-	deferred[module] = nil
+	skipped[module] = nil
 	local seen = {}
 	for text in pairs(textRole) do
 		if Under(text, roots, seen) then

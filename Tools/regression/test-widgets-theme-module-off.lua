@@ -251,7 +251,8 @@ local function QoLParts(env, K)
 	return parts
 end
 
-local stayedOn, themed, restyles, modules, original = {}, {}, {}, nil, nil
+local stayedOn, themed, restyles = {}, {}, {}
+local modules, original
 do
 	local env, K, reskins = Boot()
 	modules, original = Running(K), Read(K)
