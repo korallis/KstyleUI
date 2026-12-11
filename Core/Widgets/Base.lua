@@ -2444,6 +2444,9 @@ local function SettleMotion(module)
 end
 
 ns.Callbacks.Register("ModuleChanged", SECTION, function(_, module, on)
+	if module == nil then
+		return
+	end
 	stopped[module] = not on or nil
 	if on then
 		FollowAgain(module)

@@ -807,12 +807,14 @@ local function RestyleWidgets()
 		local el = byFrame[frame]
 		if not (el and ModuleOff(el)) then
 			roots[frame] = true
-			scaledRoots[frame] = nil
 		end
 	end
 	if next(roots) then
 		ns.Widgets.RestyleUnder(roots)
 		ns.Widgets.PlaceAgain(roots)
+	end
+	for frame in pairs(roots) do
+		scaledRoots[frame] = nil
 	end
 end
 
