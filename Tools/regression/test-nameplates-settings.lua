@@ -229,6 +229,49 @@ do
 	assert(not ns.Sample:IsShown(), "and hides it on leaving")
 end
 
+do
+	local function NameplatesHooks(overlay)
+		local n = 0
+		for _, call in ipairs(overlay._calls) do
+			local handler = call.method == "HookScript" and call.args[1] == "OnHide" and call.args[2]
+			if handler and debug.getinfo(handler, "S").source:find("KstyleUI_Nameplates/", 1, true) then n = n + 1 end
+		end
+		return n
+	end
+
+	local env, K, ns = N.New()
+	K.Modules.Disable("Nameplates")
+	env.RunTimers()
+	assert(K.Layout.Enter())
+	local overlay = K.Layout.Mode.Overlay()
+	assert(NameplatesHooks(overlay) == 0, "Nameplates off when Layout Mode first opens hooks nothing on its overlay")
+	K.Modules.Enable("Nameplates")
+	env.RunTimers()
+	assert(NameplatesHooks(overlay) == 1 and ns.Sample:IsShown(), "Nameplates turned on in Layout Mode hooks the overlay once and shows the sample")
+	overlay:Hide()
+	assert(not ns.Sample:IsShown(), "and the overlay hiding hides the sample")
+	K.Layout.Exit(true)
+	assert(K.Layout.Enter())
+	assert(NameplatesHooks(overlay) == 1, "Layout Mode opened again does not hook its overlay twice")
+	K.Layout.Exit(true)
+	assert(#env._errors == 0 and K.ErrorCount() == 0, "no error: " .. tostring(env._errors[1]))
+end
+
+-- A stop that throws, here on a plate the client refuses, still hides the sample first.
+do
+	local env, K, ns = N.New()
+	local base = N.Add(env, "nameplate1")
+	assert(K.Layout.Enter())
+	assert(ns.Sample:IsShown(), "the sample shows in Layout Mode")
+	base.UnitFrame._denied = true
+	K.Modules.Disable("Nameplates")
+	env.RunTimers()
+	assert(K.ErrorCount() > 0, "the stop throws on the refused plate, so the sample hiding after it means something")
+	assert(not ns.Sample:IsShown(), "a stop that throws leaves the sample hidden in Layout Mode")
+	K.Layout.Exit(true)
+	assert(not ns.Sample:IsShown(), "and after it")
+end
+
 -- The live preview -----------------------------------------------------------------------------------
 
 do
