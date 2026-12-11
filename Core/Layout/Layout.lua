@@ -947,7 +947,9 @@ local function PlaceGeometry(el, quiet)
 end
 
 local function ApplyGeometry(el, quiet)
-	PlaceGeometry(el, quiet)
+	if not ModuleOff(el) then
+		PlaceGeometry(el, quiet)
+	end
 	Applied(el)
 end
 
