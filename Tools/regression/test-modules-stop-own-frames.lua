@@ -26,7 +26,7 @@ local function Rescale(env, K, module)
 	env.RunTimers()
 end
 
-local stayedOn, modules = {}, nil
+local stayedOn, modules = {}
 do
 	local env, K, reskins = M.Boot()
 	modules = M.Running(K)
