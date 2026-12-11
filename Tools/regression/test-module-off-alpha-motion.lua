@@ -7,9 +7,12 @@
 -- on start that another module's start would hide: the restyle an element's scale change queues just before Group Frames
 -- stops, the player frame's idle opacity under a fixed scale and its portrait sheen, a target's death fade cut short by
 -- the stop, the player frame joining a rest under way, Action Bars' slab after the clean screen wakes while it is off,
--- and a region the kit pins to a frame that resizes while its module is off. The client's own secure state drivers,
--- which keep Action Bars' hidden bars hidden, are left out.
+-- another panel's rest fade a module's start leaves running, the slab's rest fade cut short by Action Bars' stop, a
+-- region the kit pins to a frame that resizes while its module is off, and the quest tracker combat calm dimmed when
+-- Skins stops before calm wakes. The client's own secure state drivers, which keep Action Bars' hidden bars hidden,
+-- are left out.
 local M = dofile("Tools/regression/module_off_lib.lua")
+local W = dofile("Tools/regression/widget_env.lua")
 
 local ALPHA = { "DataBars", "Minimap", "UnitFrames", "ActionBars" }
 local QUEUED = { "DataBars", "Meters", "UnitFrames" }
@@ -20,6 +23,10 @@ local SETTLED, RESTING = 4000, 2000
 
 local function Settle(env)
 	env.RunTimers()
+end
+
+local function Run(env, seconds)
+	for _ = 1, math.ceil(seconds / 0.1) do W.Tick(env, 0.1) end
 end
 
 local function Prepare(env)
@@ -307,29 +314,40 @@ do
 	env.SetTarget(false)
 	M.Cycle(env, K, "UnitFrames", true)
 
-	K.Options.Write("Appearance", "motion", "off")
 	assert(K.Layout.Set("unitframes.player", "alphaIdle", 1))
 	M.Cycle(env, K, "UnitFrames", false)
 	Rest(env, K)
+	Run(env, 0.2)
+	local first, player = K.Layout.Element("actionbars.bar1").frame, K.Layout.Element("unitframes.player").frame
+	local resting, easing, followers = Number(K.Layout.Rest.Level("actionbars.bar1")), Number(first:GetAlpha()), {}
+	assert(easing ~= Number(1) and easing ~= resting, "bar 1 eases into the rest, so finding its fade untouched by another module's start means something: " .. easing)
 	M.Cycle(env, K, "UnitFrames", true)
-	local resting, followers = Number(K.Layout.Element("actionbars.bar1").frame:GetAlpha()), {}
-	alpha = Number(K.Layout.Element("unitframes.player").frame:GetAlpha())
-	assert(resting ~= Number(1) and alpha == resting, "Unit Frames turned on while the clean screen rests shows the player frame at rest with bar 1, " .. resting .. ", not " .. alpha)
+	assert(Number(first:GetAlpha()) == easing, "Unit Frames turned on while the clean screen eases into its rest leaves bar 1 where its fade was, " .. easing .. ", not " .. Number(first:GetAlpha()))
+	alpha = Number(player:GetAlpha())
+	assert(alpha == resting, "Unit Frames turned on while the clean screen rests shows the player frame at rest at once, " .. resting .. ", not " .. alpha)
 	for _, at in ipairs(M.Made(env, { "KstyleUI_ActionBars/Slab.lua" })) do
-		if Number(at.frame:GetAlpha()) == resting then followers[#followers + 1] = at.frame end
+		if Number(at.frame:GetAlpha()) == easing then followers[#followers + 1] = at.frame end
 	end
-	assert(#followers > 0, "with Motion off the clean screen rests Action Bars' slab at once, so finding it caught up means something")
+	assert(#followers > 0, "Action Bars' slab eases into the rest with bar 1, so finding no call on it after the stop means something")
 	M.Cycle(env, K, "ActionBars", false)
-	env.SetTarget(true)
-	Settle(env)
+	M.Forget(env)
+	M.Watch(env, function()
+		Run(env, 1)
+		env.SetTarget(true)
+		Settle(env)
+		Run(env, 1)
+	end)
+	made, by = WritesOn(env, K, "ActionBars", reskins)
+	assert(made == 0, "with Action Bars stopped while the clean screen eases its slab into the rest, the fade and the wake after it make no call on its frames: " .. by)
+	M.Forget(env)
 	assert(not K.Layout.Rest.Quiet(), "a target wakes the clean screen")
 	M.Cycle(env, K, "ActionBars", true)
-	local bar = Number(K.Layout.Element("actionbars.bar1").frame:GetAlpha())
+	local bar = Number(first:GetAlpha())
+	assert(bar ~= resting, "the clean screen woke, so bar 1 is back from its rest")
 	for _, frame in ipairs(followers) do
 		assert(Number(frame:GetAlpha()) == bar, "Action Bars turned on after the clean screen woke shows its slab at bar 1's opacity, " .. bar .. ", not " .. Number(frame:GetAlpha()))
 	end
 	env.SetTarget(false)
-	K.Options.Write("Appearance", "motion", "full")
 	Settle(env)
 
 	local stays, stayed = Pinned(env, K, "Minimap")
@@ -347,6 +365,21 @@ do
 	M.Forget(env)
 	M.Cycle(env, K, "QoL", true)
 	assert(Pin(stopped) == Pin(stayed), "QoL turned on again places a region the kit pins to its frame as one that stayed on: " .. Pin(stopped) .. ", not " .. Pin(stayed))
+
+	local tracker = env.CreateFrame("Frame", "ObjectiveTrackerFrame", env.UIParent)
+	env.SetCombat(true)
+	Settle(env)
+	Run(env, 1)
+	assert(Number(tracker:GetAlpha()) == Number(K.Layout.Calm.STORY), "combat calm dims Blizzard's quest tracker while Skins runs, so finding no call on it after Skins stops means something")
+	env.SetCombat(false)
+	Settle(env)
+	M.Cycle(env, K, "Skins", false)
+	assert(Number(tracker:GetAlpha()) == Number(1), "Skins stopping before combat calm wakes gives Blizzard's quest tracker back at full opacity at once, not " .. Number(tracker:GetAlpha()))
+	M.Forget(env)
+	M.Watch(env, function() Run(env, K.Layout.Calm.DELAY + 1) end)
+	made, by = M.Writes({ tracker })
+	assert(made == 0, "with Skins off, combat calm's wake makes no call on the quest tracker it dimmed: " .. by)
+	M.Forget(env)
 	M.Settled(env, K, "the single-module passes")
 end
 

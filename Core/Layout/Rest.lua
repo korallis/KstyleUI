@@ -297,22 +297,27 @@ local function Joins(el)
 		and not (type(cfg) == "table" and cfg.fade == true)
 end
 
+local function Take(panel, key)
+	members[key] = nil
+	local el = Layout.Element(key)
+	if el and Layout.Live(key) and Plain(el.frame:IsShown()) == true and HookTree(el.frame, panel, 0) then
+		members[key] = Joins(el)
+		for _, frame in ipairs(followers[key] or NONE) do
+			HookTree(frame, panel, 0)
+		end
+		local ok, inside = pcall(el.frame.IsMouseOver, el.frame)
+		if ok and Plain(inside) == true then
+			hovered[panel] = true
+		end
+	end
+end
+
 local function Gather()
 	members = {}
 	for panel, keys in pairs(Rest.PANELS) do
 		if On(panel) then
 			for _, key in ipairs(keys) do
-				local el = Layout.Element(key)
-				if el and Layout.Live(key) and Plain(el.frame:IsShown()) == true and HookTree(el.frame, panel, 0) then
-					members[key] = Joins(el)
-					for _, frame in ipairs(followers[key] or NONE) do
-						HookTree(frame, panel, 0)
-					end
-					local ok, inside = pcall(el.frame.IsMouseOver, el.frame)
-					if ok and Plain(inside) == true then
-						hovered[panel] = true
-					end
-				end
+				Take(panel, key)
 			end
 		end
 	end
@@ -556,19 +561,16 @@ ns.Callbacks.Register("ModuleChanged", FADE, function(_, name, on)
 	if not on then
 		return
 	end
-	local owned = {}
-	for key in pairs(panelOf) do
+	for key, panel in pairs(panelOf) do
 		local el = Layout.Element(key)
 		if el and el.module == name then
-			owned[#owned + 1] = key
-		end
-	end
-	if #owned > 0 then
-		Rest.Regather()
-	end
-	for _, key in ipairs(owned) do
-		if missed[key] then
-			Follow(key, 0)
+			if quiet and On(panel) then
+				Take(panel, key)
+				Layout.RefreshAlpha(key, 0)
+			end
+			if followers[key] and (quiet or missed[key]) then
+				Follow(key, 0)
+			end
 		end
 	end
 end)
