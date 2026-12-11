@@ -34,7 +34,7 @@ local function Open(saved, closed)
 		saved = saved,
 		setup = function(env)
 			env.InspectFrame_LoadUI = function()
-				env._loaded.Blizzard_InspectUI = true
+				Windows.InspectLoad(env)
 				return true
 			end
 		end,
