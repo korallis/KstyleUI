@@ -4,6 +4,9 @@ local _, ns = ...
 local K = KstyleUI
 local Settings, Inventory, Bank, Blizzard, Junk, Alts = ns.Settings, ns.Inventory, ns.Bank, ns.Blizzard, ns.Junk, ns.Alts
 local MODULE = Settings.MODULE
+local WINDOWED = { Inventory, Bank }
+
+local parts = K.Parts.New({ Inventory, Bank, Junk, Alts }, "Enable", "Disable")
 
 local function Dispatch(event, ...)
 	local list = ns.handlers[event]
@@ -11,14 +14,17 @@ local function Dispatch(event, ...)
 		return
 	end
 	for i = 1, #list do
-		K.Call(list[i], event, ...)
+		local handler = list[i]
+		if not parts.Failed(handler.owner) then
+			K.Call(handler.fn, event, ...)
+		end
 	end
 end
 
 local function Restyle()
-	for _, window in ipairs({ Inventory.window or false, Bank.window or false }) do
-		if window then
-			window:Paint(true)
+	for _, part in ipairs(WINDOWED) do
+		if part.window and not parts.Failed(part) then
+			part.window:Paint(true)
 		end
 	end
 end
@@ -26,23 +32,27 @@ end
 local engaged = false
 
 local function SettingsChanged(_, key)
-	Inventory.SettingsChanged(key)
-	Bank.SettingsChanged(key)
+	for _, part in ipairs(WINDOWED) do
+		if not parts.Failed(part) then
+			part.SettingsChanged(key)
+		end
+	end
 	ns.Quick.Sync(engaged)
 end
 
 local function Engage()
-	if engaged or not Blizzard.Start() then
+	if engaged then
+		return
+	end
+	if Blizzard.GamepadStyle() then
+		ns.Log("the gamepad interface style is on; Blizzard's bags stay, because its D-pad navigates them")
 		return
 	end
 	engaged = true
 	for event in pairs(ns.handlers) do
 		K.Events.Register(MODULE, event, Dispatch)
 	end
-	Inventory.Enable()
-	Bank.Enable()
-	Junk.Enable()
-	Alts.Enable()
+	parts.Start()
 	ns.Quick.Sync(true)
 end
 
@@ -50,15 +60,11 @@ local function Disengage()
 	if engaged then
 		engaged = false
 		ns.Quick.Sync(false)
-		Alts.Disable()
-		Junk.Disable()
-		Bank.Disable()
-		Inventory.Disable()
+		parts.Stop()
 		for event in pairs(ns.handlers) do
 			K.Events.Unregister(MODULE, event)
 		end
 	end
-	Blizzard.Stop()
 end
 
 local function FollowStyle()
@@ -91,9 +97,10 @@ local function Enable()
 	K.Callbacks.Register("ThemeChanged", MODULE, Restyle)
 	K.Callbacks.Register("ScaleChanged", MODULE, Restyle)
 	K.Callbacks.Register("LayoutChanged", MODULE, function(_, key)
-		local window = (key == Inventory.KEY and Inventory.window) or (key == Bank.KEY and Bank.window)
-		if window then
-			window:ScaleChanged()
+		for _, part in ipairs(WINDOWED) do
+			if key == part.KEY and part.window and not parts.Failed(part) then
+				part.window:ScaleChanged()
+			end
 		end
 	end)
 	Engage()
@@ -103,7 +110,7 @@ local function Check()
 	if not K.Modules.IsRunning(MODULE) then
 		return true, "off"
 	end
-	if not Blizzard.IsActive() then
+	if not engaged then
 		return true, "standing down for the gamepad interface style"
 	end
 	local window = Inventory.window

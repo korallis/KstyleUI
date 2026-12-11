@@ -36,6 +36,22 @@ local function Plain(value, kind)
 end
 Data.Plain = Plain
 
+local BANKERS = { "Banker", "CharacterBanker", "AccountBanker" }
+
+function Data.IsBanker(kind)
+	kind = Plain(kind, "number")
+	local types = Enum and Enum.PlayerInteractionType
+	if not kind or not types then
+		return false
+	end
+	for _, name in ipairs(BANKERS) do
+		if types[name] == kind then
+			return true
+		end
+	end
+	return false
+end
+
 function Data.Grid(count, columns)
 	count = max(0, floor(Plain(count, "number") or 0))
 	if count == 0 then

@@ -91,6 +91,7 @@ end
 Timer.Start = Timer.Apply
 
 function Timer:Stop()
+	ns.SetLive(KEY, false)
 	if not self.holder then return end
 	ns.UnwatchAll(self)
 	if self.ticker then self.ticker:Cancel() end

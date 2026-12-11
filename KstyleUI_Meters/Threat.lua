@@ -260,6 +260,13 @@ local function Schedule()
 	C_Timer.After(UPDATE_DELAY, ScheduledUpdate)
 end
 
+local function RefitDamage()
+	local list = ns.Damage.list
+	if list and list.panel:IsShown() then
+		list:Fit()
+	end
+end
+
 function Dock()
 	local holder = Threat.holder
 	local place = K.Layout.Dock.AtDefaultPlace(KEY)
@@ -275,7 +282,7 @@ function Dock()
 		holder:SetSize(Threat.soloWidth, Threat.soloHeight)
 		Threat.soloWidth, Threat.soloHeight = nil, nil
 		Threat.list:Fit()
-		ns.Damage.list:Fit()
+		RefitDamage()
 	end
 	if both then
 		Threat.soloWidth = Threat.soloWidth or holder:GetWidth()
@@ -367,13 +374,14 @@ function Threat:Apply()
 end
 
 function Threat:Stop()
+	ns.SetLive(KEY, false)
 	if not self.holder then
 		return
 	end
 	ns.UnwatchAll(self)
 	if self.paired then
 		self.paired = false
-		ns.Damage.list:Fit()
+		RefitDamage()
 	end
 	Alarm(false)
 	self.list:SetWarning(Logic.NO_WARNING)

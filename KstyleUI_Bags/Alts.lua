@@ -20,6 +20,7 @@ local me
 local myKey
 local scanQueued = false
 local registered = false
+local atBank = false
 
 local Plain = Data.Plain
 
@@ -225,9 +226,20 @@ local function ScanSoon()
 end
 
 local function BankChanged()
-	if me and ns.Bank and ns.Bank.IsAtBank() then
+	if me and atBank then
 		Alts.ScanBank()
 	end
+end
+
+local function BankOpened()
+	atBank = true
+	if me then
+		Alts.ScanBank()
+	end
+end
+
+local function BankClosed()
+	atBank = false
 end
 
 local function ItemID(data)
@@ -441,17 +453,24 @@ local function Register()
 	end)
 end
 
-ns.On("BAG_UPDATE_DELAYED", ScanSoon)
-ns.On("BAG_CONTAINER_UPDATE", ScanSoon)
-ns.On("BANKFRAME_OPENED", function()
-	if me then
-		Alts.ScanBank()
+ns.On(Alts, "BAG_UPDATE_DELAYED", ScanSoon)
+ns.On(Alts, "BAG_CONTAINER_UPDATE", ScanSoon)
+ns.On(Alts, "BANKFRAME_OPENED", BankOpened)
+ns.On(Alts, "BANKFRAME_CLOSED", BankClosed)
+ns.On(Alts, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, kind)
+	if Data.IsBanker(kind) and not atBank then
+		BankOpened()
 	end
 end)
-ns.On("BANK_TABS_CHANGED", BankChanged)
-ns.On("PLAYERBANKSLOTS_CHANGED", BankChanged)
-ns.On("PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", BankChanged)
-ns.On("PLAYER_LOGOUT", function()
+ns.On(Alts, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, kind)
+	if Data.IsBanker(kind) then
+		BankClosed()
+	end
+end)
+ns.On(Alts, "BANK_TABS_CHANGED", BankChanged)
+ns.On(Alts, "PLAYERBANKSLOTS_CHANGED", BankChanged)
+ns.On(Alts, "PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED", BankChanged)
+ns.On(Alts, "PLAYER_LOGOUT", function()
 	if me then
 		Alts.ScanBags()
 	end
@@ -476,8 +495,9 @@ end
 
 function Alts.Disable()
 	if me then
-		Alts.ScanBags()
+		K.Call(Alts.ScanBags)
 	end
 	me = nil
 	store = nil
+	atBank = false
 end
