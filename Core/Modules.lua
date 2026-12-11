@@ -112,6 +112,10 @@ function Modules.IsRunning(name)
 	return entry ~= nil and entry.running
 end
 
+function Modules.IsRegistered(name)
+	return entries[name] ~= nil
+end
+
 function Modules.HasFailed(name)
 	local entry = entries[name]
 	return entry ~= nil and entry.failed

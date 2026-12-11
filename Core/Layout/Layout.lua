@@ -258,6 +258,11 @@ local function IsLive(el)
 	return el.live ~= false and ModuleRunning(el)
 end
 
+local function ModuleOff(el)
+	local module = el.module
+	return module ~= nil and ns.Modules.IsRegistered(module) and not ns.Modules.IsRunning(module)
+end
+
 local elements, order = {}, {}
 local links = {}
 local presetLinked = {}
@@ -1061,7 +1066,7 @@ local function FollowSize(el, frame)
 	el.width, el.height = w * f, h * f
 	Applied(el)
 	RefreshLinks(el.key)
-	if el.opts.resizable or not ModuleRunning(el) then
+	if el.opts.resizable or ModuleOff(el) then
 		return
 	end
 	local pixel = Scale.Pixel(1)
@@ -1107,7 +1112,7 @@ local refreshing = {}
 function RefreshLinks(key)
 	for _, el in pairs(links) do
 		local s = el.settings
-		if (s.attachTo == key and Layout.CanAttach(el.key, key) or el.clear == key or s.link and (s.link.width == key or s.link.height == key)) and not refreshing[el] and ModuleRunning(el) then
+		if (s.attachTo == key and Layout.CanAttach(el.key, key) or el.clear == key or s.link and (s.link.width == key or s.link.height == key)) and not refreshing[el] and not ModuleOff(el) then
 			refreshing[el] = true
 			Apply(el)
 			refreshing[el] = nil
@@ -1425,7 +1430,7 @@ function Layout.Register(frame, key, defaultPosition, opts)
 			frame.Restyle = function(self, ...)
 				restyle(self, ...)
 				local owner = byFrame[self]
-				if owner and (owner.opts.resizable or owner.opts.scalable) and ModuleRunning(owner) and MayMove(self) then
+				if owner and (owner.opts.resizable or owner.opts.scalable) and not ModuleOff(owner) and MayMove(self) then
 					ApplyGeometry(owner)
 					RefreshLinks(owner.key)
 				end

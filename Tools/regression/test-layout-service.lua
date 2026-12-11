@@ -711,6 +711,22 @@ do
 end
 
 do
+	local env, K = New()
+	assert(K.Features.modules.Options ~= nil and not K.Modules.IsRegistered("Options"), "the settings window's module is listed but never starts or stops")
+	local panel = OwnedPanel(K, "Test.Settings", "Options")
+	local linked = Element(K, "Test.SettingsLinked", { label = "Settings linked", module = "Options" })
+	assert(K.Layout.Update("Test.SettingsLinked", { attachTo = "Test.Settings", side = "below" }))
+	env.RunTimers()
+	local placed = Geometry(panel)
+	local before = AnchorAndScaleCalls(linked)
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(Geometry(panel) == placed and panel:GetWidth() == LAYOUT_WIDTH, "an element of a module that never starts or stops, as the settings window is, still follows Layout after a theme change: " .. Geometry(panel))
+	assert(AnchorAndScaleCalls(linked) > before, "and so does one attached to it")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
 	local env, K = UnitFramesEnv()
 	local Layout = K.Layout
 	OwnedPanel(K, "Test.Anchor")
