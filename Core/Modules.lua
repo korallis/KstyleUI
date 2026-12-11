@@ -38,8 +38,8 @@ local function start(entry)
 	end
 	entry.failed = true
 	entry.failureTrace = ns.LastErrorTrace()
-	ns.Call(entry.def.Disable, entry.def)
 	release(entry)
+	ns.Call(entry.def.Disable, entry.def)
 	log(entry.name, "Enable failed" .. (entry.failureTrace and " at " .. entry.failureTrace or "") .. "; Disable ran to clean up")
 	ns.Callbacks.Fire("ModuleChanged", entry.name, false)
 end
@@ -48,8 +48,8 @@ local function stop(entry)
 	if not entry.running then
 		return
 	end
-	ns.Call(entry.def.Disable, entry.def)
 	release(entry)
+	ns.Call(entry.def.Disable, entry.def)
 	log(entry.name, "disabled")
 	ns.Callbacks.Fire("ModuleChanged", entry.name, false)
 	if entry.def.reskin then

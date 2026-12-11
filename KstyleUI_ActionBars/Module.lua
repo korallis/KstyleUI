@@ -642,10 +642,14 @@ local function RetireBars()
 		local bar = ns.bars[def.key]
 		if bar then
 			K.Call(bar.Conceal, bar)
+			if def.kind == "action" then
+				K.Call(bar.StopPaging, bar)
+			end
+			K.Call(bar.UpdateLive, bar)
 		end
 	end
 	K.Call(ns.ApplyBindings)
-	K.Call(ns.Vehicle.Update)
+	K.Call(ns.Vehicle.Hide)
 end
 
 local function Disable()
@@ -653,9 +657,8 @@ local function Disable()
 	ns.enabling = false
 	ns.running = false
 	K.Call(ns.Consumables.Disable)
-	if not K.Call(ApplyAll) then
-		RetireBars()
-	end
+	K.Call(ns.Slab.Disable)
+	K.Call(HoldSlab, RetireBars)
 	for _, def in ipairs(ns.BARS) do
 		local bar = ns.bars[def.key]
 		if bar then
@@ -665,7 +668,6 @@ local function Disable()
 	K.Call(ns.Flyout.Close)
 	K.Call(ns.Totems.SetEnabled, false)
 	K.Call(ns.CrestShow.SetEnabled, false)
-	K.Call(ns.Slab.Disable)
 	K.Call(ns.Ranks.Stop)
 	ns.RestoreBlizzard()
 	gridShown.action, gridShown.pet, ns.grid, ns.layout = false, false, 0, false

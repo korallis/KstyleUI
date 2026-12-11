@@ -231,15 +231,17 @@ local function Place(hub, count, feed, held)
 		ring = BuildRing(hub)
 	end
 	if ring then
-		local under = max(0, hub:GetFrameLevel() - 1)
-		ring:SetFrameLevel(under)
-		for _, side in ipairs({ ring.now, ring.was }) do
-			side:SetFrameLevel(under)
-			side.glyphs:SetFrameLevel(hub:GetFrameLevel() + 1)
-			side.halo:SetFrameLevel(under)
-			for _, bar in ipairs({ side.glyphs, side.halo }) do
-				bar:SetMinMaxValues(count - 1, count)
-				Widgets.Size(bar, bar.units, bar.units)
+		if glow then
+			local under = max(0, hub:GetFrameLevel() - 1)
+			ring:SetFrameLevel(under)
+			for _, side in ipairs({ ring.now, ring.was }) do
+				side:SetFrameLevel(under)
+				side.glyphs:SetFrameLevel(hub:GetFrameLevel() + 1)
+				side.halo:SetFrameLevel(under)
+				for _, bar in ipairs({ side.glyphs, side.halo }) do
+					bar:SetMinMaxValues(count - 1, count)
+					Widgets.Size(bar, bar.units, bar.units)
+				end
 			end
 		end
 		ring:SetShown(glow)

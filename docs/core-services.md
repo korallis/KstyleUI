@@ -66,7 +66,7 @@ Each owner gets one event frame, created on its first `Register`.
 | `Unregister(owner, event)` | Stops one event. |
 | `UnregisterAll(owner)` | Stops every event of the owner. |
 
-When `owner` is a module name from `Features.modules`, `Register` raises an error unless the module is running. Register module events in `Enable`. `Modules` calls `UnregisterAll` after `Disable`. Any other owner, such as a core service, can register at any time.
+When `owner` is a module name from `Features.modules`, `Register` raises an error unless the module is running. Register module events in `Enable`. `Modules` calls `UnregisterAll` before `Disable`, so a module's `Disable` hears none of its own events. Any other owner, such as a core service, can register at any time.
 
 ## Modules
 
@@ -81,7 +81,7 @@ When `owner` is a module name from `Features.modules`, `Register` raises an erro
 | --- | --- |
 | `Register(def)` | Validates `def`, registers its defaults with `Store`, and starts the module at once if the player has logged in and its switch is on. |
 | `IsEnabled(name) -> boolean` | True when the module is registered and its switch is on in the active profile. Raises an error for a name that is not in `Features.modules`. |
-| `IsRunning(name) -> boolean` | True between a successful `Enable` and the next `Disable`. |
+| `IsRunning(name) -> boolean` | True while `Enable` runs and after it succeeds, until the module stops. False while `Disable` runs. |
 | `HasFailed(name) -> boolean` | True when the last `Enable` raised an error. `Disable` ran to clean up. |
 | `FailureTrace(name) -> string or nil` | While `HasFailed(name)`, the `LastErrorTrace()` of the error that stopped its `Enable`; the load check's copied report shows it. Nil otherwise. |
 | `Enable(name)`, `Disable(name)` | Set the switch in the active profile, then start or stop the module as one change. In combat the change waits for `Combat.Queue`. Before `PLAYER_LOGIN` only the switch changes. |
@@ -90,7 +90,7 @@ When `owner` is a module name from `Features.modules`, `Register` raises an erro
 
 A profile change starts and stops modules to match the new profile's switches.
 
-Before `Enable` runs, `Modules` fires `ModuleStarting(name)`; the widget kit restyles there what it skipped while the module was off. After `Enable` succeeds, `Modules` fires `ModuleChanged(name, true)`. After `Disable`, or after a failed `Enable` and its cleanup, it fires `ModuleChanged(name, false)`. `IsRunning` already gives the new state when the callback runs.
+Before `Enable` runs, `Modules` fires `ModuleStarting(name)`; the widget kit restyles there what it skipped while the module was off. After `Enable` succeeds, `Modules` fires `ModuleChanged(name, true)`. To stop a module, or to clean up after a failed `Enable`, `Modules` marks it off and releases its events and callbacks, then runs `Disable`. So while `Disable` runs, `IsRunning(name)` is false, Layout places none of the module's elements, the widget kit restyles none of its widgets, and the module's own listeners hear nothing its `Disable` sets off (`test-lifecycle.lua`, `test-modules-stop-own-frames.lua`). After `Disable`, `Modules` fires `ModuleChanged(name, false)`. `IsRunning` already gives the new state when the callback runs.
 
 ## Combat
 
