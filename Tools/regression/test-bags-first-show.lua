@@ -35,10 +35,13 @@ local function Drawn(env, K, ns, what)
 	FrameDrawn(env, K, ns.Inventory.window.panel, what .. ", the bag window")
 end
 
-local function CapsShown(caps)
+local function CapsShown(caps, what)
 	local shown = 0
 	for _, cap in ipairs(caps) do
-		if cap:IsVisible() and cap.gem:IsVisible() and cap.rule:IsVisible() then shown = shown + 1 end
+		if cap:IsVisible() then
+			assert(cap.gem:IsVisible() and cap.rule:IsVisible(), what .. ": the section cap " .. tostring(cap.label:GetText()) .. " shows its diamond and its rule")
+			shown = shown + 1
+		end
 	end
 	return shown
 end
@@ -202,12 +205,13 @@ for _, list in ipairs({ false, true }) do
 	local mode = list and "compact bank, category list" or "compact bank"
 	local env, K, ns = NewBank(list)
 	local bank = ns.Bank.window
-	Visit(env, true)
-	assert(CapsShown(SectionCaps(bank)) >= 3, mode .. ", the first open: the bank shows its section caps, got " .. CapsShown(SectionCaps(bank)))
-	FrameDrawn(env, K, bank.panel, mode .. ", the first open, the bank window")
-	Visit(env, false)
-	Visit(env, true)
-	FrameDrawn(env, K, bank.panel, mode .. ", a reopen, the bank window")
+	for _, what in ipairs({ "the first open", "a reopen" }) do
+		Visit(env, true)
+		local shown = CapsShown(SectionCaps(bank), mode .. ", " .. what)
+		assert(shown >= 3, mode .. ", " .. what .. ": the bank shows its section caps, got " .. shown)
+		FrameDrawn(env, K, bank.panel, mode .. ", " .. what .. ", the bank window")
+		Visit(env, false)
+	end
 end
 
 local function NewBrowse(compact)
@@ -242,13 +246,14 @@ for _, compact in ipairs({ false, true }) do
 	local function RemoteCaps()
 		local caps = {}
 		for _, group in ipairs(win.remote.groups) do caps[#caps + 1] = group.cap end
-		return CapsShown(caps)
+		return CapsShown(caps, layout .. ", the saved view")
 	end
 	assert(RemoteCaps() == 2, layout .. ", browsing a saved character: its view shows a category cap and the Bank cap, got " .. RemoteCaps())
 	FrameDrawn(env, K, win.remote.frame, layout .. ", the first look at a saved character, the saved view")
 	Pick(env, win, "Lordaeron-Valerin")
 	if compact then
-		assert(CapsShown(SectionCaps(win)) >= 3, layout .. ", back to this character: the live sections show their caps, got " .. CapsShown(SectionCaps(win)))
+		local shown = CapsShown(SectionCaps(win), layout .. ", back to this character")
+		assert(shown >= 3, layout .. ", back to this character: the live sections show their caps, got " .. shown)
 		FrameDrawn(env, K, win.viewport, layout .. ", back to this character, the live sections")
 	end
 	Pick(env, win, "Lordaeron-Thargor")
