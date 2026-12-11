@@ -83,7 +83,7 @@ function Slab.SetProc(b, on, refresh)
 		b.slabProc = active
 		local glowing = b.proc == true and not active
 		if b.opts.procTransitions then
-			Widgets.ShowProc(b.lumenGlow, glowing, true, glowing and not K.Motion.ReducedMotion())
+			Widgets.ShowProc(b.lumenGlow, glowing, ns.running, glowing and not K.Motion.ReducedMotion())
 			if active then b.lumenGlow:Hide() end
 		else
 			b.lumenGlow:SetShown(glowing)

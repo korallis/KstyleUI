@@ -105,6 +105,9 @@ end
 
 local function ApplyAll(geometryOnly)
 	applyQueued = false
+	if not ns.running then
+		return
+	end
 	if InCombatLockdown() and not ns.enabling then
 		ns.QueueApply()
 		return
