@@ -40,11 +40,17 @@ end
 
 -- An element's rectangle as its frame stands, in the root's units: Layout.Rect computes where Layout means to put it
 -- from the frame's live size, so the frame must agree with its place (its size agrees by construction), and the
--- measured bounds are what every check reads.
+-- measured bounds are what every check reads. Layout places no frame of a module that is off: such a frame must be
+-- hidden, and the element stands where Layout.Rect puts it once its module runs.
 local function Rect(K, key)
 	local l, b, w, h = K.Layout.Rect(key)
 	assert(l and b and w and h, key .. ": Layout places it")
-	local frame, root = K.Layout.Element(key).frame, K.Scale.Root()
+	local el, root = K.Layout.Element(key), K.Scale.Root()
+	local frame = el.frame
+	if el.module and K.Modules.IsRegistered(el.module) and not K.Modules.IsRunning(el.module) then
+		assert(not frame:IsVisible(), key .. ": its module is off, so its frame is hidden")
+		return { l = l, b = b, r = l + w, t = b + h, key = key }
+	end
 	local k = frame:GetEffectiveScale() / root:GetEffectiveScale()
 	local fl, fb = frame:GetLeft(), frame:GetBottom()
 	assert(fl and fb, key .. ": its frame is anchored")
