@@ -55,22 +55,35 @@ local function describe(r)
 	return string.format("(%.1f, %.1f to %.1f, %.1f)", r.left, r.top, r.right, r.bottom)
 end
 
-local function resize(width, height)
-	local win = ns.Window.Frame()
-	K.Widgets.Size(win, width, height)
-	win:Restyle()
-	local content = ns.Window.Parts().content
-	content:GetScript("OnSizeChanged")(content, content:GetWidth(), content:GetHeight())
-	ns.Window.Refresh()
-	settle()
+local WINDOW = ns.Pages.WINDOW_KEY
+
+local function minimumSize()
+	local element = assert(O.Find(K.Layout.Elements(), function(entry)
+		return entry.key == WINDOW
+	end), "the settings window is a Layout element")
+	return element.opts.minWidth, element.opts.minHeight
 end
 
--- Check every row the list shows wholly inside its view.
-local function check(page, width, height)
+local function assertSize(where, width, height)
+	local win = ns.Window.Frame()
+	assert(math.abs(win:GetWidth() - width) < EPS and math.abs(win:GetHeight() - height) < EPS,
+		where .. ": the window is " .. win:GetWidth() .. " by " .. win:GetHeight() .. ", not " .. width .. " by " .. height)
+end
+
+local function resizeThroughLayout(width, height)
+	assert(K.Layout.Update(WINDOW, { width = width, height = height }))
+	settle()
+	assertSize("after the resize", width, height)
+end
+
+local function checkRowsInView(page, width, height)
+	assertSize(page, width, height)
 	local content = ns.Window.Parts().content
 	local view = rect(content.view)
+	local window = rect(ns.Window.Frame())
+	assert(inside(view, window), page .. ": the list's view " .. describe(view) .. " lies inside the window " .. describe(window))
 	local scene = Scene.Build(env)
-	local checked, previous = 0, nil
+	local checked, count, previous = {}, 0, nil
 	local rows = {}
 	for _, row in ipairs(content.rows) do
 		if row:IsShown() and row.index then
@@ -119,30 +132,67 @@ local function check(page, width, height)
 					end
 				end
 			end
-			checked = checked + 1
+			checked[row.index] = row
+			count = count + 1
 		end
 	end
-	assert(checked >= 3, page .. " at " .. width .. " by " .. height .. ": only " .. checked .. " rows were checked")
-	return checked
+	return checked, count
 end
 
-for _, size in ipairs({ minimum and { 880, 520 } or { 1040, 680 } }) do
-	for _, page in ipairs({ "UnitFrames", "General" }) do
-		-- Open the page once: opening it again scrolls it back to the top, so the walk never left the first view.
-		K.Options.Open(page)
+local MINIMUM_PAGES = {
+	UnitFrames = { firstScreen = 6, module = "UnitFrames", key = "style" },
+	General = { firstScreen = 1, module = "Appearance", key = "accentSource" },
+}
+
+local function walkRowByRow(page, content, width, height)
+	local expected = MINIMUM_PAGES[page]
+	local where = page .. " at " .. width .. " by " .. height
+	local _, firstScreen = checkRowsInView(page, width, height)
+	assert(firstScreen >= expected.firstScreen, where .. ": the first screen shows " .. firstScreen .. " whole rows, not " .. expected.firstScreen)
+	local setting = expected.module .. "." .. expected.key
+	local settingChecked = false
+	for index, item in ipairs(content:GetData()) do
+		content:ScrollToIndex(index, true, "TOP")
 		settle()
-		resize(size[1], size[2])
-		check(page, size[1], size[2])
-		local content = ns.Window.Parts().content
-		for _ = 1, 60 do
-			content:ScrollTo(content:GetOffset() + 120, true)
-			settle()
-			check(page, size[1], size[2])
-			if content:GetOffset() >= content:GetMaxOffset() then
-				break
-			end
+		local row = checkRowsInView(page, width, height)[index]
+		assert(row, where .. ": row " .. index .. " (" .. tostring(item.label) .. ") lies wholly in view once scrolled to")
+		if row.item.module == expected.module and row.item.key == expected.key then
+			local control = row.controls[row.item.kind]
+			assert(control and control:IsShown(), where .. ": " .. setting .. " shows its control")
+			settingChecked = true
 		end
 	end
+	assert(settingChecked, where .. ": the walk checks " .. setting)
+end
+
+local function walkByScreens(page, content, width, height)
+	local function checkScreen()
+		local _, count = checkRowsInView(page, width, height)
+		assert(count >= 3, page .. " at " .. width .. " by " .. height .. ": only " .. count .. " rows were checked")
+	end
+	checkScreen()
+	for _ = 1, 60 do
+		content:ScrollTo(content:GetOffset() + 120, true)
+		settle()
+		checkScreen()
+		if content:GetOffset() >= content:GetMaxOffset() then
+			break
+		end
+	end
+	assert(content:GetOffset() >= content:GetMaxOffset(), page .. " at " .. width .. " by " .. height .. ": the walk reaches the end of the page")
+end
+
+for _, page in ipairs({ "UnitFrames", "General" }) do
+	K.Options.Open(page)
+	settle()
+	local content = ns.Window.Parts().content
+	local width, height = 1040, 680
+	if minimum then
+		width, height = minimumSize()
+	end
+	resizeThroughLayout(width, height)
+	local walk = minimum and walkRowByRow or walkByScreens
+	walk(page, content, width, height)
 end
 
 if minimum then
@@ -156,7 +206,7 @@ do
 	K.Theme.SetFontScale(1.1)
 	K.Options.Open("UnitFrames")
 	settle()
-	resize(880, 520)
+	resizeThroughLayout(minimumSize())
 	local content = ns.Window.Parts().content
 	local tall, short
 	for i, item in ipairs(ns.Window.State().items) do
