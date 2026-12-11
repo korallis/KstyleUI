@@ -296,6 +296,10 @@ function Dropdown:Open()
 	self:Paint()
 end
 
+local function DrawChevron(self)
+	Widgets.ReanchorRegion(self.chevron)
+end
+
 function Widgets.Dropdown(parent, opts)
 	opts = opts or {}
 	local dd = CreateFrame("Button", opts.name, parent or Scale.Root())
@@ -314,6 +318,7 @@ function Widgets.Dropdown(parent, opts)
 		self:Toggle()
 	end
 	Widgets.HookPointer(dd)
+	dd:HookScript("OnShow", DrawChevron)
 	dd:HookScript("OnHide", function(self)
 		self:Close()
 	end)

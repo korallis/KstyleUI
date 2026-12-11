@@ -239,6 +239,11 @@ function Tabs:Restyle()
 	self:Paint()
 end
 
+local function DrawUnderline(strip)
+	Widgets.ReanchorRegion(strip.underline)
+	Widgets.ReanchorRegion(strip.underGlow)
+end
+
 function Widgets.Tabs(parent, opts)
 	opts = opts or {}
 	local strip = CreateFrame("Frame", opts.name, parent or Scale.Root())
@@ -258,6 +263,7 @@ function Widgets.Tabs(parent, opts)
 	glow:SetTexCoord(GLOW_COLUMN - GLOW_REACH, GLOW_COLUMN + GLOW_REACH, 0, shadowTexels / 2 / Widgets.TEXTURE_TEXELS.shadow)
 	Widgets.Point(glow, "BOTTOMLEFT", strip.underline, "TOPLEFT")
 	strip.underGlow = glow
+	strip:HookScript("OnShow", DrawUnderline)
 	strip:SetTabs(opts.tabs, opts.value)
 	return Widgets.Track(strip)
 end

@@ -1,8 +1,6 @@
--- test-widgets-dropdown-tabs-first-show.lua: AGENTS.md's Draw on first show for the kit's dropdown and tab strip. Each places its own textures, the dropdown's chevron and the strip's underline and glow, when it is built and on every restyle, often while it or its page is hidden, as the Bags character picker and the bank's Bank and Warband tabs are. So on the first show, on a reopen after a restyle or a tab change while closed, on a plain reopen, when the widget itself was hidden and shows later, and on a first show in combat, those textures draw: none is left with an invalid rect.
+-- test-widgets-dropdown-tabs-first-show.lua: AGENTS.md's Draw on first show for the kit's dropdown and tab strip.
 local W = dofile("Tools/regression/widget_env.lua")
 
--- The owner's in-game reading of 2026-11-27: a texture anchored while it or a parent was hidden read IsRectValid false
--- and was not drawn when it showed. stubs/wow.lua models it.
 local function Undrawn(frame, into)
 	for _, region in ipairs({ frame:GetRegions() }) do
 		if region:IsVisible() and region:GetObjectType() == "Texture" and not region:IsRectValid() then into[#into + 1] = region end
