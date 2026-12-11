@@ -328,6 +328,25 @@ do
 	assert(Layout.Mode.Selected() == nil, "and is no longer selected")
 	K.Modules.Enable("UnitFrames")
 	assert(plate:IsShown(), "it shows again when the module starts")
+
+	local overlay = Layout.Mode.Overlay()
+	Drag(env, K, plate, 960, 540, 700, 300, true)
+	assert(overlay:GetScript("OnUpdate") and #frame._calls > 0, "the drag moves the frame, so finding no call on it after the stop means something")
+	K.Modules.Disable("UnitFrames")
+	frame._calls = {}
+	assert(overlay:GetScript("OnUpdate") == nil, "a module that stops ends a drag on its element")
+	Cursor(env, K, 600, 200)
+	plate:GetScript("OnDragStop")(plate)
+	local saved = Layout.Get("UnitFrames.Test")
+	assert(saved.x == 0 and saved.y == 0, "and the release saves nothing")
+	local writes = {}
+	for _, call in ipairs(frame._calls) do
+		if not call.method:find("^Get") and not call.method:find("^Is") then writes[#writes + 1] = call.method end
+	end
+	assert(#writes == 0, "and makes no call on the stopped module's frame, got " .. #writes .. ", the first " .. tostring(writes[1]))
+	K.Modules.Enable("UnitFrames")
+	local p = frame._points[1]
+	assert(p[1] == "CENTER" and near(p[4], 0) and near(p[5], 0), "the module's start puts the frame back at its saved place")
 	Layout.Exit(true)
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end

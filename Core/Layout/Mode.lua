@@ -1138,6 +1138,9 @@ function Mode.Refresh()
 end
 
 function Mode.Changed(key)
+	if drag and drag.key == key and not Layout.Live(key) then
+		EndDrag(false)
+	end
 	if overlay and Layout.IsActive() and not (drag and drag.key == key) then
 		RefreshPlate(key)
 		PlaceSlot()
