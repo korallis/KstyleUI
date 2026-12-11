@@ -17,6 +17,16 @@ local function FakeLayout(env, real)
 		end
 		return out
 	end
+	function layout.ModuleOffFrames()
+		local modules, off = env.KstyleUI.Modules, {}
+		for _, element in ipairs(layout.elements) do
+			local module = element.opts.module
+			if module and modules.IsRegistered(module) and not modules.IsRunning(module) then
+				off[element.frame] = module
+			end
+		end
+		return off
+	end
 	function layout.Get(key)
 		layout.stored[key] = layout.stored[key] or {}
 		return layout.stored[key]

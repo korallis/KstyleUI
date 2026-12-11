@@ -28,6 +28,7 @@ local function start(entry)
 	if entry.running then
 		return
 	end
+	ns.Callbacks.Fire("ModuleStarting", entry.name)
 	entry.running = true
 	entry.failed = false
 	if ns.Call(entry.def.Enable, entry.def) then

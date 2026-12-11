@@ -1529,6 +1529,17 @@ function Layout.Elements()
 	return out
 end
 
+function Layout.ModuleOffFrames()
+	local frames = {}
+	for i = 1, #order do
+		local el = elements[order[i]]
+		if ModuleOff(el) then
+			frames[el.frame] = el.module
+		end
+	end
+	return frames
+end
+
 function Layout.Get(key)
 	local el = elements[key]
 	if el then
