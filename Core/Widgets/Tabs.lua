@@ -72,6 +72,10 @@ local function Slide(strip, t)
 end
 
 local function DrawUnderline(strip)
+	local shown = strip:IsVisible()
+	if Widgets.IsSecret(shown) or not shown then
+		return
+	end
 	if Widgets.MayMove(strip) then
 		Widgets.ReanchorRegion(strip.underline)
 		Widgets.ReanchorRegion(strip.underGlow)

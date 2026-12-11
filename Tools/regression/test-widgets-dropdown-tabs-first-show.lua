@@ -31,6 +31,18 @@ local function ClosedPage(env, K)
 	return page
 end
 
+local function CountAnchors(texture)
+	local count = 0
+	for _, method in ipairs({ "SetPoint", "ClearAllPoints" }) do
+		local anchor = texture[method]
+		texture[method] = function(self, ...)
+			count = count + 1
+			return anchor(self, ...)
+		end
+	end
+	return function() return count end
+end
+
 local function Reopen(env, page)
 	page:Hide()
 	page:Show()
@@ -112,7 +124,15 @@ do
 	page:Show()
 	TabsDrawn(env, K, page, strip, "reopened after a tab change while closed")
 	page:Hide()
+	local glowAnchors, underlineCleared = CountAnchors(strip.underGlow), 0
+	local clear = strip.underline.ClearAllPoints
+	strip.underline.ClearAllPoints = function(self)
+		underlineCleared = underlineCleared + 1
+		return clear(self)
+	end
 	K.Widgets.RestyleAll()
+	assert(glowAnchors() == 0 and underlineCleared == 0, "a strip restyled while closed leaves its repair for its next show, not "
+		.. glowAnchors() .. " glow and " .. underlineCleared .. " underline anchoring calls")
 	page:Show()
 	TabsDrawn(env, K, page, strip, "reopened after a restyle while closed")
 	Reopen(env, page)
@@ -174,17 +194,10 @@ do
 	mark:SetPoint("CENTER")
 	assert(#env._blockedAnchors == 1, "control: the lockdown model records an anchoring call on a protected frame's texture")
 	env._blockedAnchors[1] = nil
-	local glowAnchors = 0
-	for _, method in ipairs({ "SetPoint", "ClearAllPoints" }) do
-		local anchor = strip.underGlow[method]
-		strip.underGlow[method] = function(self, ...)
-			glowAnchors = glowAnchors + 1
-			return anchor(self, ...)
-		end
-	end
+	local glowAnchors = CountAnchors(strip.underGlow)
 	K.Widgets.RestyleAll()
-	assert(glowAnchors == 0, "a protected strip restyled in combat leaves its glow for the end of combat, not "
-		.. glowAnchors .. " anchoring calls the game blocks")
+	assert(glowAnchors() == 0, "a protected strip restyled in combat leaves its glow for the end of combat, not "
+		.. glowAnchors() .. " anchoring calls the game blocks")
 	env.UnregisterStateDriver(page, "visibility")
 	env.SetCombat(false)
 	env.RunTimers()
