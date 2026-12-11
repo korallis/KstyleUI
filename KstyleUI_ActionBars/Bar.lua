@@ -132,6 +132,9 @@ function ns.NewBar(def)
 		header:SetAttribute("actionpage", def.page)
 		header:SetAttribute("_onstate-page", ns.PAGE_SNIPPET)
 		header:HookScript("OnAttributeChanged", function(_, name)
+			if not ns.running then
+				return
+			end
 			if name == "actionpage" then
 				bar:UpdateSlots()
 			end

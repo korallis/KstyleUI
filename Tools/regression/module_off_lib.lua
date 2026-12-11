@@ -1,9 +1,11 @@
 -- module_off_lib.lua: boots the whole suite from its default setup with every module on, finds every frame each module's
--- files made, and counts the calls and Restyle runs on them, for tests that turn one module off at a time.
+-- files made, and counts the calls and Restyle runs on them, for tests that turn one module off at a time. Stop turns
+-- one module off and fails on any geometry call or Restyle its stop makes on those frames.
 local Suite = dofile("Tools/regression/suite_env.lua")
 local CoreEnv = dofile("Tools/regression/core_env.lua")
 
 local Lib = {}
+Lib.GEOMETRY = { ClearAllPoints = true, SetPoint = true, SetAllPoints = true, SetSize = true, SetWidth = true, SetHeight = true, SetScale = true }
 local W, H = 1920, 1080
 -- Frames a module makes that no Layout element holds and its files' frame list does not reach by name.
 local NAMED = { ActionBars = { "KstyleUI_LeaveVehicleButton" } }
@@ -53,10 +55,10 @@ local function CountRestyles(_, K)
 	K.Widgets.Track = function(widget)
 		local restyle = widget.Restyle
 		if type(restyle) == "function" then
-			widget.Restyle = function(self, ...)
-				restyled[self] = (restyled[self] or 0) + 1
-				if Hidden(self) then dark[self] = (dark[self] or 0) + 1 end
-				return restyle(self, ...)
+			widget.Restyle = function(...)
+				restyled[widget] = (restyled[widget] or 0) + 1
+				if Hidden(widget) then dark[widget] = (dark[widget] or 0) + 1 end
+				return restyle(...)
 			end
 		end
 		return track(widget)
@@ -229,6 +231,32 @@ function Lib.Cycle(env, K, module, on)
 	assert((on and K.Modules.Enable or K.Modules.Disable)(module))
 	env.RunTimers()
 	assert(K.Modules.IsRunning(module) == on, module .. (on and " is on" or " is off"))
+end
+
+-- The module's frames are found after the stop, so those it makes while it stops count too. Restyles of every widget
+-- count while the module's Disable runs, before Modules announces it off; after that, a scale the module switch
+-- changes may restyle the others.
+function Lib.Stop(env, K, module, reskins, when)
+	local everywhere, announced = 0, false
+	local restyleAll, fire = K.Widgets.RestyleAll, K.Callbacks.Fire
+	K.Widgets.RestyleAll = function(...)
+		if not announced then everywhere = everywhere + 1 end
+		return restyleAll(...)
+	end
+	K.Callbacks.Fire = function(event, ...)
+		announced = announced or event == "ModuleChanged"
+		return fire(event, ...)
+	end
+	Lib.Watch(env, function() Lib.Cycle(env, K, module, false) end)
+	K.Widgets.RestyleAll, K.Callbacks.Fire = restyleAll, fire
+	assert(announced, "Modules announces " .. module .. " off")
+	local list = Lib.Tree(Lib.Roots(env, K, module, reskins))
+	local placed, by = Lib.Writes(list, Lib.GEOMETRY)
+	assert(placed == 0, "turning " .. module .. " off " .. when .. " places and sizes none of its frames: " .. by)
+	local restyles = Lib.Restyled(list, true)
+	assert(restyles == 0, "turning " .. module .. " off " .. when .. " restyles none of its widgets: " .. restyles)
+	assert(everywhere == 0, "turning " .. module .. " off " .. when .. " restyles no widget while its Disable runs: " .. everywhere)
+	Lib.Forget(env)
 end
 
 function Lib.Settled(env, K, what)
