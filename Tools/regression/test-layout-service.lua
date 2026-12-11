@@ -794,6 +794,76 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+-- With its module off, a profile change leaves an element's frame alone, yet Layout reports the rect it takes -----------
+
+local function Reported(K, key)
+	local left, bottom, width, height = K.Layout.Rect(key)
+	local _, _, drawnWidth, drawnHeight = K.Layout.Resolved(key)
+	return string.format("%.6f %.6f %.6f %.6f, drawn %s x %s", left, bottom, width, height, tostring(drawnWidth), tostring(drawnHeight))
+end
+
+do
+	local env, K = UnitFramesEnv()
+	local panel = OwnedPanel(K, "Test.Reported", "UnitFrames")
+	local plain = Element(K, "Test.ReportedPlain", { label = "Plain", module = "UnitFrames", scalable = true }, { anchor = "BOTTOMLEFT", x = 300, y = 200 }, 150, 40)
+	env.RunTimers()
+	local placed = { [panel] = Geometry(panel), [plain] = Geometry(plain) }
+	assert(K.Modules.Disable("UnitFrames"))
+	env.RunTimers()
+	assert(K.Store.CopyProfile(K.Store.ProfileName(), "Reported"))
+	local saved = env.KstyleUIDB.layouts.Reported
+	saved["Test.Reported"] = { anchor = "TOPLEFT", x = 40, y = -60, width = 301, height = 100.7, scale = 1.5 }
+	saved["Test.ReportedPlain"] = { anchor = "BOTTOMLEFT", x = 300, y = 200, scale = 1.5 }
+	local before = { [panel] = AnchorAndScaleCalls(panel), [plain] = AnchorAndScaleCalls(plain) }
+	assert(K.Store.SetProfile("Reported"))
+	env.RunTimers()
+	local reported = {}
+	for frame, key in pairs({ [panel] = "Test.Reported", [plain] = "Test.ReportedPlain" }) do
+		assert(AnchorAndScaleCalls(frame) == before[frame], "with its module off, a profile change neither places nor scales " .. key)
+		reported[key] = Reported(K, key)
+	end
+	assert(K.Modules.Enable("UnitFrames"))
+	env.RunTimers()
+	for frame, key in pairs({ [panel] = "Test.Reported", [plain] = "Test.ReportedPlain" }) do
+		assert(Geometry(frame) ~= placed[frame], key .. " takes the new profile's size and scale when its module turns on: " .. Geometry(frame))
+		assert(Reported(K, key) == reported[key], "with its module off, Layout reports the rect and drawn size " .. key .. " takes when it turns on: " .. reported[key] .. ", not " .. Reported(K, key))
+	end
+	assert(panel:GetScale() == 1.5 and plain:GetScale() == 1.5, "at the new profile's scale")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K = UnitFramesEnv()
+	local Layout = K.Layout
+	local FOCUS, FOCUS_OPTS = { anchor = "BOTTOMLEFT", x = 0, y = 300 }, { label = "Focus", module = "UnitFrames", scalable = true }
+	local focus = Element(K, "unitframes.focus", FOCUS_OPTS, FOCUS, 200, 90)
+	Element(K, "Test.Matched", { label = "Matched", module = "UnitFrames", resizable = true }, { anchor = "BOTTOMLEFT", x = 400, y = 500 }, 100, 20)
+	assert(Layout.Update("unitframes.focus", FOCUS))
+	assert(Layout.Update("Test.Matched", { attachTo = "unitframes.focus", side = "above", matchWidth = true }))
+	env.RunTimers()
+	local function Live(key)
+		if key == "unitframes.focus" then return FOCUS, FOCUS_OPTS, 200, 90, true end
+	end
+	local function Reports()
+		local _, _, matched = Layout.Resolved("Test.Matched", nil, nil, nil, nil, Live)
+		return string.format("%.6f %.6f %.6f %.6f, matched width ", Layout.Rect("unitframes.focus")) .. tostring(matched)
+	end
+	local edge = Layout.Rect("unitframes.focus")
+	assert(edge > 0, "the focus frame stands clear of the screen edge by its display inset")
+	assert(K.Modules.Disable("UnitFrames"))
+	env.RunTimers()
+	local before = AnchorAndScaleCalls(focus)
+	assert(Layout.Set("unitframes.focus", "scale", 1.5))
+	env.RunTimers()
+	assert(AnchorAndScaleCalls(focus) == before and focus:GetScale() == 1, "with its module off, a new scale neither places nor scales the frame")
+	local off = Reports()
+	assert(K.Modules.Enable("UnitFrames"))
+	env.RunTimers()
+	assert(focus:GetScale() == 1.5 and Layout.Rect("unitframes.focus") > edge, "the scaled frame's inset keeps it further from the edge")
+	assert(Reports() == off, "with its module off, Layout reports the clamped rect the scaled frame takes and the width a follower matches from it: " .. off .. ", not " .. Reports())
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 -- A new scale restyles only the widgets inside the scaled element, not every widget in the UI -----------------------------
 
 do

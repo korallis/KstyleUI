@@ -263,6 +263,18 @@ local function ModuleOff(el)
 	return module ~= nil and ns.Modules.IsRegistered(module) and not ns.Modules.IsRunning(module)
 end
 
+local function DrawnFactor(el)
+	local frame, scale = el.frame, el.settings.scale
+	local f = Factor(frame)
+	if ModuleOff(el) and el.opts.scalable and IsFinite(scale) and scale > 0 then
+		local own = frame:GetScale()
+		if IsFinite(own) and own > 0 then
+			return f * scale / own
+		end
+	end
+	return f
+end
+
 local elements, order = {}, {}
 local links = {}
 local presetLinked = {}
@@ -741,7 +753,7 @@ function Layout.Clamp(key, left, bottom, w, h)
 		return Clamp(left, 0, max(0, rw - w)), Clamp(bottom, 0, max(0, rh - h))
 	end
 	if el and element then
-		local f, margin, origin = Factor(el.frame), Tokens.Size("screenMargin"), Scale.Origin()
+		local f, margin, origin = DrawnFactor(el), Tokens.Size("screenMargin"), Scale.Origin()
 		local l, r, b, t = layouts.DisplayInsets(key, h / f, el.default.anchor)
 		l, r, b, t = l * f, r * f, b * f, t * f
 		local cl, cb = Clamp(left, margin + l - origin, max(margin + l - origin, rw + origin - margin - r - w)), Clamp(bottom, margin + b, max(margin + b, rh - margin - t - h))
@@ -804,8 +816,7 @@ local function Placeable(el, s)
 	return not el.opts.resizable or (IsFinite(s.width) and IsFinite(s.height))
 end
 
-local function OwnSize(el, frame, f, pixel)
-	local w, h = ns.Widgets.TakeSize(frame)
+local function KnownSize(el, frame, f, pixel, w, h)
 	local fw, fh = FrameSize(frame)
 	if not w then
 		w = fw
@@ -819,6 +830,11 @@ local function OwnSize(el, frame, f, pixel)
 			h = el.ownHeight
 		end
 	end
+	return w, h
+end
+
+local function OwnSize(el, frame, f, pixel)
+	local w, h = KnownSize(el, frame, f, pixel, ns.Widgets.TakeSize(frame))
 	el.ownWidth, el.ownHeight = w, h
 	return w, h
 end
@@ -867,7 +883,7 @@ local function SourceSize(target, field, pixel, find, busy)
 		local _, _, w, h = Layout.Rect(target.key)
 		return field == "width" and w or h
 	end
-	local f = target.frame and Factor(target.frame) or target.opts.scalable and target.settings.scale or 1
+	local f = target.frame and DrawnFactor(target) or target.opts.scalable and target.settings.scale or 1
 	if not target.opts.resizable or busy[target] then
 		return target.settings[field] * f
 	end
@@ -946,8 +962,25 @@ local function PlaceGeometry(el, quiet)
 	el.placing = false
 end
 
+local function HeldSize(el)
+	if el.docked or not Placeable(el, el.settings) then
+		return nil, nil
+	end
+	local f, pixel = DrawnFactor(el), Scale.Pixel(1)
+	if el.opts.resizable then
+		return DrawnSize(el, f, pixel)
+	end
+	local w, h = KnownSize(el, el.frame, f, pixel)
+	return G.SnapSize(w, f, pixel), G.SnapSize(h, f, pixel)
+end
+
 local function ApplyGeometry(el, quiet)
-	PlaceGeometry(el, quiet)
+	if ModuleOff(el) then
+		el.heldWidth, el.heldHeight = HeldSize(el)
+	else
+		el.heldWidth, el.heldHeight = nil, nil
+		PlaceGeometry(el, quiet)
+	end
 	Applied(el)
 end
 
@@ -1504,7 +1537,7 @@ function Layout.Resolved(key, defaultPosition, opts, width, height, specs)
 	local w, h = el.settings.width, el.settings.height
 	local unresolved
 	if el.opts.resizable then
-		local f, pixel = el.frame and Factor(el.frame) or 1, Scale.Pixel(1)
+		local f, pixel = el.frame and DrawnFactor(el) or 1, Scale.Pixel(1)
 		if elements[key] == el and ModuleRunning(el) then
 			w, h = DrawnSize(el, f, pixel)
 		else
@@ -1615,6 +1648,10 @@ function Layout.Park(key, parked)
 end
 
 local function OnRootSize(el)
+	if el.heldWidth and ModuleOff(el) then
+		local f = DrawnFactor(el)
+		return el.heldWidth * f, el.heldHeight * f
+	end
 	local w, h = FrameSize(el.frame)
 	local f = Factor(el.frame)
 	return w * f, h * f
