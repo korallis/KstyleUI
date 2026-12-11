@@ -2341,9 +2341,8 @@ local function RestyleTexts(off)
 end
 
 local function RestyleRunning()
-	local off = DeferModulesOff()
-	RestyleTexts(off)
-	RestyleWidgets(off)
+	RestyleTexts(DeferModulesOff())
+	Widgets.RestyleAll()
 end
 
 local function RestyleDeferred(_, module)
