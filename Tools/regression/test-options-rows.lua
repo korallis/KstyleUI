@@ -57,7 +57,6 @@ end
 
 local WINDOW = ns.Pages.WINDOW_KEY
 
--- The smallest size the settings window registers with Layout, read once the window exists.
 local function minimumSize()
 	local element = assert(O.Find(K.Layout.Elements(), function(entry)
 		return entry.key == WINDOW
@@ -71,20 +70,18 @@ local function assertSize(where, width, height)
 		where .. ": the window is " .. win:GetWidth() .. " by " .. win:GetHeight() .. ", not " .. width .. " by " .. height)
 end
 
--- Size the window the way a Layout Mode drag commits it, so Layout keeps the size.
-local function resize(width, height)
+local function resizeThroughLayout(width, height)
 	assert(K.Layout.Update(WINDOW, { width = width, height = height }))
 	settle()
 	assertSize("after the resize", width, height)
 end
 
--- Check every row the list shows wholly inside its view, and record each one in seen.
-local function check(page, width, height, bar, seen)
+local function checkRowsInView(page, width, height)
 	assertSize(page, width, height)
 	local content = ns.Window.Parts().content
 	local view = rect(content.view)
 	local scene = Scene.Build(env)
-	local checked, previous = 0, nil
+	local checked, count, previous = {}, 0, nil
 	local rows = {}
 	for _, row in ipairs(content.rows) do
 		if row:IsShown() and row.index then
@@ -133,42 +130,40 @@ local function check(page, width, height, bar, seen)
 					end
 				end
 			end
-			checked = checked + 1
-			seen[row.index] = true
+			checked[row.index] = true
+			count = count + 1
 		end
 	end
-	assert(checked >= bar, page .. " at " .. width .. " by " .. height .. ": only " .. checked .. " rows were checked")
-	return checked
+	return checked, count
 end
 
--- At the minimum, General's first screen holds only its HUD header above the tall HUD style pictures,
--- so a screen must show one whole row; the walk brings each row to the top in turn and every row must be checked whole.
-local function walkMinimum(page, content, width, height)
-	local seen = {}
-	for index = 1, #content:GetData() do
+local function walkRowByRow(page, content, width, height)
+	for index, item in ipairs(content:GetData()) do
 		content:ScrollToIndex(index, true, "TOP")
 		settle()
-		check(page, width, height, 1, seen)
-	end
-	for index, item in ipairs(content:GetData()) do
-		assert(seen[index], page .. " at the minimum: row " .. index .. " (" .. tostring(item.label) .. ") never lies wholly in view")
+		assert(checkRowsInView(page, width, height)[index],
+			page .. " at " .. width .. " by " .. height .. ": row " .. index .. " (" .. tostring(item.label) .. ") lies wholly in view once scrolled to")
 	end
 end
 
-local function walkDefault(page, content, width, height)
-	check(page, width, height, 3, {})
+local function walkByScreens(page, content, width, height)
+	local function checkScreen()
+		local _, count = checkRowsInView(page, width, height)
+		assert(count >= 3, page .. " at " .. width .. " by " .. height .. ": only " .. count .. " rows were checked")
+	end
+	checkScreen()
 	for _ = 1, 60 do
 		content:ScrollTo(content:GetOffset() + 120, true)
 		settle()
-		check(page, width, height, 3, {})
+		checkScreen()
 		if content:GetOffset() >= content:GetMaxOffset() then
 			break
 		end
 	end
+	assert(content:GetOffset() >= content:GetMaxOffset(), page .. " at " .. width .. " by " .. height .. ": the walk reaches the end of the page")
 end
 
 for _, page in ipairs({ "UnitFrames", "General" }) do
-	-- Open the page once: opening it again scrolls it back to the top, so the walk never left the first view.
 	K.Options.Open(page)
 	settle()
 	local content = ns.Window.Parts().content
@@ -176,8 +171,8 @@ for _, page in ipairs({ "UnitFrames", "General" }) do
 	if minimum then
 		width, height = minimumSize()
 	end
-	resize(width, height)
-	local walk = minimum and walkMinimum or walkDefault
+	resizeThroughLayout(width, height)
+	local walk = minimum and walkRowByRow or walkByScreens
 	walk(page, content, width, height)
 end
 
@@ -192,7 +187,7 @@ do
 	K.Theme.SetFontScale(1.1)
 	K.Options.Open("UnitFrames")
 	settle()
-	resize(minimumSize())
+	resizeThroughLayout(minimumSize())
 	local content = ns.Window.Parts().content
 	local tall, short
 	for i, item in ipairs(ns.Window.State().items) do
