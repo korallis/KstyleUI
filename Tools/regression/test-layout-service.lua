@@ -649,6 +649,151 @@ do
 	assert(panel:GetScale() == 1.25 and panel:GetWidth() == 400, "and a later restyle keeps both")
 end
 
+-- A theme change places no panel of a module that is off, nor an element of one attached to a panel it resizes ---------
+
+local function AnchorAndScaleCalls(frame)
+	return #W.Calls(frame, "ClearAllPoints") + #W.Calls(frame, "SetPoint") + #W.Calls(frame, "SetScale")
+end
+
+local function Geometry(frame)
+	local anchor, relative, point, x, y = Point(frame)
+	return string.format("%s %s %s %.6f %.6f %.6f %.6f %.6f", anchor, tostring(relative), point, x, y, frame:GetWidth(), frame:GetHeight(), frame:GetScale())
+end
+
+local RESTYLED_WIDTH, LAYOUT_WIDTH, LAYOUT_SCALE = 220, 400, 1.25
+
+local function OwnedPanel(K, key, module)
+	local panel = K.Widgets.Panel(K.Scale.Root(), {
+		width = RESTYLED_WIDTH, height = 100,
+		layout = { key = key, position = { anchor = "TOPLEFT", x = 40, y = -60 }, options = { label = key, module = module, resizable = true, scalable = true, maxWidth = 600 } },
+	})
+	assert(K.Layout.Set(key, "width", LAYOUT_WIDTH) and K.Layout.Set(key, "scale", LAYOUT_SCALE))
+	K._env.RunTimers()
+	return panel
+end
+
+local function UnitFramesEnv()
+	local env, K = New({ boot = false })
+	K.Modules.Register(CoreEnv.Module("UnitFrames"))
+	CoreEnv.Boot(env)
+	assert(K.Modules.Enable("UnitFrames"))
+	return env, K
+end
+
+do
+	local env, K = UnitFramesEnv()
+	local panel = OwnedPanel(K, "Test.Owned", "UnitFrames")
+	local placed = Geometry(panel)
+	local before = AnchorAndScaleCalls(panel)
+	K.Callbacks.Fire("ThemeChanged")
+	assert(AnchorAndScaleCalls(panel) > before, "with its module running, a theme change places the element again")
+	assert(Geometry(panel) == placed, "and it keeps the size, scale and place Layout gives it")
+	assert(K.Modules.Disable("UnitFrames"))
+	before = AnchorAndScaleCalls(panel)
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(AnchorAndScaleCalls(panel) == before, "a theme change places no element of a module that is off")
+	assert(panel:GetWidth() == RESTYLED_WIDTH, "nor sizes it after its own restyle")
+	assert(K.Modules.Enable("UnitFrames"))
+	assert(Geometry(panel) == placed, "the element comes back with the size, scale and place Layout gives it: " .. Geometry(panel))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K = New()
+	local panel = OwnedPanel(K, "Test.Shelved")
+	local placed = Geometry(panel)
+	assert(K.Layout.SetLive("Test.Shelved", false))
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(Geometry(panel) == placed, "an element its running module took off screen still follows Layout after a theme change: " .. Geometry(panel))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K = New()
+	assert(K.Features.modules.Options ~= nil and not K.Modules.IsRegistered("Options"), "the settings window's module is listed but never starts or stops")
+	local panel = OwnedPanel(K, "Test.Settings", "Options")
+	local linked = Element(K, "Test.SettingsLinked", { label = "Settings linked", module = "Options" })
+	assert(K.Layout.Update("Test.SettingsLinked", { attachTo = "Test.Settings", side = "below" }))
+	env.RunTimers()
+	local placed = Geometry(panel)
+	local before = AnchorAndScaleCalls(linked)
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(Geometry(panel) == placed and panel:GetWidth() == LAYOUT_WIDTH, "an element of a module that never starts or stops, as the settings window is, still follows Layout after a theme change: " .. Geometry(panel))
+	assert(AnchorAndScaleCalls(linked) > before, "and so does one attached to it")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K = UnitFramesEnv()
+	local Layout = K.Layout
+	OwnedPanel(K, "Test.Anchor")
+	local linked = Element(K, "Test.Linked", { label = "Linked", module = "UnitFrames" })
+	assert(Layout.Update("Test.Linked", { attachTo = "Test.Anchor", side = "below" }))
+	env.RunTimers()
+	local placed = Geometry(linked)
+	local before = AnchorAndScaleCalls(linked)
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(AnchorAndScaleCalls(linked) > before, "with its module running, an element attached to a panel is placed again as a theme change resizes the panel")
+	assert(K.Modules.Disable("UnitFrames"))
+	before = AnchorAndScaleCalls(linked)
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(AnchorAndScaleCalls(linked) == before, "with its module off, it is not")
+	assert(K.Modules.Enable("UnitFrames"))
+	assert(Geometry(linked) == placed, "it comes back attached where it stood: " .. Geometry(linked))
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K = UnitFramesEnv()
+	local Layout = K.Layout
+	local panel = OwnedPanel(K, "Test.Matched", "UnitFrames")
+	local follower = Element(K, "Test.Matching", { label = "Matching", module = "UnitFrames", resizable = true })
+	assert(Layout.Update("Test.Matching", { attachTo = "Test.Matched", matchWidth = true }))
+	assert(Layout.Set("Test.Matched", "width", LAYOUT_WIDTH - 40))
+	env.RunTimers()
+	local _, _, drawn = Layout.Rect("Test.Matched")
+	assert(near(follower:GetWidth(), drawn), "a follower that matches a panel's width takes Layout's new width, not the size the panel's own restyle gives it for a moment: " .. follower:GetWidth() .. ", not " .. drawn)
+	local width = panel:GetWidth()
+	assert(K.Modules.Disable("UnitFrames"))
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(K.Modules.Enable("UnitFrames"))
+	env.RunTimers()
+	assert(panel:GetWidth() == width, "the panel comes back at its width after its module turns back on")
+	assert(near(follower:GetWidth(), drawn), "and so does its follower: " .. follower:GetWidth() .. ", not " .. drawn)
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K = UnitFramesEnv()
+	local grown = 0
+	local frame = CreateFrameFor(K)
+	frame:SetSize(220, 100)
+	frame.Restyle = function(self)
+		grown = grown + 1
+		self:SetSize(220, 100 + grown + 0.25)
+	end
+	K.Widgets.Track(frame)
+	K.Layout.Register(frame, "Test.Natural", { anchor = "CENTER" }, { label = "Natural", module = "UnitFrames", scalable = true })
+	assert(K.Layout.Set("Test.Natural", "scale", LAYOUT_SCALE))
+	env.RunTimers()
+	local before = AnchorAndScaleCalls(frame)
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(AnchorAndScaleCalls(frame) > before, "with its module running, a theme change that gives a scalable panel an unsnapped size places it again")
+	assert(K.Modules.Disable("UnitFrames"))
+	before = AnchorAndScaleCalls(frame)
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(AnchorAndScaleCalls(frame) == before, "with its module off, it is not")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 -- A new scale restyles only the widgets inside the scaled element, not every widget in the UI -----------------------------
 
 do
