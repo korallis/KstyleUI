@@ -1,4 +1,4 @@
--- test-bags-first-show.lua: AGENTS.md's Draw on first show for the bag window, in its default and compact layouts. The window and its slots are laid out while hidden, so on the first open, on a reopen after a bag change while closed, after a slot size change while closed, on a bag change, a removed item and a junk item landing in an empty slot while open, on a plain reopen, and on a first open in combat, at once with the item buttons not protected (the module's README) and when combat ends with them protected (as test-bags-grouping models them, with no anchoring the game blocks), also when the window closes before combat ends, every shown texture of the window draws, its title cap, close glyph and slot icons included: none is left with an invalid rect. With the category list on, which lays the closed window out and builds the list's chevrons while hidden, the fold chevron's glyph draws on the first open, folded and unfolded, on a reopen and on a first open in combat, as does the unfold chevron by the title when Hide the folded list is on.
+-- test-bags-first-show.lua: AGENTS.md's Draw on first show for the bag window, in its default and compact layouts. The window and its slots are laid out while hidden, so on the first open, on a reopen after a bag change while closed, after a slot size change while closed, on a bag change, a removed item and a junk item landing in an empty slot while open, on a plain reopen, and on a first open in combat, at once with the item buttons not protected (the module's README) and when combat ends with them protected (as test-bags-grouping models them, with no anchoring the game blocks), also when the window closes before combat ends, every shown texture of the window draws, its title cap, close glyph and slot icons included: none is left with an invalid rect. With the category list on, which lays the closed window out and builds the list's chevrons while hidden, the fold chevron's glyph draws on the first open, folded and unfolded, on a reopen and on a first open in combat, as does the unfold chevron by the title when Hide the folded list is on. The character picker and the bank's Bank and Warband tabs are built hidden in the closed window and shown later, so in both layouts the picker's chevron draws when another character is saved, and the tab strip's underline and glow draw when a Warband bank is viewable, on the first open, on a reopen and on a first open in combat.
 local B = dofile("Tools/regression/bags_env.lua")
 local W, Item = B.W, B.Item
 
@@ -264,6 +264,71 @@ for _, compact in ipairs({ false, true }) do
 	Pick(env, win, "Lordaeron-Thargor")
 	assert(RemoteCaps() == 2, layout .. ", back to a saved character with more sections: its caps show again, got " .. RemoteCaps())
 	FrameDrawn(env, K, win.remote.frame, layout .. ", back to a saved character with more sections, the saved view")
+end
+
+local function PickerDrawn(env, K, win, what)
+	assert(win.picker:IsVisible() and win.picker.chevron:IsVisible(), what .. ": the character picker shows its chevron")
+	FrameDrawn(env, K, win.panel, what .. ", the bag window")
+end
+
+for _, compact in ipairs({ false, true }) do
+	local layout = compact and "compact" or "default"
+	local env, K, ns = NewBrowse(compact)
+	Toggle(env)
+	local win = ns.Inventory.window
+	PickerDrawn(env, K, win, layout .. ", the first open with another character saved")
+	Toggle(env)
+	Toggle(env)
+	PickerDrawn(env, K, win, layout .. ", a reopen with another character saved")
+	Pick(env, win, "Lordaeron-Thargor")
+	PickerDrawn(env, K, win, layout .. ", browsing a saved character")
+
+	env, K, ns = NewBrowse(compact)
+	env.SetCombat(true)
+	Toggle(env)
+	PickerDrawn(env, K, ns.Inventory.window, layout .. ", a first open in combat with another character saved")
+	env.SetCombat(false)
+	env.RunTimers()
+end
+
+local function NewWarband(compact)
+	local env, K, ns = B.New({
+		bags = Bags(),
+		bank = { [6] = { size = 24, items = { [1] = Item("cloth"), [2] = Item("helm") } }, [15] = { size = 24, items = { [1] = Item("ring") } } },
+		bankTabs = { [B.BANK.Character] = { 6 }, [B.BANK.Account] = { 15 } },
+	})
+	if compact then K.Options.Write("Bags", "compactBags", true) end
+	env.RunTimers()
+	return env, K, ns
+end
+
+local function TabsDrawn(env, K, bank, what)
+	local tabs = bank.tabs
+	assert(tabs:IsVisible() and tabs.underline:IsVisible() and tabs.underGlow:IsVisible(), what .. ": the Bank and Warband tabs show their underline and its glow")
+	FrameDrawn(env, K, bank.panel, what .. ", the bank window")
+end
+
+for _, compact in ipairs({ false, true }) do
+	local layout = compact and "compact" or "default"
+	local env, K, ns = NewWarband(compact)
+	local bank = ns.Bank.window
+	Visit(env, true)
+	TabsDrawn(env, K, bank, layout .. ", the bank's first open with a Warband bank")
+	W.Click(bank.tabs.buttons[2])
+	env.RunTimers()
+	W.Settle(env)
+	assert(bank.tabs:GetValue() == B.BANK.Account, layout .. ": a click on the Warband tab selects it")
+	TabsDrawn(env, K, bank, layout .. ", the Warband tab clicked")
+	Visit(env, false)
+	Visit(env, true)
+	TabsDrawn(env, K, bank, layout .. ", the bank's reopen on the Warband tab")
+
+	env, K, ns = NewWarband(compact)
+	env.SetCombat(true)
+	Visit(env, true)
+	TabsDrawn(env, K, ns.Bank.window, layout .. ", the bank's first open in combat with a Warband bank")
+	env.SetCombat(false)
+	env.RunTimers()
 end
 
 print("bags first show ok")
