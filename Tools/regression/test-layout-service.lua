@@ -732,6 +732,52 @@ do
 	assert(#env._errors == 0, tostring(env._errors[1]))
 end
 
+do
+	local env, K = UnitFramesEnv()
+	local Layout = K.Layout
+	local panel = OwnedPanel(K, "Test.Matched", "UnitFrames")
+	local follower = Element(K, "Test.Matching", { label = "Matching", module = "UnitFrames", resizable = true })
+	assert(Layout.Update("Test.Matching", { attachTo = "Test.Matched", matchWidth = true }))
+	assert(Layout.Set("Test.Matched", "width", LAYOUT_WIDTH - 40))
+	env.RunTimers()
+	local _, _, drawn = Layout.Rect("Test.Matched")
+	assert(near(follower:GetWidth(), drawn), "a follower that matches a panel's width takes Layout's new width, not the size the panel's own restyle gives it for a moment: " .. follower:GetWidth() .. ", not " .. drawn)
+	local width = panel:GetWidth()
+	assert(K.Modules.Disable("UnitFrames"))
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(K.Modules.Enable("UnitFrames"))
+	env.RunTimers()
+	assert(panel:GetWidth() == width, "the panel comes back at its width after its module turns back on")
+	assert(near(follower:GetWidth(), drawn), "and so does its follower: " .. follower:GetWidth() .. ", not " .. drawn)
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
+do
+	local env, K = UnitFramesEnv()
+	local grown = 0
+	local frame = CreateFrameFor(K)
+	frame:SetSize(220, 100)
+	frame.Restyle = function(self)
+		grown = grown + 1
+		self:SetSize(220, 100 + grown + 0.25)
+	end
+	K.Widgets.Track(frame)
+	K.Layout.Register(frame, "Test.Natural", { anchor = "CENTER" }, { label = "Natural", module = "UnitFrames", scalable = true })
+	assert(K.Layout.Set("Test.Natural", "scale", LAYOUT_SCALE))
+	env.RunTimers()
+	local before = AnchorAndScaleCalls(frame)
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(AnchorAndScaleCalls(frame) > before, "with its module running, a theme change that gives a scalable panel an unsnapped size places it again")
+	assert(K.Modules.Disable("UnitFrames"))
+	before = AnchorAndScaleCalls(frame)
+	K.Callbacks.Fire("ThemeChanged")
+	env.RunTimers()
+	assert(AnchorAndScaleCalls(frame) == before, "with its module off, it is not")
+	assert(#env._errors == 0, tostring(env._errors[1]))
+end
+
 -- A new scale restyles only the widgets inside the scaled element, not every widget in the UI -----------------------------
 
 do

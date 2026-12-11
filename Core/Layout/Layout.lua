@@ -1061,7 +1061,7 @@ local function FollowSize(el, frame)
 	el.width, el.height = w * f, h * f
 	Applied(el)
 	RefreshLinks(el.key)
-	if el.opts.resizable then
+	if el.opts.resizable or not ModuleRunning(el) then
 		return
 	end
 	local pixel = Scale.Pixel(1)
@@ -1427,6 +1427,7 @@ function Layout.Register(frame, key, defaultPosition, opts)
 				local owner = byFrame[self]
 				if owner and (owner.opts.resizable or owner.opts.scalable) and ModuleRunning(owner) and MayMove(self) then
 					ApplyGeometry(owner)
+					RefreshLinks(owner.key)
 				end
 			end
 		end
