@@ -556,9 +556,18 @@ ns.Callbacks.Register("ModuleChanged", FADE, function(_, name, on)
 	if not on then
 		return
 	end
-	for key in pairs(missed) do
+	local owned = {}
+	for key in pairs(panelOf) do
 		local el = Layout.Element(key)
 		if el and el.module == name then
+			owned[#owned + 1] = key
+		end
+	end
+	if #owned > 0 then
+		Rest.Regather()
+	end
+	for _, key in ipairs(owned) do
+		if missed[key] then
 			Follow(key, 0)
 		end
 	end

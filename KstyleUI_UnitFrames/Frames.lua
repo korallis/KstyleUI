@@ -981,6 +981,10 @@ function Frames.Apply(uf)
 			UnregisterUnitWatch(button)
 			button:Hide()
 			if view.medallion then view.medallion:Sheen(false) end
+			if view.deathTween then
+				K.Motion.Stop(view.deathTween, true)
+				view.deathTween = nil
+			end
 			TargetLoss(view)
 			K.Events.UnregisterAll(Owner(view.unit))
 			view.hearsLoss = false

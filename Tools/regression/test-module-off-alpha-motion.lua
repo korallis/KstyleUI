@@ -5,8 +5,9 @@
 -- through the same changes: its root frames for every module, every frame for QoL and Meters. Shown state is compared
 -- only there, as the suite's unit watch never shows a restarted unit button. Single-module passes then show each catch-up
 -- on start that another module's start would hide: the restyle an element's scale change queues just before Group Frames
--- stops, the player frame's idle opacity and portrait sheen, Action Bars' slab after the clean screen wakes while it is
--- off, and a region the kit pins to a frame that resizes while its module is off. The client's own secure state drivers,
+-- stops, the player frame's idle opacity under a fixed scale and its portrait sheen, a target's death fade cut short by
+-- the stop, the player frame joining a rest under way, Action Bars' slab after the clean screen wakes while it is off,
+-- and a region the kit pins to a frame that resizes while its module is off. The client's own secure state drivers,
 -- which keep Action Bars' hidden bars hidden, are left out.
 local M = dofile("Tools/regression/module_off_lib.lua")
 
@@ -259,6 +260,7 @@ do
 	M.Settled(env, K, "the changes with every module off")
 
 	assert(K.Modules.IsRunning("ActionBars"), "Action Bars runs, so its crown can move the unit frames' row")
+	K.Options.Write("Appearance", "uiScaleAuto", false)
 	Flip(env, K)
 	assert(K.HudStyle.Current() == "medallions", "the Unit Frames pass runs under Medallions, where the portrait sheen runs")
 	local row = M.Elements(K, { "unitframes.resource" })
@@ -286,13 +288,37 @@ do
 	K.Options.Write("Appearance", "motion", "full")
 	assert(Sheens(env, K, reskins) == sheens, "Unit Frames turned on again runs its portrait sheen when Motion turns back on")
 
+	env.SetTarget(true)
+	Settle(env)
+	env.UnitIsDeadOrGhost = function(unit) return unit == "target" end
+	M.Watch(env, function() env.FireEvent("UNIT_HEALTH", "target") end)
+	assert(M.Writes(M.Tree(M.Roots(env, K, "UnitFrames", reskins)), { SetDesaturation = true }) > 0, "a target's death starts its portrait's fade to grey, so finding none of it after the stop means something")
+	M.Forget(env)
+	assert(K.Modules.Disable("UnitFrames"))
+	M.Forget(env)
+	M.Watch(env, function()
+		Settle(env)
+		Change("the Motion setting")(env, K)
+	end)
+	made, by = WritesOn(env, K, "UnitFrames", reskins)
+	assert(made == 0, "with Unit Frames stopped while a target's death fades in, the fade, its timer and the Motion setting make no call on its frames: " .. by)
+	M.Forget(env)
+	env.UnitIsDeadOrGhost = function() return false end
+	env.SetTarget(false)
+	M.Cycle(env, K, "UnitFrames", true)
+
 	K.Options.Write("Appearance", "motion", "off")
+	assert(K.Layout.Set("unitframes.player", "alphaIdle", 1))
+	M.Cycle(env, K, "UnitFrames", false)
 	Rest(env, K)
-	local resting, followers = Number(K.Layout.Rest.Level("actionbars.bar1")), {}
+	M.Cycle(env, K, "UnitFrames", true)
+	local resting, followers = Number(K.Layout.Element("actionbars.bar1").frame:GetAlpha()), {}
+	alpha = Number(K.Layout.Element("unitframes.player").frame:GetAlpha())
+	assert(resting ~= Number(1) and alpha == resting, "Unit Frames turned on while the clean screen rests shows the player frame at rest with bar 1, " .. resting .. ", not " .. alpha)
 	for _, at in ipairs(M.Made(env, { "KstyleUI_ActionBars/Slab.lua" })) do
 		if Number(at.frame:GetAlpha()) == resting then followers[#followers + 1] = at.frame end
 	end
-	assert(resting ~= Number(1) and #followers > 0, "with Motion off the clean screen rests Action Bars' slab at once, so finding it caught up means something")
+	assert(#followers > 0, "with Motion off the clean screen rests Action Bars' slab at once, so finding it caught up means something")
 	M.Cycle(env, K, "ActionBars", false)
 	env.SetTarget(true)
 	Settle(env)
