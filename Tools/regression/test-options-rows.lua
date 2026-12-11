@@ -137,13 +137,25 @@ local function checkRowsInView(page, width, height)
 	return checked, count
 end
 
+local MINIMUM_PAGES = {
+	UnitFrames = { firstScreen = 6, setting = "Grid style" },
+	General = { firstScreen = 1, setting = "Accent colour" },
+}
+
 local function walkRowByRow(page, content, width, height)
+	local expected = MINIMUM_PAGES[page]
+	local where = page .. " at " .. width .. " by " .. height
+	local _, firstScreen = checkRowsInView(page, width, height)
+	assert(firstScreen >= expected.firstScreen, where .. ": the first screen shows " .. firstScreen .. " whole rows, not " .. expected.firstScreen)
+	local settingChecked = false
 	for index, item in ipairs(content:GetData()) do
 		content:ScrollToIndex(index, true, "TOP")
 		settle()
 		assert(checkRowsInView(page, width, height)[index],
-			page .. " at " .. width .. " by " .. height .. ": row " .. index .. " (" .. tostring(item.label) .. ") lies wholly in view once scrolled to")
+			where .. ": row " .. index .. " (" .. tostring(item.label) .. ") lies wholly in view once scrolled to")
+		settingChecked = settingChecked or item.label == expected.setting
 	end
+	assert(settingChecked, where .. ": the walk checks " .. expected.setting)
 end
 
 local function walkByScreens(page, content, width, height)
