@@ -648,7 +648,7 @@ local function Build(view)
 	local a = { buttons = {}, styles = {} }
 	view.auras = a
 	views[#views + 1] = view
-	local host = CreateFrame("Frame", nil, K.Scale.Root())
+	local host = Widgets.ModuleRoot(CreateFrame("Frame", nil, K.Scale.Root()), MODULE)
 	host:Hide()
 	a.host = host
 	BuildStyle(view)
@@ -842,7 +842,7 @@ local function BuffBlock(view)
 	local a = view.auras
 	local cached = a.styles[a.style]
 	cached.buff = false
-	local host = CreateFrame("Frame", nil, K.Scale.Root())
+	local host = Widgets.ModuleRoot(CreateFrame("Frame", nil, K.Scale.Root()), MODULE)
 	host:Hide()
 	local ok, container = pcall(CreateFrame, "AuraContainer", nil, host, TEMPLATE)
 	local method, direction = Sort()

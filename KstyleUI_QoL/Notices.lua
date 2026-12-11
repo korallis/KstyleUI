@@ -58,7 +58,7 @@ local function Line(slot)
 				Fit(name, line)
 			end
 		end
-		Widgets.Track(holder)
+		Widgets.ModuleRoot(Widgets.Track(holder), ns.MODULE)
 	end
 	local line = lines[slot]
 	if not line then

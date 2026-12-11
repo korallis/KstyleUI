@@ -247,12 +247,18 @@ ns.Store.RegisterDefaults(SECTION, Widgets.defaults)
 ns.Options.Register(SECTION, Widgets.Schema)
 
 local tracked = {}
+local owners = setmetatable({}, { __mode = "k" })
 local deferred = {}
 local NONE = {}
 
 function Widgets.Track(widget)
 	tracked[#tracked + 1] = widget
 	return widget
+end
+
+function Widgets.ModuleRoot(frame, module)
+	owners[frame] = module
+	return frame
 end
 
 local REGION_FIELDS = { "owner", "holder", "frame", "bar", "button", "target" }
@@ -292,11 +298,14 @@ local function Under(node, roots, seen)
 end
 
 local function DeferModulesOff()
-	local off = ns.Layout and ns.Layout.ModuleOffFrames() or NONE
-	for frame, module in pairs(off) do
-		local roots = deferred[module] or {}
-		roots[frame] = true
-		deferred[module] = roots
+	local Modules, off = ns.Modules, {}
+	for frame, module in pairs(owners) do
+		if Modules.IsRegistered(module) and not Modules.IsRunning(module) then
+			off[frame] = module
+			local roots = deferred[module] or {}
+			roots[frame] = true
+			deferred[module] = roots
+		end
 	end
 	return off
 end

@@ -42,6 +42,7 @@ function Vehicle.Build()
 		primary = true,
 	})
 	button.kind = "vehicle"
+	Widgets.ModuleRoot(button, "ActionBars")
 	button:Hide()
 	ns.leaveButton = button
 	return button

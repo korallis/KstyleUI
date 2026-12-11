@@ -152,7 +152,7 @@ function Flyout.Build()
 		ns.LogOnce("noFlyout", "SecureHandlerWrapScript is missing; flyout actions cannot open from KstyleUI's bars")
 		return nil
 	end
-	local frame = CreateFrame("Frame", "KstyleUI_ActionBarsFlyout", K.Scale.Root(), "SecureHandlerBaseTemplate")
+	local frame = Widgets.ModuleRoot(CreateFrame("Frame", "KstyleUI_ActionBarsFlyout", K.Scale.Root(), "SecureHandlerBaseTemplate"), "ActionBars")
 	frame:SetFrameStrata("HIGH")
 	Widgets.Size(frame, Tokens.Size("actionButton"), Tokens.Size("actionButton"))
 	frame:SetAttribute("gap", Widgets.Snap(frame, Tokens.Size("actionGap")))
