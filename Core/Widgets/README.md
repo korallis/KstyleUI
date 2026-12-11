@@ -334,6 +334,8 @@ Options: `tabs = { { value, label, disabled }, ... }`, `value` (the selected tab
 | `SetTabs(tabs, value)` | Replaces the tabs, reusing buttons and hiding the extras. |
 | `SetTabEnabled(value, enabled)` | A disabled tab shows `textDisabled` and cannot be clicked. |
 
+A strip places its underline and glow when it is built, restyled or given tabs, often while it or its window is hidden, as the bank's Bank and Warband tabs are. In game a texture anchored while hidden is not drawn when it shows, so the strip anchors its undrawn underline and glow again each time it shows (`ReanchorRegion` from its `OnShow`), and each time it lays out with a selected tab while it shows. A hidden strip leaves that to its next show, so a restyle with the window closed or the module off anchors nothing more. A strip shown with no tabs shows its glow only when its first tabs arrive, as Setup's look tabs do when One-click Looks turns on. A strip that may not move (`MayMove` false, a strip holding a secure child in combat) leaves that repair to `ReanchorWhenMovable` for the end of combat. `Tools/regression/test-widgets-dropdown-tabs-first-show.lua`, `test-bags-first-show.lua` and `test-setup-first-show.lua` hold it.
+
 Fields: `buttons` (each with `value`, `label`, `x`, `w` and `inset`), `underline`, `underGlow`, `chrome`.
 
 ## Toggle
@@ -441,6 +443,8 @@ A click opens the one shared menu, `DropdownMenu()`, below the box at the box's 
 - The menu shows and hides at once, with no fade.
 - A row click chooses that option and closes the menu. A click anywhere else (on `menu.catcher`, a full-screen button under the menu) and Escape close it too, as does hiding the dropdown.
 - While open, the box's hairline is `accent` and its chevron points up.
+
+The box places its chevron when it is built and on each restyle, often while it or its page is hidden, as the Bags character picker is. In game a texture anchored while hidden is not drawn when it shows, so the box anchors an undrawn chevron again each time it shows (`ReanchorRegion` from its `OnShow`). A box that may not move (`MayMove` false, a box holding a secure child in combat) leaves that to `ReanchorWhenMovable` for the end of combat. `Tools/regression/test-widgets-dropdown-tabs-first-show.lua` and `test-bags-first-show.lua` hold it.
 
 A function in `options` runs through `KstyleUI.Call`, so an error is reported once and the menu shows empty.
 

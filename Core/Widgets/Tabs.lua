@@ -71,6 +71,19 @@ local function Slide(strip, t)
 	strip.underGlow:SetWidth(w)
 end
 
+local function DrawUnderline(strip)
+	local shown = strip:IsVisible()
+	if Widgets.IsSecret(shown) or not shown then
+		return
+	end
+	if Widgets.MayMove(strip) then
+		Widgets.ReanchorRegion(strip.underline)
+		Widgets.ReanchorRegion(strip.underGlow)
+	else
+		Widgets.ReanchorWhenMovable(strip)
+	end
+end
+
 local Tabs = {}
 
 function Tabs:IndexOf(value)
@@ -160,6 +173,7 @@ function Tabs:Layout()
 	if tx then
 		self.fromX, self.fromW, self.toX, self.toW = tx, tw, tx, tw
 		Slide(self, 1)
+		DrawUnderline(self)
 	end
 end
 
@@ -258,6 +272,7 @@ function Widgets.Tabs(parent, opts)
 	glow:SetTexCoord(GLOW_COLUMN - GLOW_REACH, GLOW_COLUMN + GLOW_REACH, 0, shadowTexels / 2 / Widgets.TEXTURE_TEXELS.shadow)
 	Widgets.Point(glow, "BOTTOMLEFT", strip.underline, "TOPLEFT")
 	strip.underGlow = glow
+	strip:HookScript("OnShow", DrawUnderline)
 	strip:SetTabs(opts.tabs, opts.value)
 	return Widgets.Track(strip)
 end
