@@ -491,6 +491,40 @@ do
 	end
 end
 
+-- Modules: Disable runs with the module already off and its listeners released ---------------------
+-- So what a module's Disable sets off, such as Bags' LayoutChanged, reaches none of its own listeners, and Layout and the
+-- widget kit treat its frames as off. The cleanup after a failed Enable runs the same way (DC-20261211-6).
+
+do
+	local saved = { version = 1, profiles = { Default = { UnitFrames = { enabled = true }, ActionBars = { enabled = true } } } }
+	local env, K = CoreEnv.New({ saved = saved })
+	local heard, running = {}, {}
+	local function Stopping(name, fail)
+		return Module(name, {
+			onEnable = function()
+				K.Callbacks.Register("LayoutChanged", name, function() heard[#heard + 1] = name end)
+				if fail then error("enable failed") end
+			end,
+			onDisable = function()
+				running[name] = K.Modules.IsRunning(name)
+				K.Callbacks.Fire("LayoutChanged", name)
+			end,
+		})
+	end
+	local good, bad = Stopping("UnitFrames"), Stopping("ActionBars", true)
+	K.Modules.Register(good)
+	K.Modules.Register(bad)
+	CoreEnv.Boot(env)
+	assert(Count(bad.calls, "Disable") == 1, "a failed Enable is cleaned up with Disable")
+	assert(running.ActionBars == false, "the cleanup after a failed Enable runs with the module off")
+	assert(#heard == 1 and heard[1] == "UnitFrames", "it reaches none of the failed module's listeners: " .. table.concat(heard, ", "))
+	K.Callbacks.Fire("LayoutChanged", "x")
+	assert(#heard == 2 and heard[2] == "UnitFrames", "a running module hears its callbacks")
+	K.Modules.Disable("UnitFrames")
+	assert(good.calls[2] == "Disable" and running.UnitFrames == false, "Disable runs with the module off")
+	assert(#heard == 2, "what Disable fires reaches none of the module's own listeners: " .. table.concat(heard, ", "))
+end
+
 -- Modules: a module that registers after login, and profile changes ------------------------------
 
 do

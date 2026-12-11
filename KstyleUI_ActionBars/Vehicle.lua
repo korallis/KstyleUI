@@ -48,6 +48,12 @@ function Vehicle.Build()
 	return button
 end
 
+function Vehicle.Hide()
+	if ns.leaveButton then
+		ns.leaveButton:Hide()
+	end
+end
+
 function Vehicle.Update()
 	local button = ns.leaveButton
 	if not button then

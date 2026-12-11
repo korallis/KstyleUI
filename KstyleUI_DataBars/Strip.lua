@@ -1729,7 +1729,7 @@ function Strip.Disable()
 		return
 	end
 	if Strip.view then
-		if ns.Menus then ns.Menus.SetDock("micro", nil) ns.Menus.SetDock("bags", nil) end
+		if ns.Menus and K.Modules.IsRunning(ns.MODULE) then ns.Menus.SetDock("micro", nil) ns.Menus.SetDock("bags", nil) end
 		DockMeter(Strip.view, { line = false, orientation = "VERTICAL" })
 		for _, item in pairs(Strip.view.items) do
 			Strip.HideTooltip(item)

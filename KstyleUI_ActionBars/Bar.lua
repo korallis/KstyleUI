@@ -132,6 +132,9 @@ function ns.NewBar(def)
 		header:SetAttribute("actionpage", def.page)
 		header:SetAttribute("_onstate-page", ns.PAGE_SNIPPET)
 		header:HookScript("OnAttributeChanged", function(_, name)
+			if not ns.running then
+				return
+			end
 			if name == "actionpage" then
 				bar:UpdateSlots()
 			end
@@ -389,14 +392,7 @@ function Bar:Apply(geometryOnly)
 				if driver then
 					RegisterStateDriver(header, "page", driver)
 				else
-					if type(UnregisterStateDriver) == "function" then
-						UnregisterStateDriver(header, "page")
-					end
-					local state = header:GetAttribute("state-page")
-					if ns.IsSecret(state) or state ~= nil then
-						header:SetAttribute("state-page", nil)
-					end
-					header:SetAttribute("actionpage", def.page)
+					self:StopPaging()
 				end
 				self.special = Special(header)
 			end
@@ -423,6 +419,18 @@ function Bar:Apply(geometryOnly)
 		self:UpdateSlots()
 		self:Refresh()
 	end
+end
+
+function Bar:StopPaging()
+	local header = self.header
+	if type(UnregisterStateDriver) == "function" then
+		UnregisterStateDriver(header, "page")
+	end
+	local state = header:GetAttribute("state-page")
+	if ns.IsSecret(state) or state ~= nil then
+		header:SetAttribute("state-page", nil)
+	end
+	header:SetAttribute("actionpage", self.def.page)
 end
 
 function Bar:UpdateSlots()

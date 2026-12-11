@@ -570,7 +570,7 @@ end
 
 local function FitCard(view)
 	local g = view.geometry
-	if not (g and g.form == "card" and g.rest and g.cast) then
+	if not (running and g and g.form == "card" and g.rest and g.cast) then
 		return
 	end
 	local cb = view.castbar

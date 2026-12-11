@@ -1335,7 +1335,7 @@ end
 local Leave
 
 local function Seat(split)
-	if not state.built or state.split == split then
+	if not state.built or state.split == split or not ns.running then
 		return
 	end
 	state.split = split
@@ -1680,7 +1680,7 @@ function Slab.Refresh()
 	if not Slab.Active() then
 		Hide()
 		local layouts = K.Setup.Layouts
-		if layouts.IsOwn ~= nil and layouts.IsOwn(K.Layout.Setting("preset")) then SizeElement() end
+		if ns.running and layouts.IsOwn ~= nil and layouts.IsOwn(K.Layout.Setting("preset")) then SizeElement() end
 		return false
 	end
 	local cfg = K.Store.Module("ActionBars")

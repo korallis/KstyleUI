@@ -518,6 +518,7 @@ function Button.Release(b)
 	if b.rangeSlot then
 		RangeCheck(b, b.rangeSlot, false)
 	end
+	Button.SetProc(b, false)
 end
 
 local function TextFor(b, key)

@@ -253,18 +253,36 @@ for _, failing in ipairs(PIECES) do
 	end, failing[1] == "Slab")
 end
 
--- Bar 1's apply throws while Action Bars switches off: it is hidden anyway, and the bars after it are still applied.
-Check("bar1:Apply", "ROGUE", function(ns)
+-- Bar 1's paging release throws while Action Bars switches off: it is hidden anyway, and the bars after it still drop
+-- their paging driver and go off in Layout.
+Check("bar1:StopPaging", "ROGUE", function(ns)
 	local bar = ns.bars.bar1
-	bar.Apply = Failing(bar.Apply, true)
-	return function() bar.Apply = nil end
+	bar.StopPaging = Failing(bar.StopPaging, true)
+	return function() bar.StopPaging = nil end
+end, function(env, K, ns)
+	for _, def in ipairs(ns.BARS) do
+		local bar = ns.bars[def.key]
+		if bar and def.key ~= "bar1" then
+			assert(env.Driver(bar.header, "page") == nil, def.key .. " drops its paging driver")
+			assert(not K.Layout.Element(def.element).live, def.key .. " goes off in Layout")
+		end
+	end
 end)
 
--- The joined bars' layout throws before any bar applies: every bar is still hidden.
-Check("the joined bars' apply", "ROGUE", function(ns)
-	local join = ns.ApplyJoin
-	ns.ApplyJoin = Failing(join, true)
-	return function() ns.ApplyJoin = join end
+-- Clearing the bindings throws in a vehicle: every bar is still hidden and the leave-vehicle button too.
+Check("the bindings' release", "ROGUE", function(ns, _, env)
+	local canExit = env.CanExitVehicle
+	env.CanExitVehicle = function() return true end
+	ns.Vehicle.Update()
+	assert(ns.leaveButton:IsShown(), "in a vehicle, the leave-vehicle button shows")
+	local apply = ns.ApplyBindings
+	ns.ApplyBindings = Failing(apply, true)
+	return function()
+		ns.ApplyBindings = apply
+		env.CanExitVehicle = canExit
+	end
+end, function(_, _, ns)
+	assert(not ns.leaveButton:IsShown(), "the leave-vehicle button is hidden")
 end)
 
 -- Starting with bar 1's apply throwing fails Action Bars as before: the core switches it off and Blizzard's bars stay.

@@ -774,6 +774,7 @@ end
 function Menus.Disable()
 	running = false
 	MenuFade.Stop()
+	local stopping = not K.Modules.IsRunning(ns.MODULE)
 	for _, id in ipairs(ORDER) do
 		local bar = bars[id]
 		if bar then
@@ -781,7 +782,12 @@ function Menus.Disable()
 				OnLeave(entry.button)
 			end
 			MenuFade.Clear(bar)
-			Sync(bar)
+			if stopping then
+				bar.signature = nil
+				bar.content:Hide()
+			else
+				Sync(bar)
+			end
 		end
 		SyncBlizzard(id)
 	end
